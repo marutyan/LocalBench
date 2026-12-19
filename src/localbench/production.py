@@ -15,9 +15,19 @@ CommandRunner = Callable[..., subprocess.CompletedProcess]
 
 # with 文の間だけ本番サービスを止める。止める前に動いていたものだけを、止めた逆順で起動し直す。
 # 計測が例外で終わっても __exit__ で戻すので、本番が止まったまま残らない。
+# keep に挙げたサービスは止めない（paperapp のベンチが本番の PLaMo を使うときなど）。
 class ProductionPause:
-    def __init__(self, services: Sequence[str], run: CommandRunner = subprocess.run) -> None:
-        self._services = list(services)
+    def __init__(
+        self,
+        services: Sequence[str],
+        run: CommandRunner = subprocess.run,
+        keep: Sequence[str] = (),
+    ) -> None:
+        unknown = set(keep) - set(services)
+        if unknown:
+            # 名前の書き間違いで「残したつもりのサービス」が無いまま計測しないよう、先に止める
+            raise ValueError(f"keep に本番サービスでない名前がある: {sorted(unknown)}")
+        self._services = [s for s in services if s not in keep]
         self._run = run
         self.stopped: list[str] = []
 

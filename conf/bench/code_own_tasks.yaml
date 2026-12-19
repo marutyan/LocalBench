@@ -1,8 +1,11 @@
-# 自分のリポジトリ（paperapp、paperbot）で過去に merge した変更から作る課題（未実装）。
-# paperapp は private なので、課題の中身はこのリポジトリに置かず、emma 上で実行時に作る。
+# 自分のリポジトリ（paperapp、paperbot）で過去に merge した変更から作る課題。
+# paperapp は private なので、課題の中身はこのリポジトリに置かず、emma 上のディレクトリに作って Harbor へ渡す。
 id: code-own-tasks
 kind: code
 suite: own-tasks
+harbor_path: ~/.local/share/localbench/own-tasks
 n_tasks: 20
 task_ids: null
+# 課題の既定タイムアウトに対する倍率
+agent_timeout_multiplier: 1.0
 timeout_min_per_task: 30

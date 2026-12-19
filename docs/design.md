@@ -24,7 +24,7 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
 - SSD の速さが効くのは主に重みの読み込み時間である。生成速度が SSD の速さで決まるのは、重みが RAM に収まらない場合だけである。
 - 一軍の重みは `/mnt/models` に置き、二軍以降は Google Drive（rclone のリモート `gdrive`、`root_folder_id` は共有フォルダ）に置く。
 - 重みの置き場は `localbench-models` で管理する（下の「重みの置き場」）。
-- 計測中は本番サービス（`conf/host/emma.yaml` の `production_services`）を止め、終わったら止めた逆順で必ず戻す。計測に使う GPU に他の計算プロセスが残っていれば計測しない。
+- 計測中は本番サービス（`conf/host/emma.yaml` の `production_services`）を止め、終わったら止めた逆順で必ず戻す。ベンチの設定の `keep_services` に挙げたサービスだけは止めない（paperapp ベンチの PLaMo）。計測に使う GPU に他の計算プロセスが残っていれば計測しない。
 
 ## 重みの置き場
 
@@ -50,21 +50,50 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
 | ベンチ | 状態 | 測るもの |
 |---|---|---|
 | 速度 | 実装済み | 入力長（512 / 4k / 16k / 32k）× 同時実行数（1 / 4）ごとの prefill と decode の tok/s、最初のトークンまでの時間、合計出力 tok/s。各条件3回の中央値。読み込み時間、VRAM、ピーク RSS |
-| paperapp | 予定 | paperapp の固定入力に対する「間違え率」：JSON 形式の不正、数式・引用・用語の欠落、生成の失敗。1文あたりの時間。元の文に沿っているかと読みやすさは自動では判定できないので、当面は採点しない |
-| paperbot | 予定 | `--no-post` で実際の流れを最後まで動かし、投稿できる形の出力が全件そろった割合 |
+| paperapp | 実装済み | paperapp の正確さ評価セット accuracy-set-v1 に対する「間違え率」：数式・引用・用語の欠落などの規則による採点、JSON 形式の不正、生成の失敗。1文あたりの時間。元の文に沿っているかと読みやすさは自動では判定できないので、当面は採点しない |
+| paperbot | 実装済み | 固定の論文20本で記事を生成し、Slack へ投稿できる形の出力がそろった割合（Slack へは送らない） |
 | コード | 予定 | 仕様の明確な実装課題をハーネスに渡し、テストの合否で採点する。課題は自分のリポジトリで過去に merge した変更と、公開ベンチの一部から作る |
 
 速度は実測値だけを示し、「実用かどうか」の線引きはしない。
 
+### paperapp ベンチ（`bench=paperapp_accuracy`）
+
+- 入力は paperapp の `evals/accuracy-set-v1/cases.json`（自作の匿名の英文46文、460項目）。生成は paperapp の `scripts/generate_accuracy_outputs.py`、採点は `scripts/score_accuracy.py score` を、paperapp の `server/.venv` の Python でそのまま呼ぶ。本番と同じ関数で、1文ずつ順に和訳と注釈を作る。
+- 注釈と直訳は計測中の推論サーバが、和訳は本番の PLaMo（`paperapp-plamo-translate`、:8081、GPU1）が作る。PLaMo を止めないよう、ベンチの設定の `keep_services` に挙げたサービスは `ProductionPause` が止めない。止めずに残すサービスの GPU は `conf/host/emma.yaml` の `production_service_gpus` に書き、推論サーバ設定の GPU と重なる場合は本番を止める前に失敗させる。計測の直前に PLaMo の `/health` が 200 を返すまで待つ（直前の計測が本番を戻した直後は読み込み中で 503 を返すため。上限は `translation.ready_timeout_s`）。
+- 記録する値：`score`（得点 / 満点 × 100）、`points`、`max_points`、`error_rate`（1 − 得点 / 満点）、`critical_failures`、`json_failures`（再試行を使い切っても注釈が JSON や schema に合わなかった文の数）、`annotation_retries`、`translation_missing`、`s_per_sentence`（和訳と注釈を合わせた1文あたりの時間）、`llm_s_per_sentence`（推論サーバへの要求だけの時間）、`by_target`、落ちた項目の ID の一覧。生成結果と採点結果の全体は計測の出力ディレクトリ（`outputs/`）に残り、results/ には文や出力の本文を入れない。
+- **限界**：460項目のうち288項目は PLaMo の和訳の採点で、推論サーバの設定では変わらない。推論サーバ同士の差は残りの172項目（直訳と注釈）に出るので、その部分だけの値を `llm_score` として併せて記録する。主表の「paperapp」の列は `score` を使う。
+- 2026-12-20 に本番と同じ設定（MXFP4・16並列）で 447/460（critical 4、`llm_score` 93.0）を得た。paperapp の 2026-12-07 の報告書の同じ設定の値（447/460、critical 4）と一致する。
+
+### paperbot ベンチ（`bench=paperbot_dryrun`）
+
+- paperbot の `--no-post` は LLM を呼ばない固定の出力（`NullProvider`）を使うので（`paperbot/main.py`）、モデルの比較には使えない。代わりに、paperbot に commit 済みの固定の論文20本（`evals/fixtures/issue-0019-paper-eval.json`）と評価スクリプト（`scripts/run_issue19_model_eval.py`）の `run()` を使い、本番と同じ `generate_for`（4回までの再生成を含む）で記事を作る。
+- 生成できた記事から本番と同じ関数で Slack の block（見出しと詳細のスレッド形式、Webhook 形式）を組み立てられたものを「投稿できる形」とし、`score` はその割合 × 100 とする。ほかに schema に合った数、1回目で合った数、生成の要求回数、失敗の種類、1本あたりの時間を記録する。
+- 投稿させないための仕組み：paperbot の commit 済みの木（`ref`、既定 `HEAD`）を一時ディレクトリへ書き出して動かすので、作業中の変更、`state/posted.sqlite`、`.env` を使わない。書き出した場所から親へ `.env` が無いことを確かめる（paperbot は python-dotenv で親へさかのぼって `.env` を読むため）。子プロセスへは PATH などの最小限の環境変数と LLM の接続先だけを渡す。駆動部（`paperbot_driver.py`）は `paperbot.slack_post`、`paperbot.state`、`paperbot.main` の import を拒む。
+- 接続方式は本番の daily-papers ワークフローの既定と同じ `llamacpp_server`（`/tokenize` で入力長を数え、`chat_template_kwargs` で思考を止める）。評価スクリプトの `--backend` は `llama_cpp` と `freetoken` しか受け付けず、`llama_cpp` は llama-server に無い `/extras/tokenize/count` を呼ぶので、スクリプトの `run()` を駆動部から直接呼ぶ。
+- **再現性の限界**：入力は固定で、論文の収集、PDF、Semantic Scholar などの外部の論文 API は使わない（固定の論文は PDF の URL、arXiv ID、DOI を持たないため）。そのため日によって入力は変わらない。一方、paperbot の生成は temperature 0.2 で seed を送らないので、同じ構成でも結果は回ごとに揺れうる。本番の流れのうち、論文の収集と選別、関連研究の実在確認（`relwork_verify`）、Slack への送信は測っていない。
+- 2026-12-20 に本番と同じ設定（MXFP4・16並列）で 20/20（全件1回目で schema に合格、1本あたり 1.56 秒）を得た。
+
 ### コードベンチ（コーディングエージェント）
 
-今後はコーディングエージェントとしての活用を主な用途にする（2026-12-19 決定）。
+今後はコーディングエージェントとしての活用を主な用途にする（2026-12-19 決定）。実行基盤には Harbor（`conf/tool/harbor.yaml` で v0.30.0 に固定）を使い、`localbench-code` で Docker コンテナ上の課題を順に回す。
 
 - 課題は3種類：SWE-bench Verified の一部（20問）、Terminal-Bench の一部（20問）、自前課題（paperapp・paperbot で過去に merge した変更から20問）。設定は `conf/bench/code_*.yaml`。
-- paperapp は private なので、自前課題の中身はこのリポジトリに置かず、emma 上で実行時に作る。
+- paperapp は private なので、自前課題の中身（仕様 YAML と生成した課題ディレクトリ）はこのリポジトリに置かず、実行環境のリポジトリ外ディレクトリへ作る。
+- 自前課題の探索と生成は `localbench-own-tasks`（`src/localbench/codebench/own_tasks.py`）で行う。`candidates <repo>` で first-parent 上のテスト変更を含む commit（merge commit と通常 commit の両方）から仕様 YAML の雛形を出し、`generate <spec.yaml> --out <dir> [--force]` で Harbor v0.30.0 形式の課題ディレクトリ（`task.toml`、`instruction.md`、`.git` 履歴を除いた `environment/`、隠しテストと採点スクリプトの `tests/`、oracle 確認用の `solution/`）を書き出す。
+- 課題は3種類：SWE-bench Verified の一部（`conf/bench/code_swebench_verified.yaml`、`harbor_dataset` に sha256 で固定）、Terminal-Bench 2.0 の一部（`conf/bench/code_terminal_bench.yaml`、`harbor_dataset` に sha256 で固定）、自前課題（`conf/bench/code_own_tasks.yaml`、`harbor_path` に `~/.local/share/localbench/own-tasks` を指定）。`task_ids` が null で `--limit` も無い場合は、全問を誤って実行しないよう実行を拒む。
+- 課題の時間制限は課題ごとの既定値を使い、各ベンチ設定の `agent_timeout_multiplier`（既定 `1.0`）で倍率を変えられるようにする。同時実行数は `-n 1` で1課題ずつ進める。
+- paperapp は private なので、自前課題の中身はこのリポジトリに置かず、emma 上の `harbor_path` に作って Harbor へ渡す。
+- **Harbor の導入と隔離**：Harbor は LocalBench の依存に入れず、`localbench-harness install` でハーネスと同じく `<harness_root>/harbor/<版>` の専用仮想環境へ入れる（`~/.local/bin` へ書く `uv tool install` は使わない）。実行時は `HOME` と `XDG_*` を `host.harbor_home`（`~/.local/share/localbench/harbor/home`）へ向け、`HARBOR_TELEMETRY=off` を必ず付け、本物のホームの dotfiles や `~/.local/bin` を参照させない。Docker のイメージ認証だけ `DOCKER_CONFIG=/home/emma/.docker` で元の場所を使い、ジョブ出力は `harbor_home` の外の `host.harbor_jobs_dir`（`~/.local/share/localbench/harbor/jobs`）へ書く。
+- **推論サーバの待ち受けとコンテナからの接続**：既存の `conf/server/` は `127.0.0.1`・自動ポートのままにし、`localbench-code` の中だけで設定の写しを作って `host.docker_bridge_host`（`172.17.0.1`）と `host.code_server_port`（`18181`）へ上書きする。tailscale 側へ開くため `0.0.0.0` では待ち受けない。Harbor には `conf/harbor/hostgw.yaml` を `--extra-docker-compose` で必ず渡し、コンテナ内からは `http://host.docker.internal:18181` へ接続する。2026-12-20 に emma で、Docker の既定のネットワークと独自のネットワークの両方のコンテナから `host.docker.internal`（host-gateway）経由で 172.17.0.1 の待ち受けへ届くことを確かめた。ufw の設定変更は要らない。
+- **ハーネスごとの Harbor 設定**：`conf/harbor/agents/<ハーネス>.yaml` に1つずつ置く。6つは Harbor の組み込みエージェントを使い、Hermes Agent と Antigravity SDK は `localbench.codebench.harbor_agents` の独自クラスを import path で指定する（Harbor から import できるよう `PYTHONPATH` に LocalBench の `src` を足す）。文脈長は推論サーバ設定から `context_window` で計算して渡す。
+- **実行と結果取り込み**：ロック → 本番サービス停止 → `llama-server` 起動 → ハーネスごとに `harbor run` と取り込み関数呼び出し → `llama-server` 停止 → 本番サービス復帰、の順に進める（SIGTERM・SIGHUP でも復帰を通す）。`--dry-run` は本番を止めずにコマンドと環境変数を表示する。
 - 記録する値：課題ごとの合否（合格率）、1課題の時間、ツール呼び出しの失敗率、使ったトークン数。計測結果には使ったハーネスを `harness_id` として残す。
 - README の「コーディングエージェント」の表は1行が「重み × 推論サーバ設定 × ハーネス」。まだ測っていない構成は空欄で出す。主表の「code」は、全コードベンチがそろったハーネスのうち合格率の平均が最も高いものの値とする。
 - コードエージェントは1本の会話で数万トークンの文脈を使うので、paperapp 向けに調整した推論サーバ設定（16並列で文脈を分け合う）とは別に、コード向けの設定（並列を減らし文脈を広く取る）が要る見込みである。
+- **Harbor の結果取り込み（`localbench-harbor-import`）**：コードベンチは Harbor（v0.30.0）で実行し、出力されたジョブディレクトリ（`config.json`、`result.json`、`lock.json`、各試行の `result.json`）を `localbench-harbor-import` で `results/<bench_id>/<run_id>.json` へ変換する。LocalBench 側は Harbor 本体に依存せず、JSON を直接読む。
+  - **合格率（`pass_rate`）**：分母はジョブで指定した課題数（`result.json` の `n_total_trials` を優先）。無効（`reward_valid=False` や未完了試行）、例外あり、時間切れの試行はすべて分母に含めて不合格とし、`invalid`、`errors`（時間切れ以外の例外）、`timeouts`（`AgentTimeoutError` などの時間切れ例外）の件数を別に残す。Harbor 本体の平均は `reward_valid=False` を分母からも除くため、ここが Harbor の標準集計と異なる。
+  - **所要時間（`time_per_task_min`）**：試行ごとの `agent_execution` の終了 − 開始の平均（分）。時刻が無い試行は平均から除き、除いた件数を `time_missing` に残す。
+  - **トークン数（`input_tokens`、`output_tokens`、`cache_tokens`）**：各試行の `agent_result` から合計（`total`）、値がある試行あたりの平均（`per_task`）、欠損件数（`missing`）を残す。`tool_error_rate` は定義が未定のため今は入れず、表では空欄にする。
 
 ### コードベンチのハーネス
 
@@ -82,6 +111,9 @@ opencode、pi、DeepSeek Harness、mini-SWE-agent、Hermes Agent、Claude Code�
 - Codex は `config.toml` の `[model_providers.<名前>]` に llama-server を登録する。Codex は Responses API（`/v1/responses`）を使う。
 - Antigravity は公式 CLI にローカル接続の設定が無いので、公式 SDK の `LocalOpenAIAgentConfig` で測る。
 - emma の llama.cpp ビルドのソースには3つのエンドポイントがある（2026-12-19 確認）。各ハーネスで実際に通るかは、最初の計測で確かめる。
+- 本番のコードベンチは Harbor を使い、課題の Docker コンテナ内から `http://host.docker.internal:<ポート>/v1` の `llama-server` へ接続する。Harbor は LocalBench の依存に入れず隔離した venv で動かし、`PYTHONPATH=src` を通して `src/localbench/codebench/harbor_agents.py` の独自エージェントを読み込む。
+  - `-a localbench.codebench.harbor_agents:AntigravitySdkLocal`：Harbor 標準の `antigravity-sdk` は Gemini API 専用で `LocalOpenAIAgentConfig` を使わないため、`BaseInstalledAgent` を継承して uv script を `/installed-agent/run_agent.py` へ配置し、OpenAI chat completions でローカル接続する（版は `--ak version=...`、既定 `0.1.24`）。
+  - `-a localbench.codebench.harbor_agents:HermesLocal`：Harbor 標準の `hermes` は `config.yaml` に文脈長を書かず、Hermes Agent は 64,000 未満のモデルを起動時に拒否する（`llama-server` の報告値を自動で読めない場合がある）。標準の `Hermes` を継承し、`config.yaml` の `model.context_length`（`--ak context_length=...`、既定 `81920`）を足す。
 
 ## 一覧表（README）
 
@@ -102,7 +134,7 @@ LocalBench から本番の起動設定を差し替えられるようにする。
 
 1. 骨組み、速度ベンチ、README の一覧表（この PR）
 2. 重みの置き場（`/mnt/models` と Google Drive の出し入れ）
-3. paperapp と paperbot のベンチ
+3. paperapp と paperbot のベンチ（2026-12-19 実装）
 4. コードベンチとハーネス
 5. 本番への載せ替え
 

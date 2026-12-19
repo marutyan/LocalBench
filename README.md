@@ -14,7 +14,7 @@ emma（RTX 5080 16GB + Quadro RTX 8000 48GB、RAM 124GB）で動かすローカ�
 | 元モデルと公称値 | `conf/base_model/` | パラメータ数、ライセンス、配布元の発表したベンチ値 |
 | 推論サーバ設定 | `conf/server/<元モデル>/<手法>.yaml` | モデルごとに調整した起動設定。使うエンジン、GPU、文脈長、KV キャッシュの型、投機的デコード、決めた経緯 |
 | 推論エンジン | `conf/engine/` | llama.cpp のビルド、独自エンジン（YASAKANI、PolyStrata など） |
-| ベンチ | `conf/bench/` | 速度（今あるもの）、paperapp、paperbot、コード（予定） |
+| ベンチ | `conf/bench/` | 速度、paperapp、paperbot、コード（予定） |
 
 ## 使い方（emma で実行する）
 
@@ -25,18 +25,43 @@ uv sync
 # emma で: 本番と同じ設定の Gemma 4 の速度を測る（計測中は本番サービスを止め、終わったら戻す）
 uv run localbench weights=gemma4_26b_a4b_it_mxfp4 server=gemma4_26b_a4b_it/llamacpp_mxfp4_np16 bench=speed
 
+# emma で: paperapp の正確さ評価セット（46文・460項目）を流し、間違え率を測る。
+# 和訳を担う PLaMo（paperapp-plamo-translate、GPU1）は止めずに使うので、GPU1 を使う推論サーバ設定では測れない
+uv run localbench weights=gemma4_26b_a4b_it_mxfp4 server=gemma4_26b_a4b_it/llamacpp_mxfp4_np16 bench=paperapp_accuracy
+
+# emma で: paperbot の記事生成を固定の論文20本で流し、Slack へ投稿できる形の出力がそろった割合を測る（Slack へは送らない）
+uv run localbench weights=gemma4_26b_a4b_it_mxfp4 server=gemma4_26b_a4b_it/llamacpp_mxfp4_np16 bench=paperbot_dryrun
+
 # emma で: 複数の構成をまとめて測る（Hydra の multirun）
 uv run localbench -m weights=gemma4_26b_a4b_it_ud_q4_k_xl,gemma4_26b_a4b_it_ud_iq4_xs server=generic/baseline_gpu0
 
-# emma で: コーディングエージェントのハーネスを導入する（版は conf/harness/ で固定）。
+# emma で: コーディングエージェントのハーネスと Harbor を導入する（版は conf/harness/ と conf/tool/ で固定）。
 # 導入先は ~/.local/share/localbench/harnesses だけで、HOME やキャッシュもその中へ向けるので、
 # dotfiles で管理している ~/.claude、~/.codex、~/.gemini、~/.local/bin などには影響しない
 uv run localbench-harness install
+uv run localbench-harness install harbor
 uv run localbench-harness status
 
 # emma で: 各ハーネスをローカルの推論サーバにつなぎ、最小の課題（calc.py のバグ修正）を解かせて採点する。
 # 計測と同じく本番サービスを止め、終わったら戻す。結果は results/harness-smoke/ に残る
 uv run localbench-harness check -o server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1
+
+# どこでも（ジョブディレクトリがあるマシンで）: Harbor のジョブ結果を results/<ベンチ>/ の記録へ変換する
+uv run localbench-harbor-import /path/to/jobs/<ジョブ名> \
+  --weights gemma4-26b-a4b-it-mxfp4 \
+  --server gemma4-llamacpp-mxfp4-code-np1 \
+  --bench code-swebench-verified \
+  --harness claude-code
+```
+
+# どこでも: Harbor で実行するコマンドと環境変数を事前に確かめる（本番サービスは止めない）
+uv run localbench-code run claude-code -o bench=code_swebench_verified \
+  -o server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1 --limit 1 --dry-run
+
+# emma で: Harbor でコードベンチを実行する（本番サービスを止め、172.17.0.1:18181 で推論サーバを立て、終わったら戻す）。
+# task_ids が未設定のベンチは --limit N が必須。各ジョブの結果は results/<ベンチ>/ へ自動で取り込まれる
+uv run localbench-code run claude-code codex -o bench=code_swebench_verified \
+  -o server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1 --limit 1
 
 # どこでも: results/ から下の一覧表を作り直す
 uv run localbench-report
@@ -79,6 +104,42 @@ uv run localbench-tune sweep conf/tune/<model>.yaml --promote-per-role --harness
 bash scripts/tune-model.sh conf/tune/<model>.yaml --harness claude-code --harness codex
 ```
 
+### 自前課題の生成
+
+自分のリポジトリ（paperapp、paperbot など）で過去に merge した変更から、Harbor（v0.30.0）形式の評価課題を作る。対象リポジトリは private なので、課題の仕様 YAML も生成した課題ディレクトリも、このリポジトリには置かずリポジトリ外へ出力する。
+
+```bash
+# どこでも: テストを変更した過去の変更（merge commit・通常 commit の両方）から仕様 YAML の雛形を出す
+uv run localbench-own-tasks candidates ~/PrivateDev/paperapp --limit 20 > /tmp/own-tasks.yaml
+
+# 雛形の instruction と test_command（必要に応じて docker_base・setup）を記入したあと、
+# リポジトリ外の出力先へ Harbor 形式の課題ディレクトリを生成する（上書きは --force）
+uv run localbench-own-tasks generate /tmp/own-tasks.yaml --out ~/.local/share/localbench/own-tasks
+```
+
+### コードベンチ（Harbor）
+
+コードベンチは隔離した venv の Harbor から課題コンテナを起動し、コンテナ内のハーネスからローカルの `llama-server`（`http://host.docker.internal:<ポート>/v1`）へ接続して動かす。Harbor 標準エージェントのうち2つはそのままローカル接続に使えないため、`src/localbench/codebench/harbor_agents.py` に独自エージェントを置いている（Harbor は LocalBench の依存に入れず、`PYTHONPATH=src` で読み込む）。
+
+- **`AntigravitySdkLocal`**：Harbor 標準の `antigravity-sdk` は Gemini API 専用で `LocalOpenAIAgentConfig` を使わないため、コンテナへ配置した uv script から `LocalOpenAIAgentConfig` で接続する。版は `--ak version=...`（既定 `0.1.24`）で変えられる。
+- **`HermesLocal`**：Harbor 標準の `hermes` が書く `config.yaml` に文脈長が無く、Hermes Agent は 64,000 未満のモデルを起動時に拒む（`llama-server` の値を自動で読めない場合がある）。標準の `Hermes` を継承し、`model.context_length`（`--ak context_length=...`、既定 `81920`）を補う。
+
+```bash
+# emma で: Harbor の venv から独自エージェントを指定して実行する例
+PYTHONPATH=src harbor run -t <課題> \
+  -a localbench.codebench.harbor_agents:AntigravitySdkLocal \
+  -m openai/local \
+  --base-url http://host.docker.internal:<ポート>/v1
+
+PYTHONPATH=src harbor run -t <課題> \
+  -a localbench.codebench.harbor_agents:HermesLocal \
+  -m openai/local \
+  --base-url http://host.docker.internal:<ポート>/v1 \
+  --api-format openai_chat_completions \
+  --ae OPENAI_API_KEY=sk-local \
+  --ak context_length=81920
+```
+
 ## 一覧表
 
 以下は `uv run localbench-report` が自動で書き換える。手で編集しない。
@@ -97,7 +158,7 @@ bash scripts/tune-model.sh conf/tune/<model>.yaml --harness claude-code --harnes
 | 5 | [Muse Glimmer 1.5 30B](https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF) `非検閲` | Q6_K | 22.9 GB | ローカル | [Muse Glimmer 1.5 非検閲Q6_K・2GPU統合・4並列・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_q6k_unified_kvq8_dflash_np4.yaml)（候補） | — | — | — | — | 1077.2 | 237.0 | 3.88 | — | — | — | — | — |
 | 6 | [Muse Glimmer 1.5 30B](https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF) `非検閲` | Q6_K | 22.9 GB | ローカル | [Muse Glimmer 1.5 非検閲Q6_K・GPU1(B1)・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_q6k_b1_gpu1_kvq8_dflash.yaml)（候補） | — | — | — | — | 781.0 | 202.1 | 5.32 | — | — | — | — | — |
 | 7 | [Muse Glimmer 1.5 30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF) | INT4-Q4_K | 15.7 GB | ローカル | [Muse Glimmer 1.5 INT4・GPU1(B1)・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_int4_b1_gpu1_kvq8_dflash.yaml)（候補） | — | — | — | — | 814.1 | 200.2 | 5.10 | — | — | — | — | — |
-| 8 | [Gemma 4 26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it)（配布元不明） | MXFP4 | 14.0 GB | ローカル | [llama.cpp MXFP4・16並列・KV q4_0](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_np16.yaml)（本番） | — | — | — | — | 8175.7 | 179.4 | 0.53 | 77.1 | 82.3 | 8.7 | — | 82.6 |
+| 8 | [Gemma 4 26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it)（配布元不明） | MXFP4 | 14.0 GB | ローカル | [llama.cpp MXFP4・16並列・KV q4_0](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_np16.yaml)（本番） | — | — | 97.2 | 100.0 | 8175.7 | 179.4 | 0.53 | 77.1 | 82.3 | 8.7 | — | 82.6 |
 | 9 | [Gemma 4 26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it)（配布元不明） | MXFP4 | 14.0 GB | ローカル | [llama.cpp MXFP4・コード向け1並列・文脈80K](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1.yaml)（候補） | — | — | — | — | 7581.9 | 166.8 | 0.57 | 77.1 | 82.3 | 8.7 | — | 82.6 |
 | 10 | [Qwen4-35B-A3B](https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF) `非検閲` | UD-Q4_K_XL | 36.2 GB | ローカル | [Qwen4-35B 非検閲UD-Q4_K_XL・2GPU(B2)・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/qwen4_q4kxl_b2_kvq8_mtp2.yaml)（候補） | — | — | — | — | 3278.2 | 159.1 | 1.33 | — | — | — | — | — |
 | 11 | [Qwen4-35B-A3B](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF) `非検閲` `高速化派生` | GSQ-RCO-IQ3_S | 28.1 GB | ローカル | [Swift-Qwen4 非検閲IQ3_S・2GPU(B2)・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/swift_qwen4_iq3s_b2_kvq8_mtp2.yaml)（候補） | — | — | — | — | 2877.3 | 157.4 | 1.51 | — | — | — | — | — |

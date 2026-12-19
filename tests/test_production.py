@@ -68,3 +68,40 @@ def test_exclusive_lock_blocks_a_second_holder(tmp_path):
             fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
     with lock_file.open("a+") as other:
         fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def test_kept_services_are_neither_stopped_nor_restarted():
+    fake = FakeSystemctl(active={"runner", "llm", "plamo"})
+    with ProductionPause(["runner", "llm", "plamo"], run=fake, keep=["plamo"]):
+        assert fake.active == {"plamo"}
+    assert "plamo" not in _actions(fake, "stop") + _actions(fake, "start")
+    assert fake.active == {"runner", "llm", "plamo"}
+
+
+def test_keep_rejects_names_outside_production_services():
+    with pytest.raises(ValueError):
+        ProductionPause(["runner", "llm"], run=FakeSystemctl(active=set()), keep=["plamo-typo"])
+
+
+def _kept_cfg(cuda_visible_devices: str, keep: list[str]):
+    from omegaconf import OmegaConf
+
+    return OmegaConf.create(
+        {
+            "host": {"production_service_gpus": {"plamo": ["1"]}},
+            "server": {"id": "s", "cuda_visible_devices": cuda_visible_devices},
+            "bench": {"keep_services": keep},
+        }
+    )
+
+
+def test_kept_service_gpu_must_not_overlap_the_server():
+    from localbench.cli import _check_kept_services_gpus
+
+    _check_kept_services_gpus(_kept_cfg("0", ["plamo"]))
+    _check_kept_services_gpus(_kept_cfg("1", []))
+    with pytest.raises(ValueError):
+        _check_kept_services_gpus(_kept_cfg("0,1", ["plamo"]))
+    # GPU の分からないサービスは、重ならないと確かめられないので止める
+    with pytest.raises(ValueError):
+        _check_kept_services_gpus(_kept_cfg("0", ["unknown"]))

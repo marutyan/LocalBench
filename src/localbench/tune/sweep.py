@@ -81,6 +81,7 @@ def _extract_headline_metrics(metrics: Mapping[str, Any]) -> dict[str, Any]:
 
 def rank_results(results: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     """成功かつ VRAM 予算内の候補を decode_tps 降順・prefill_tps 降順で並べる。"""
+
     def sort_key(item: Mapping[str, Any]) -> tuple[int, int, float, float]:
         ok = 0 if item.get("status") == "ok" else 1
         in_budget = 0 if item.get("vram_ok", False) else 1
@@ -315,9 +316,7 @@ def run_sweep(
                 f"prefill {item.get('prefill_tps')} tok/s / "
                 f"VRAM {item.get('vram_used_mib')} MiB。"
             )
-            yaml_path.write_text(
-                render_server_yaml(item, spec["engine"], wcfg["id"], "candidate", summary, decided_on)
-            )
+            yaml_path.write_text(render_server_yaml(item, spec["engine"], wcfg["id"], "candidate", summary, decided_on))
             log.info("昇格設定を保存: %s", yaml_path)
             if not skip_full_bench:
                 cmd = [

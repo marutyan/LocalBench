@@ -1,0 +1,13 @@
+# paperbot の記事生成を Slack へ投稿せずに流し、投稿できる形（schema に合う記事から Slack の block を組み立てられる）
+# の出力がそろった割合を測る。score は その割合 × 100。
+# paperbot の --no-post は LLM を呼ばない固定の出力（NullProvider）を使うので、モデルの比較には使えない。
+# 代わりに paperbot に commit 済みの固定の論文20本と、その評価スクリプトの run() で、本番と同じ生成の処理を通す。
+id: paperbot
+kind: paperbot_dryrun
+# 読むだけのリポジトリ。ref の木を一時ディレクトリへ書き出して動かし、Python は .venv のものを使う
+paperbot_dir: /home/emma/PrivateDev/slack-paper-bot
+ref: HEAD
+fixture: evals/fixtures/issue-0019-paper-eval.json
+# 本番の daily-papers ワークフローの既定（LOCAL_LLM_BACKEND）と同じ。/tokenize で入力長を数える
+backend: llamacpp_server
+timeout_s: 3600
