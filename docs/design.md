@@ -89,7 +89,7 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
 - **ハーネスごとの Harbor 設定**：`conf/harbor/agents/<ハーネス>.yaml` に1つずつ置く。6つは Harbor の組み込みエージェントを使い、Hermes Agent と Antigravity SDK は `localbench.codebench.harbor_agents` の独自クラスを import path で指定する（Harbor から import できるよう `PYTHONPATH` に LocalBench の `src` を足す）。文脈長は推論サーバ設定から `context_window` で計算して渡す。
 - **実行と結果取り込み**：ロック → 本番サービス停止 → `llama-server` 起動 → ハーネスごとに `harbor run` と取り込み関数呼び出し → `llama-server` 停止 → 本番サービス復帰、の順に進める（SIGTERM・SIGHUP でも復帰を通す）。`--dry-run` は本番を止めずにコマンドと環境変数を表示する。
 - 記録する値：課題ごとの合否（合格率）、1課題の時間、ツール呼び出しの失敗率、使ったトークン数。計測結果には使ったハーネスを `harness_id` として残す。
-- README の「コーディングエージェント」の表は1行が「重み × 推論サーバ設定 × ハーネス」。まだ測っていない構成は空欄で出す。主表の「code」は、全コードベンチがそろったハーネスのうち合格率の平均が最も高いものの値とする。
+- README の「コーディングエージェント」の表は1行が「重み × 推論サーバ設定 × ハーネス」。まだ測っていない構成は空欄で出す。主表の「code」と総合には、事前に決めた基準のハーネス（mini-SWE-agent。`conf/report.yaml` の `code_reference_harness`）の、3つのコードベンチの合格率の平均を使う。最良のハーネスの値は、試したハーネスが多い構成ほど高く出やすい（選択の偏り）ので、全ハーネス平均（8つすべてがそろった構成だけ）と並べて、名前とそろった数を添えた別の列に出す（2026-12-20 決定。独立レビューの指摘による）。
 - コードエージェントは1本の会話で数万トークンの文脈を使うので、paperapp 向けに調整した推論サーバ設定（16並列で文脈を分け合う）とは別に、コード向けの設定（並列を減らし文脈を広く取る）が要る見込みである。
 - **Harbor の結果取り込み（`localbench-harbor-import`）**：コードベンチは Harbor（v0.30.0）で実行し、出力されたジョブディレクトリ（`config.json`、`result.json`、`lock.json`、各試行の `result.json`）を `localbench-harbor-import` で `results/<bench_id>/<run_id>.json` へ変換する。LocalBench 側は Harbor 本体に依存せず、JSON を直接読む。
   - **合格率（`pass_rate`）**：分母はジョブで指定した課題数（`result.json` の `n_total_trials` を優先）。無効（`reward_valid=False` や未完了試行）、例外あり、時間切れの試行はすべて分母に含めて不合格とし、`invalid`、`errors`（時間切れ以外の例外）、`timeouts`（`AgentTimeoutError` などの時間切れ例外）の件数を別に残す。Harbor 本体の平均は `reward_valid=False` を分母からも除くため、ここが Harbor の標準集計と異なる。

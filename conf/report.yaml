@@ -11,6 +11,11 @@ composite_weights:
 score_keys:
   paperapp: llm_score
 
+# 主表の code と総合に使う基準のハーネス（2026-12-20 決定）。最良のハーネスの値は、試したハーネスが多い構成ほど
+# 高く出やすいので主表の code には使わず、全ハーネス平均と並べて別の列に出す。mini-SWE-agent は SWE-bench 系の
+# 公開の比較で広く使われ、どのモデルにも同じ条件で使えるため基準にした
+code_reference_harness: mini-swe-agent
+
 # コーディングエージェントの表に出すコードベンチ。キーは conf/bench/*.yaml の id。
 # 総合の「code」は、全ベンチがそろったハーネスのうち合格率の平均が最も高いものの値を使う
 code_benches:

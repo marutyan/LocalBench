@@ -80,33 +80,64 @@ def _harness_pass_rates(row: ConfigRow, harness_id: str, code_bench_ids: Sequenc
     return [r.metrics.get("pass_rate") if r else None for r in records]
 
 
-def code_score(row: ConfigRow, code_bench_ids: Sequence[str]) -> float | None:
-    """全コードベンチがそろったハーネスのうち、合格率の平均（0〜100）が最も高いものの値を返す。"""
-    best = None
-    for harness_id in sorted({h for h, _ in row.code}):
-        rates = _harness_pass_rates(row, harness_id, code_bench_ids)
-        if code_bench_ids and all(r is not None for r in rates):
-            mean = 100 * sum(rates) / len(rates)
-            best = mean if best is None else max(best, mean)
-    return best
+def harness_code_score(row: ConfigRow, code_bench_ids: Sequence[str], harness_id: str) -> float | None:
+    """1つのハーネスで全コードベンチがそろっていれば、合格率の平均（0〜100）を返す。欠けていれば None。"""
+    rates = _harness_pass_rates(row, harness_id, code_bench_ids)
+    if not code_bench_ids or any(r is None for r in rates):
+        return None
+    return 100 * sum(rates) / len(rates)
 
 
-def _column_score(
-    row: ConfigRow, column: str, code_bench_ids: Sequence[str], score_keys: Mapping[str, str] | None = None
-) -> float | None:
+def code_best(row: ConfigRow, code_bench_ids: Sequence[str]) -> tuple[float, str, int] | None:
+    """全コードベンチがそろったハーネスのうち最も高い値を、ハーネス名とそろったハーネスの数と一緒に返す。
+
+    試したハーネスが多い構成ほど高く出やすい（選択の偏り）ので、主表の code には使わず、別の列に名前付きで出す。
+    """
+    scores = {h: harness_code_score(row, code_bench_ids, h) for h in sorted({h for h, _ in row.code})}
+    complete = {h: s for h, s in scores.items() if s is not None}
+    if not complete:
+        return None
+    best = max(complete, key=lambda h: (complete[h], h))
+    return complete[best], best, len(complete)
+
+
+def code_all_mean(row: ConfigRow, code_bench_ids: Sequence[str], harness_ids: Sequence[str]) -> float | None:
+    """評価する全ハーネスの値の平均。1つでも欠けていれば、比較を誤らせないよう None を返す。"""
+    scores = [harness_code_score(row, code_bench_ids, h) for h in harness_ids]
+    if not scores or any(s is None for s in scores):
+        return None
+    return sum(scores) / len(scores)
+
+
+# 主表の採点の列の計算に要る設定。conf/report.yaml から作る
+@dataclass(frozen=True)
+class ScoreContext:
+    code_bench_ids: tuple[str, ...] = ()
+    # metrics の中の採点の値の名前（paperapp は llm_score）
+    score_keys: Mapping[str, str] = field(default_factory=dict)
+    # 主表の code と総合に使う、事前に決めた基準のハーネス（2026-12-20 決定）
+    reference_harness: str | None = None
+
+    @classmethod
+    def from_report_cfg(cls, report_cfg: Mapping[str, Any]) -> ScoreContext:
+        return cls(
+            code_bench_ids=tuple(b["id"] for b in report_cfg.get("code_benches", [])),
+            score_keys=dict(report_cfg.get("score_keys") or {}),
+            reference_harness=report_cfg.get("code_reference_harness"),
+        )
+
+
+def _column_score(row: ConfigRow, column: str, ctx: ScoreContext) -> float | None:
     if column == "code":
-        return code_score(row, code_bench_ids)
-    return _score(row, column, (score_keys or {}).get(column, "score"))
+        if ctx.reference_harness is None:
+            return None
+        return harness_code_score(row, ctx.code_bench_ids, ctx.reference_harness)
+    return _score(row, column, ctx.score_keys.get(column, "score"))
 
 
-def composite_score(
-    row: ConfigRow,
-    weights: Mapping[str, float],
-    code_bench_ids: Sequence[str] = (),
-    score_keys: Mapping[str, str] | None = None,
-) -> float | None:
+def composite_score(row: ConfigRow, weights: Mapping[str, float], ctx: ScoreContext) -> float | None:
     """採点の重み付き平均。1つでも欠けていれば、比較を誤らせないよう None を返す。"""
-    scores = {column: _column_score(row, column, code_bench_ids, score_keys) for column in weights}
+    scores = {column: _column_score(row, column, ctx) for column in weights}
     if any(v is None for v in scores.values()):
         return None
     total = sum(weights.values())
@@ -141,27 +172,35 @@ def _server_cell(server: ServerInfo | None, server_id: str) -> str:
     return f"[{server.name}]({server.rel_path})（{_STATUS_LABEL.get(server.status, server.status)}）"
 
 
+def _best_cell(best: tuple[float, str, int] | None, n_harnesses: int) -> str:
+    if best is None:
+        return _NA
+    score, harness_id, n_complete = best
+    return f"{score:.1f}（{harness_id}、{n_complete}/{n_harnesses}）"
+
+
 def leaderboard(
     rows: Sequence[ConfigRow],
     weights: Mapping[str, WeightsInfo],
     servers: Mapping[str, ServerInfo],
     base_models: Mapping[str, Mapping[str, Any]],
     report_cfg: Mapping[str, Any],
+    harness_ids: Sequence[str] = (),
 ) -> str:
     """主表（総合ランキング）を作る。総合の降順、同点や総合なしは decode の速い順に並べる。"""
     head = report_cfg["headline_speed"]
     pub_cols = report_cfg["published_columns"]
-    code_ids = [b["id"] for b in report_cfg.get("code_benches", [])]
-    score_keys = report_cfg.get("score_keys") or {}
+    ctx = ScoreContext.from_report_cfg(report_cfg)
     entries = []
     for row in rows:
         point = _speed_point(row, head["input_tokens"], head["concurrency"]) or {}
-        entries.append((composite_score(row, report_cfg["composite_weights"], code_ids, score_keys), point, row))
+        entries.append((composite_score(row, report_cfg["composite_weights"], ctx), point, row))
     entries.sort(key=lambda e: (e[0] is None, -(e[0] or 0), -(e[1].get("decode_tps") or 0)))
 
     header = (
         ["#", "モデル", "量子化", "サイズ", "置き場", "推論サーバ", "総合"]
-        + list(_SCORE_COLUMNS)
+        + [f"code（基準: {ctx.reference_harness}）", "code 全ハーネス平均", "code 最良（ハーネス、そろった数）"]
+        + [c for c in _SCORE_COLUMNS if c != "code"]
         + ["prefill tok/s", "decode tok/s", "最初のトークン (s)"]
         + [f"公称 {c['label']}" for c in pub_cols]
     )
@@ -178,7 +217,10 @@ def leaderboard(
             _LOCATION_LABEL.get(info.location, info.location) if info else _NA,
             _server_cell(servers.get(row.server_id), row.server_id),
             _fmt(composite),
-            *[_fmt(_column_score(row, c, code_ids, score_keys)) for c in _SCORE_COLUMNS],
+            _fmt(_column_score(row, "code", ctx)),
+            _fmt(code_all_mean(row, ctx.code_bench_ids, harness_ids)),
+            _best_cell(code_best(row, ctx.code_bench_ids), len(harness_ids)),
+            *[_fmt(_column_score(row, c, ctx)) for c in _SCORE_COLUMNS if c != "code"],
             _fmt(point.get("prefill_tps")),
             _fmt(point.get("decode_tps")),
             _fmt(point.get("ttft_s"), 2),
