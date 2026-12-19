@@ -52,6 +52,23 @@ def _check_server_fits_weights(cfg: DictConfig) -> None:
         raise ValueError(f"推論サーバ設定 {cfg.server.id} は {list(allowed)} 向けで、{cfg.weights.id} には使えない")
 
 
+def _check_kept_services_gpus(cfg: DictConfig) -> None:
+    """ベンチが止めずに残す本番サービスと、推論サーバ設定が同じ GPU を使わないことを確かめる。
+
+    残したサービスの GPU は host.production_service_gpus で引く。重なると計測と本番が互いの VRAM と速度を奪う。
+    """
+    service_gpus = cfg.host.get("production_service_gpus") or {}
+    server_gpus = set(str(cfg.server.cuda_visible_devices).split(","))
+    for service in cfg.bench.get("keep_services") or []:
+        if service not in service_gpus:
+            raise ValueError(f"止めずに残す {service} の GPU が host.production_service_gpus に無い")
+        shared = server_gpus & {str(g) for g in service_gpus[service]}
+        if shared:
+            raise ValueError(
+                f"推論サーバ設定 {cfg.server.id} の GPU {sorted(shared)} は、止めずに残す {service} が使っている"
+            )
+
+
 def missing_weights_files(weights_cfg: DictConfig) -> list[Path]:
     """weights.path（先頭ファイル）と同じディレクトリにあるはずの files のうち、存在しないものを返す。"""
     directory = Path(weights_cfg.path).parent
@@ -91,15 +108,22 @@ def run(cfg: DictConfig) -> RunRecord:
         "engine_commit": hostinfo.git_commit(cfg.server.engine.source_dir),
         "localbench_commit": hostinfo.git_commit(_REPO_ROOT),
     }
+    # 計測中も止めない本番サービス（paperapp のベンチが使う PLaMo など）
+    kept_services = list(cfg.bench.get("keep_services") or [])
+    record.environment["kept_services"] = kept_services
     server_args = OmegaConf.to_container(cfg.server.args, resolve=True)
-    pause = ProductionPause(cfg.host.production_services) if cfg.pause_production else contextlib.nullcontext()
+    pause = (
+        ProductionPause(cfg.host.production_services, keep=kept_services)
+        if cfg.pause_production
+        else contextlib.nullcontext()
+    )
     server = build_server(cfg.server, cfg.weights.path, output_dir / "llama-server.log")
     try:
         with lock.exclusive(cfg.host.lock_file), pause:
             _check_gpus_free(str(cfg.server.cuda_visible_devices))
             try:
                 server.start()
-                record.metrics = build_bench(cfg.bench, server_args).run(server.base_url)
+                record.metrics = build_bench(cfg.bench, server_args, output_dir).run(server.base_url)
             finally:
                 server.stop()
                 record.engine_stats = server.stats()
@@ -118,6 +142,7 @@ def main(cfg: DictConfig) -> None:
         signal.signal(sig, _raise_on_signal)
     # 設定の誤りは本番サービスを止める前に、失敗の記録を残さずに止める
     _check_server_fits_weights(cfg)
+    _check_kept_services_gpus(cfg)
     _require_weights_files(cfg.weights)
     record = run(cfg)
     if record.status != "ok":

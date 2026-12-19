@@ -1,0 +1,24 @@
+# paperapp の正確さ評価セット accuracy-set-v1（自作の匿名の英文46文、460項目）を計測中の推論サーバへ流し、
+# paperapp の採点スクリプトで規則どおりに自動採点する。score は得点 / 満点 × 100。
+# 注釈と直訳は計測中の推論サーバが、和訳は本番の PLaMo（paperapp-plamo-translate、GPU1）が作るので、PLaMo は止めない。
+id: paperapp
+kind: paperapp_accuracy
+# 読むだけのリポジトリ。生成と採点のスクリプトは server/.venv の Python で呼ぶ
+paperapp_dir: /home/emma/PrivateDev/paperapp
+eval_set: evals/accuracy-set-v1/cases.json
+# 計測中も止めない本番サービス（conf/host の production_services の名前）
+keep_services: [paperapp-plamo-translate]
+# 和訳の接続先。model と quantization は paperapp の翻訳キャッシュの識別に使うラベルで、
+# infra/systemd/paperapp-plamo-translate.service の重み（plamo-3-translate-2b.Q8_0.gguf）に合わせる
+translation:
+  url: http://127.0.0.1:8081
+  model: plamo-3-translate-2b
+  quantization: Q8_0
+  # PLaMo が応答するまで待つ上限。直前の計測が本番を戻した直後は、モデルの読み込みに数十秒かかる
+  ready_timeout_s: 180
+# 注釈の要求で送る model 名（paperapp の本番既定）。llama-server は1つのモデルだけを載せるので値は使われない
+llm_model: local
+# 1回の注釈要求の上限（PAPERAPP_LLM_TIMEOUT）。paperapp の過去の評価スクリプトと同じ値
+llm_timeout_s: 600
+# 生成と採点の各スクリプト全体の上限
+timeout_s: 3600

@@ -49,7 +49,8 @@ def git_commit(path: str | Path) -> str | None:
             check=True,
         ).stdout.strip()
         dirty = subprocess.run(
-            ["git", "-C", str(path), "status", "--porcelain", "--untracked-files=no"],
+            # 読むだけの他リポジトリ（paperapp など）の index を書き換えないよう、任意のロックを取らない
+            ["git", "--no-optional-locks", "-C", str(path), "status", "--porcelain", "--untracked-files=no"],
             capture_output=True,
             text=True,
             check=True,
