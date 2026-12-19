@@ -1,0 +1,14 @@
+# SC117 配布の非検閲（abliterated）GSQ-RCO IQ3_S 量子化（バックボーン 55.1GB + n-gram 28.8GB）。
+defaults:
+  - /base_model@base_model: qwen38_flash_next
+
+id: qwen38-flash-next-gsq-rco-abliterated-iq3s
+hf_repo: SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF
+files:
+  - Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-00001-of-00002.gguf
+  - Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-00002-of-00002.gguf
+quant: GSQ-RCO-IQ3_S
+size_gb: 83.9
+sha256: 40f369eca301ec6ea318dbb671b3132c26a2f0b89aa5458a7051b33215ee296c
+location: local
+tags: [非検閲]

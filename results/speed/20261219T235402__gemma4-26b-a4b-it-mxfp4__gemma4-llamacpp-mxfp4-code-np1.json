@@ -1,0 +1,425 @@
+{
+  "run_id": "20261219T235402__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1",
+  "created_at": "2026-12-19T23:54:02+09:00",
+  "status": "ok",
+  "weights_id": "gemma4-26b-a4b-it-mxfp4",
+  "base_model_id": "gemma4-26b-a4b-it",
+  "engine_id": "llamacpp-20261207",
+  "server_id": "gemma4-llamacpp-mxfp4-code-np1",
+  "bench_id": "speed",
+  "host_id": "emma",
+  "production_paused": true,
+  "environment": {
+    "gpus": [
+      {
+        "index": "0",
+        "name": "NVIDIA GeForce RTX 5080",
+        "uuid": "GPU-06d7ae1f-d3f8-b680-5d70-e532487fe7e7",
+        "driver": "580.178.04",
+        "memory_total_mib": "16303"
+      },
+      {
+        "index": "1",
+        "name": "Quadro RTX 8000",
+        "uuid": "GPU-e686a8ea-24dc-4cd0-e506-d9a6cd7c02d3",
+        "driver": "580.178.04",
+        "memory_total_mib": "49152"
+      }
+    ],
+    "engine_commit": "8e821c729",
+    "localbench_commit": "851b62b-dirty"
+  },
+  "engine_stats": {
+    "command": [
+      "/home/emma/PrivateDev/llamacpp-20261207/build/bin/llama-server",
+      "--model",
+      "/mnt/models/gemma4-26b-a4b-it-mxfp4/gemma-4-26B-A4B-it-MXFP4.gguf",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "50879",
+      "--no-webui",
+      "--n-gpu-layers",
+      "999",
+      "--flash-attn",
+      "on",
+      "--parallel",
+      "1",
+      "--ctx-size",
+      "81920",
+      "--cache-type-k",
+      "q4_0",
+      "--cache-type-v",
+      "q4_0",
+      "--cache-reuse",
+      "256",
+      "--alias",
+      "local"
+    ],
+    "load_s": 3.65,
+    "gpu_memory_used_mib_after_load": {
+      "0": 14700,
+      "1": 1
+    },
+    "peak_rss_mib": 13810
+  },
+  "metrics": {
+    "output_tokens": 256,
+    "points": [
+      {
+        "input_tokens": 512,
+        "concurrency": 1,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 5458.95,
+        "decode_tps": 179.06,
+        "ttft_s": 0.11,
+        "aggregate_output_tps": 165.61,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 512,
+                "prompt_tps": 5379.11,
+                "predicted_n": 256,
+                "decode_tps": 175.71,
+                "ttft_s": 0.114
+              }
+            ],
+            "wall_s": 1.566,
+            "aggregate_output_tps": 163.45
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 512,
+                "prompt_tps": 5458.95,
+                "predicted_n": 256,
+                "decode_tps": 179.06,
+                "ttft_s": 0.121
+              }
+            ],
+            "wall_s": 1.546,
+            "aggregate_output_tps": 165.61
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 512,
+                "prompt_tps": 5939.12,
+                "predicted_n": 256,
+                "decode_tps": 182.16,
+                "ttft_s": 0.103
+              }
+            ],
+            "wall_s": 1.504,
+            "aggregate_output_tps": 170.22
+          }
+        ]
+      },
+      {
+        "input_tokens": 512,
+        "concurrency": 4,
+        "skip_reason": "同時実行 4 が parallel 1 を超える",
+        "status": "skipped"
+      },
+      {
+        "input_tokens": 4096,
+        "concurrency": 1,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 7581.87,
+        "decode_tps": 166.78,
+        "ttft_s": 0.57,
+        "aggregate_output_tps": 121.71,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 7581.87,
+                "predicted_n": 256,
+                "decode_tps": 164.58,
+                "ttft_s": 0.564
+              }
+            ],
+            "wall_s": 2.114,
+            "aggregate_output_tps": 121.1
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 7722.95,
+                "predicted_n": 256,
+                "decode_tps": 168.29,
+                "ttft_s": 0.571
+              }
+            ],
+            "wall_s": 2.088,
+            "aggregate_output_tps": 122.6
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 7497.67,
+                "predicted_n": 256,
+                "decode_tps": 166.78,
+                "ttft_s": 0.574
+              }
+            ],
+            "wall_s": 2.103,
+            "aggregate_output_tps": 121.71
+          }
+        ]
+      },
+      {
+        "input_tokens": 4096,
+        "concurrency": 4,
+        "skip_reason": "同時実行 4 が parallel 1 を超える",
+        "status": "skipped"
+      },
+      {
+        "input_tokens": 16384,
+        "concurrency": 1,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 7880.37,
+        "decode_tps": 152.11,
+        "ttft_s": 2.12,
+        "aggregate_output_tps": 67.19,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 7880.37,
+                "predicted_n": 256,
+                "decode_tps": 152.11,
+                "ttft_s": 2.121
+              }
+            ],
+            "wall_s": 3.799,
+            "aggregate_output_tps": 67.39
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 7934.74,
+                "predicted_n": 256,
+                "decode_tps": 150.7,
+                "ttft_s": 2.117
+              }
+            ],
+            "wall_s": 3.81,
+            "aggregate_output_tps": 67.19
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 7830.0,
+                "predicted_n": 256,
+                "decode_tps": 153.97,
+                "ttft_s": 2.158
+              }
+            ],
+            "wall_s": 3.816,
+            "aggregate_output_tps": 67.09
+          }
+        ]
+      },
+      {
+        "input_tokens": 16384,
+        "concurrency": 4,
+        "skip_reason": "同時実行 4 が parallel 1 を超える",
+        "status": "skipped"
+      },
+      {
+        "input_tokens": 32768,
+        "concurrency": 1,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 6862.24,
+        "decode_tps": 132.51,
+        "ttft_s": 4.84,
+        "aggregate_output_tps": 37.76,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 32768,
+                "prompt_tps": 6862.24,
+                "predicted_n": 256,
+                "decode_tps": 131.36,
+                "ttft_s": 4.836
+              }
+            ],
+            "wall_s": 6.78,
+            "aggregate_output_tps": 37.76
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 32768,
+                "prompt_tps": 6846.08,
+                "predicted_n": 256,
+                "decode_tps": 132.51,
+                "ttft_s": 4.905
+              }
+            ],
+            "wall_s": 6.832,
+            "aggregate_output_tps": 37.47
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 32768,
+                "prompt_tps": 6885.82,
+                "predicted_n": 256,
+                "decode_tps": 134.3,
+                "ttft_s": 4.842
+              }
+            ],
+            "wall_s": 6.743,
+            "aggregate_output_tps": 37.96
+          }
+        ]
+      },
+      {
+        "input_tokens": 32768,
+        "concurrency": 4,
+        "skip_reason": "同時実行 4 が parallel 1 を超える",
+        "status": "skipped"
+      }
+    ]
+  },
+  "config": {
+    "host": {
+      "id": "emma",
+      "models_root": "/mnt/models",
+      "gdrive_remote": "gdrive",
+      "rclone_bin": "~/.local/bin/rclone",
+      "gpus": [
+        {
+          "index": 0,
+          "name": "RTX 5080",
+          "vram_gib": 16
+        },
+        {
+          "index": 1,
+          "name": "Quadro RTX 8000",
+          "vram_gib": 48
+        }
+      ],
+      "production_services": [
+        "actions-runner-paperbot",
+        "paperapp-worker",
+        "paperapp-translation-worker",
+        "gemma4-llm",
+        "paperapp-plamo-translate"
+      ],
+      "harness_root": "~/.local/share/localbench/harnesses",
+      "node_version": "24.24.0",
+      "lock_file": "~/.local/share/localbench/run.lock"
+    },
+    "weights": {
+      "base_model": {
+        "id": "gemma4-26b-a4b-it",
+        "name": "Gemma 4 26B-A4B-it",
+        "hf_repo": "google/gemma-4-26B-A4B-it",
+        "params_total_b": 25.2,
+        "params_active_b": 3.8,
+        "context_k": 256,
+        "license": "apache-2.0",
+        "published": {
+          "source": "https://huggingface.co/google/gemma-4-26B-A4B-it",
+          "checked_on": "2026-12-19",
+          "scores": {
+            "livecodebench_v6": 77.1,
+            "gpqa_diamond": 82.3,
+            "hle": 8.7,
+            "mmlu_pro": 82.6,
+            "aime_2026": 88.3,
+            "tau2": 68.2,
+            "codeforces_elo": 1718
+          },
+          "notes": {
+            "hle": "HLE no tools の値"
+          }
+        }
+      },
+      "id": "gemma4-26b-a4b-it-mxfp4",
+      "hf_repo": null,
+      "files": [
+        "gemma-4-26B-A4B-it-MXFP4.gguf"
+      ],
+      "quant": "MXFP4",
+      "size_gb": 14.0,
+      "sha256": "cdd9779e9d9dc5efaa238461b9b45459f225b5427e55226393370ec5fa0d8932",
+      "location": "local",
+      "tags": [],
+      "path": "/mnt/models/gemma4-26b-a4b-it-mxfp4/gemma-4-26B-A4B-it-MXFP4.gguf"
+    },
+    "server": {
+      "engine": {
+        "id": "llamacpp-20261207",
+        "kind": "llamacpp",
+        "binary": "/home/emma/PrivateDev/llamacpp-20261207/build/bin/llama-server",
+        "source_dir": "/home/emma/PrivateDev/llamacpp-20261207",
+        "env": {
+          "LD_LIBRARY_PATH": "/home/emma/PrivateDev/cuda-13.0/lib64"
+        },
+        "host": "127.0.0.1",
+        "port": 0,
+        "startup_timeout_s": 600
+      },
+      "id": "gemma4-llamacpp-mxfp4-code-np1",
+      "name": "llama.cpp MXFP4・コード向け1並列・文脈80K",
+      "status": "candidate",
+      "for_weights": [
+        "gemma4-26b-a4b-it-mxfp4"
+      ],
+      "cuda_visible_devices": "0",
+      "args": {
+        "n-gpu-layers": 999,
+        "flash-attn": "on",
+        "parallel": 1,
+        "ctx-size": 81920,
+        "cache-type-k": "q4_0",
+        "cache-type-v": "q4_0",
+        "cache-reuse": 256,
+        "alias": "local"
+      },
+      "provenance": {
+        "decided_on": "2026-12-19",
+        "report": null,
+        "summary": "ハーネスの接続確認のために置いた初期設定。最適化はしていない。"
+      }
+    },
+    "bench": {
+      "id": "speed",
+      "kind": "speed",
+      "input_tokens": [
+        512,
+        4096,
+        16384,
+        32768
+      ],
+      "output_tokens": 256,
+      "concurrency": [
+        1,
+        4
+      ],
+      "repeats": 3,
+      "warmup_requests": 1,
+      "request_timeout_s": 900
+    },
+    "results_dir": "results",
+    "pause_production": true
+  },
+  "error": null,
+  "harness_id": null
+}

@@ -1,0 +1,19 @@
+# AtomicChat 配布の非検閲 GSQ-RCO IQ2_XXS + Engram Q3_K 量子化（Engram shard3 84.5GB + バックボーン 138.4GB）。
+defaults:
+  - /base_model@base_model: deepseek_v4_1_flash_1214
+
+id: deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs
+hf_repo: AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF
+files:
+  - DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00001-of-00007.gguf
+  - DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00002-of-00007.gguf
+  - DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00003-of-00007.gguf
+  - DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00004-of-00007.gguf
+  - DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00005-of-00007.gguf
+  - DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00006-of-00007.gguf
+  - DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00007-of-00007.gguf
+quant: GSQ-RCO-IQ2_XXS-Engram-Q3_K
+size_gb: 222.9
+sha256: 6dc8ea53ac8d2a3db43aee954b80b13f6e43c3cc2ed6f33d0bdf8fad1c7f8fff
+location: local
+tags: [非検閲]

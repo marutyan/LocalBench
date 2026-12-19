@@ -1,0 +1,17 @@
+# 量子化前の元モデルと、配布元が発表した公称ベンチ値。公称値は量子化前の値であり、ここでの実測値ではない。
+id: nemochonk-flash-422b-a24b
+name: Mistral 5 Flash (NemoChonk-Flash-422B-A24B)
+hf_repo: mistralai/NemoChonk-Flash-422B-A24B-Preview
+params_total_b: 422.1
+params_active_b: 24.1
+context_k: 1024
+license: mistral-5-ecosystem-open-weight-license
+published:
+  source: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
+  checked_on: 2026-12-19
+  scores:
+    terminal_bench_4_1: 44.4
+    terminal_bench_science_0_1: 22.9
+    hle_diamond: 32.7
+  notes:
+    scores: "モデルカードの reasoning effort = Max の値（Artificial Analysis 評価表）。Mistral Vibe 評価の Terminal-Bench 4.1 は 47.0"
