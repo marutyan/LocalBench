@@ -555,3 +555,91 @@ def model_summary_table(
         ]
         lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines)
+
+
+# ManimBench の表で、記録を載せる状態。実行役の失敗（failed）は載せず、時間切れや動画0本（incomplete）は載せる
+_MANIM_STATUSES = ("ok", "incomplete")
+
+
+def latest_manim_entries(
+    records: Sequence[RunRecord], bench_ids: Sequence[str]
+) -> list[tuple[RunRecord, str, Mapping[str, Any]]]:
+    """ManimBench の記録から、重み × 推論サーバ設定 × TTS ごとに最も新しい (記録, TTS ID, TTS の結果) を選ぶ。
+
+    TTS だけをやり直した記録（--skip-llm）も、LLM の工程の値を写して持つので同じように数える。
+    """
+    latest: dict[tuple[str, str, str], tuple[RunRecord, str, Mapping[str, Any]]] = {}
+    for record in records:
+        if record.bench_id not in bench_ids or record.status not in _MANIM_STATUSES:
+            continue
+        for tts_id, entry in (record.metrics.get("tts") or {}).items():
+            key = (record.weights_id, record.server_id, tts_id)
+            current = latest.get(key)
+            if current is None or record.created_at > current[0].created_at:
+                latest[key] = (record, tts_id, entry)
+    return [latest[key] for key in sorted(latest)]
+
+
+def _minutes(seconds: float | None) -> str:
+    return _NA if seconds is None else f"{seconds / 60:.1f}"
+
+
+def _mmss(seconds: float | None) -> str:
+    if seconds is None:
+        return _NA
+    whole = round(float(seconds))
+    return f"{whole // 60}:{whole % 60:02d}"
+
+
+def _count(value: int | None) -> str:
+    return _NA if value is None else f"{value:,}"
+
+
+def _qa_cell(qa: Mapping[str, Any] | None) -> str:
+    if not qa:
+        return _NA
+    if qa.get("passed"):
+        return "合格"
+    return f"不合格（{', '.join(qa.get('failed_checks') or [])}）"
+
+
+def manim_table(records: Sequence[RunRecord], bench_ids: Sequence[str], servers: Mapping[str, ServerInfo]) -> str:
+    """ManimBench の成績。1行が「重み × 推論サーバ設定 × TTS」。Drive のリンクは載せず、ファイル名だけを出す。"""
+    header = [
+        "重み",
+        "推論サーバ",
+        "TTS",
+        "完成",
+        "動画の長さ",
+        "LLM 工程 (分)",
+        "生成トークン",
+        "入力トークン",
+        "補助Agent",
+        "TTS (分)",
+        "描画 (分)",
+        "品質確認",
+        "動画ファイル",
+    ]
+    lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+    for record, tts_id, entry in latest_manim_entries(records, bench_ids):
+        llm = record.metrics.get("llm") or {}
+        tokens = llm.get("server_tokens") or {}
+        claude = llm.get("claude") or {}
+        done = entry.get("status") == "ok"
+        cells = [
+            f"`{record.weights_id}`",
+            _server_cell(servers.get(record.server_id), record.server_id),
+            f"`{tts_id}`",
+            "○" if done else f"×（{entry.get('reason') or entry.get('status')}）",
+            _mmss(entry.get("video_s")),
+            _minutes(llm.get("elapsed_s")),
+            _count(tokens.get("tokens_predicted")),
+            _count(tokens.get("prompt_tokens")),
+            _count(claude.get("subagent_launches")),
+            _minutes((entry.get("synth") or {}).get("elapsed_s")),
+            _minutes((entry.get("render") or {}).get("elapsed_s")),
+            _qa_cell(entry.get("qa")),
+            f"`{entry['video_file']}`" if entry.get("video_file") else _NA,
+        ]
+        lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines)

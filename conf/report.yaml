@@ -23,6 +23,10 @@ code_benches:
   - {id: code-terminal-bench, label: "Terminal-Bench"}
   - {id: code-own-tasks, label: "自前課題"}
 
+# 解説動画の表（ManimBench）に出すベンチ。キーは conf/bench/*.yaml の id。構成ごとの表とは分けて扱う
+manim_benches:
+  - {id: manimbench, label: "ViT の解説動画"}
+
 # 主表に出す速度の代表条件（Artificial Analysis の見出しの値に相当）
 headline_speed:
   input_tokens: 4096
