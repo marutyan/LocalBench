@@ -106,6 +106,29 @@ uv run localbench-own-tasks candidates ~/PrivateDev/paperapp --limit 20 > /tmp/o
 uv run localbench-own-tasks generate /tmp/own-tasks.yaml --out ~/.local/share/localbench/own-tasks
 ```
 
+### コードベンチ（Harbor）
+
+コードベンチは隔離した venv の Harbor から課題コンテナを起動し、コンテナ内のハーネスからローカルの `llama-server`（`http://host.docker.internal:<ポート>/v1`）へ接続して動かす。Harbor 標準エージェントのうち2つはそのままローカル接続に使えないため、`src/localbench/codebench/harbor_agents.py` に独自エージェントを置いている（Harbor は LocalBench の依存に入れず、`PYTHONPATH=src` で読み込む）。
+
+- **`AntigravitySdkLocal`**：Harbor 標準の `antigravity-sdk` は Gemini API 専用で `LocalOpenAIAgentConfig` を使わないため、コンテナへ配置した uv script から `LocalOpenAIAgentConfig` で接続する。版は `--ak version=...`（既定 `0.1.24`）で変えられる。
+- **`HermesLocal`**：Harbor 標準の `hermes` が書く `config.yaml` に文脈長が無く、Hermes Agent は 64,000 未満のモデルを起動時に拒む（`llama-server` の値を自動で読めない場合がある）。標準の `Hermes` を継承し、`model.context_length`（`--ak context_length=...`、既定 `81920`）を補う。
+
+```bash
+# emma で: Harbor の venv から独自エージェントを指定して実行する例
+PYTHONPATH=src harbor run -t <課題> \
+  -a localbench.codebench.harbor_agents:AntigravitySdkLocal \
+  -m openai/local \
+  --base-url http://host.docker.internal:<ポート>/v1
+
+PYTHONPATH=src harbor run -t <課題> \
+  -a localbench.codebench.harbor_agents:HermesLocal \
+  -m openai/local \
+  --base-url http://host.docker.internal:<ポート>/v1 \
+  --api-format openai_chat_completions \
+  --ae OPENAI_API_KEY=sk-local \
+  --ak context_length=81920
+```
+
 ## 一覧表
 
 以下は `uv run localbench-report` が自動で書き換える。手で編集しない。
