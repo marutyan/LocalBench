@@ -1,0 +1,513 @@
+"""Harbor のジョブディレクトリ集計、RunRecord 変換、CLI、coding_table 連携を確かめる。"""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+from omegaconf import OmegaConf
+
+from localbench.codebench import cli as codebench_cli
+from localbench.codebench.harbor_results import import_harbor_job, summarize_harbor_job
+from localbench.records import load_records
+from localbench.report import tables
+from localbench.report.catalog import load_harnesses, load_servers, load_weights
+
+# テストから参照するリポジトリ内の conf ディレクトリ
+CONF_DIR = Path(__file__).resolve().parents[1] / "conf"
+# 試行時刻の基準となる UTC 時刻
+BASE_TIME = datetime(2026, 12, 20, 0, 0, 0, tzinfo=UTC)
+
+
+def _write_json(path: Path, payload: dict[str, Any]) -> None:
+    """テスト用の偽 JSON ファイルを親ディレクトリごと書き出す。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _trial_payload(
+    task_name: str,
+    *,
+    reward: float | int | None,
+    reward_valid: bool,
+    duration_s: int | None,
+    exception_type: str | None = None,
+    has_valid_reward_policy: bool = True,
+    input_tokens: int | None = None,
+    output_tokens: int | None = None,
+    cache_tokens: int | None = None,
+    include_agent_result: bool = True,
+) -> dict[str, Any]:
+    """Harbor v0.30.0 の TrialResult モデルに合わせた最小の試行 JSON を組み立てる。"""
+    trial_name = f"{task_name}__trial"
+    agent_execution = None
+    if duration_s is not None:
+        agent_execution = {
+            "started_at": BASE_TIME.isoformat(),
+            "finished_at": (BASE_TIME + timedelta(seconds=duration_s)).isoformat(),
+        }
+    agent_result = None
+    if include_agent_result:
+        agent_result = {
+            "n_input_tokens": input_tokens,
+            "n_cache_tokens": cache_tokens,
+            "n_output_tokens": output_tokens,
+            "cost_usd": None,
+        }
+    verifier_result = {"rewards": {"reward": reward}} if reward is not None else None
+    exception_info = None
+    if exception_type is not None:
+        exception_info = {
+            "exception_type": exception_type,
+            "exception_message": f"{exception_type} occurred",
+            "exception_traceback": "Traceback ...",
+            "occurred_at": BASE_TIME.isoformat(),
+            "policy": {
+                "should_retry": False,
+                "should_grade": True,
+                "has_valid_reward": has_valid_reward_policy,
+            },
+        }
+    return {
+        "schema_version": 1,
+        "id": "00000000-0000-0000-0000-000000000001",
+        "task_name": task_name,
+        "trial_name": trial_name,
+        "trial_uri": f"file:///tmp/{trial_name}",
+        "task_id": {"path": f"/tasks/{task_name}"},
+        "source": "swebench-verified",
+        "task_checksum": "deadbeef",
+        "config": {"task": {"path": f"/tasks/{task_name}"}, "trial_name": trial_name},
+        "agent_info": {
+            "name": "claude-code",
+            "version": "2.1.353",
+            "model_info": {"name": "local", "provider": "openai"},
+        },
+        "agent_result": agent_result,
+        "verifier_result": verifier_result,
+        "exception_info": exception_info,
+        "reward_valid": reward_valid,
+        "started_at": BASE_TIME.isoformat(),
+        "finished_at": (BASE_TIME + timedelta(seconds=duration_s or 0)).isoformat(),
+        "agent_execution": agent_execution,
+    }
+
+
+def _create_twenty_task_job(job_dir: Path) -> Path:
+    """合格 12・不合格 3・無効 1・例外 2・時間切れ 2 の計 20 試行を持つ偽ジョブを作る。"""
+    _write_json(
+        job_dir / "config.json",
+        {
+            "schema_version": 2,
+            "job_name": "swebench-gemma4-claude",
+            "jobs_dir": "jobs",
+            "n_samples": 1,
+            "n_concurrent_trials": 1,
+            "agents": [{"name": "claude-code", "model_name": "openai/local"}],
+            "datasets": [{"name": "swebench-verified", "n_tasks": 20}],
+            "tasks": [],
+        },
+    )
+    _write_json(
+        job_dir / "result.json",
+        {
+            "schema_version": 1,
+            "id": "00000000-0000-0000-0000-000000000099",
+            "started_at": "2026-12-20T00:00:00",
+            "updated_at": "2026-12-20T01:00:00",
+            "finished_at": "2026-12-20T01:00:00",
+            "n_total_trials": 20,
+            "stats": {
+                "n_completed_trials": 20,
+                "n_errored_trials": 4,
+                "n_running_trials": 0,
+                "n_pending_trials": 0,
+                "n_cancelled_trials": 0,
+                "n_retries": 0,
+                "evals": {},
+            },
+        },
+    )
+    _write_json(
+        job_dir / "lock.json",
+        {
+            "schema_version": 3,
+            "created_at": "2026-12-20T00:00:00Z",
+            "harbor": {"version": "0.30.0", "git_commit_hash": None, "is_editable": False},
+            "n_concurrent_trials": 1,
+            "retry": {"max_retries": 0},
+            "trials": [],
+        },
+    )
+
+    trials: list[dict[str, Any]] = []
+    # 12 件: 合格（各 120秒、入力 1000、出力 200、キャッシュ 400）
+    for i in range(1, 13):
+        trials.append(
+            _trial_payload(
+                f"task-{i:02d}",
+                reward=1.0,
+                reward_valid=True,
+                duration_s=120,
+                input_tokens=1000,
+                output_tokens=200,
+                cache_tokens=400,
+            )
+        )
+    # 3 件: 通常の不合格（各 180秒、入力 2000、出力 400、キャッシュ 600）
+    for i in range(13, 16):
+        trials.append(
+            _trial_payload(
+                f"task-{i:02d}",
+                reward=0.0,
+                reward_valid=True,
+                duration_s=180,
+                input_tokens=2000,
+                output_tokens=400,
+                cache_tokens=600,
+            )
+        )
+    # 1 件: 例外なしの無効試行（verifier_result なし、時間・トークンなし）
+    trials.append(
+        _trial_payload(
+            "task-16",
+            reward=None,
+            reward_valid=False,
+            duration_s=None,
+            include_agent_result=False,
+        )
+    )
+    # 1 件: 例外かつ reward_valid=False（verifier が 1.0 を返していても不合格。キャッシュは欠損）
+    trials.append(
+        _trial_payload(
+            "task-17",
+            reward=1.0,
+            reward_valid=False,
+            duration_s=120,
+            exception_type="ApiRateLimitError",
+            has_valid_reward_policy=False,
+            input_tokens=1000,
+            output_tokens=100,
+            cache_tokens=None,
+        )
+    )
+    # 1 件: 例外かつ reward_valid=True（Harbor の規約で reward_valid=True でも例外ありなので不合格）
+    trials.append(
+        _trial_payload(
+            "task-18",
+            reward=1.0,
+            reward_valid=True,
+            duration_s=None,
+            exception_type="NonZeroAgentExitCodeError",
+            has_valid_reward_policy=True,
+            include_agent_result=False,
+        )
+    )
+    # 1 件: 時間切れ（AgentTimeoutError。Harbor では reward_valid=True かつ reward=1 になり得るが不合格）
+    trials.append(
+        _trial_payload(
+            "task-19",
+            reward=1.0,
+            reward_valid=True,
+            duration_s=300,
+            exception_type="AgentTimeoutError",
+            has_valid_reward_policy=True,
+            input_tokens=3000,
+            output_tokens=500,
+            cache_tokens=1000,
+        )
+    )
+    # 1 件: 検証の時間切れ（VerifierTimeoutError。reward_valid=False）
+    trials.append(
+        _trial_payload(
+            "task-20",
+            reward=None,
+            reward_valid=False,
+            duration_s=300,
+            exception_type="VerifierTimeoutError",
+            has_valid_reward_policy=False,
+            input_tokens=5000,
+            output_tokens=300,
+            cache_tokens=900,
+        )
+    )
+
+    for trial in trials:
+        trial_dir = job_dir / trial["trial_name"]
+        _write_json(trial_dir / "result.json", trial)
+        _write_json(trial_dir / "config.json", trial["config"])
+
+    return job_dir
+
+
+def test_summarize_harbor_job_follows_aggregation_rules(tmp_path: Path) -> None:
+    job_dir = _create_twenty_task_job(tmp_path / "jobs" / "swebench-gemma4-claude")
+    metrics = summarize_harbor_job(job_dir)
+
+    assert metrics["pass_rate"] == pytest.approx(0.6)
+    assert metrics["passed"] == 12
+    assert metrics["total"] == 20
+    assert metrics["invalid"] == 3
+    assert metrics["errors"] == 2
+    assert metrics["timeouts"] == 2
+    assert metrics["time_per_task_min"] == pytest.approx(2.5)
+    assert metrics["time_missing"] == 2
+    assert metrics["input_tokens"] == {"total": 27000, "per_task": pytest.approx(1500.0), "missing": 2}
+    assert metrics["output_tokens"] == {"total": 4500, "per_task": pytest.approx(250.0), "missing": 2}
+    assert metrics["cache_tokens"] == {"total": 8500, "per_task": pytest.approx(500.0), "missing": 3}
+    assert metrics["job_name"] == "swebench-gemma4-claude"
+    assert metrics["harbor_version"] == "0.30.0"
+    assert "tool_error_rate" not in metrics
+
+    per_task = {item["task_name"]: item for item in metrics["per_task"]}
+    assert len(per_task) == 20
+    assert per_task["task-01"] == {
+        "task_name": "task-01",
+        "trial_name": "task-01__trial",
+        "reward": 1.0,
+        "reward_valid": True,
+        "passed": True,
+        "duration_s": 120.0,
+        "exception_type": None,
+    }
+    assert per_task["task-16"] == {
+        "task_name": "task-16",
+        "trial_name": "task-16__trial",
+        "reward": None,
+        "reward_valid": False,
+        "passed": False,
+        "duration_s": None,
+        "exception_type": None,
+    }
+    assert per_task["task-17"]["reward"] == 1.0
+    assert per_task["task-17"]["reward_valid"] is False
+    assert per_task["task-17"]["passed"] is False
+    assert per_task["task-17"]["exception_type"] == "ApiRateLimitError"
+    assert per_task["task-19"]["reward"] == 1.0
+    assert per_task["task-19"]["reward_valid"] is True
+    assert per_task["task-19"]["passed"] is False
+    assert per_task["task-19"]["exception_type"] == "AgentTimeoutError"
+
+
+def test_imported_record_renders_in_coding_table(tmp_path: Path) -> None:
+    job_dir = _create_twenty_task_job(tmp_path / "jobs" / "swebench-gemma4-claude")
+    results_dir = tmp_path / "results"
+    record, saved_path = import_harbor_job(
+        job_dir,
+        results_dir,
+        weights_id="gemma4-26b-a4b-it-mxfp4",
+        base_model_id="gemma4-26b-a4b-it",
+        engine_id="llamacpp-20261207",
+        server_id="gemma4-llamacpp-mxfp4-code-np1",
+        bench_id="code-swebench-verified",
+        harness_id="claude-code",
+        host_id="emma",
+        production_paused=True,
+        created_at="2026-12-20T01:00:00+09:00",
+    )
+
+    assert saved_path == (
+        results_dir
+        / "code-swebench-verified"
+        / "20261220T010000__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__claude-code.json"
+    )
+    assert record.bench_id == "code-swebench-verified"
+    assert record.harness_id == "claude-code"
+
+    loaded = load_records(results_dir)
+    rows = tables.group_by_config(loaded)
+    report_cfg = OmegaConf.to_container(OmegaConf.load(CONF_DIR / "report.yaml"), resolve=True)
+    weights = {w.id: w for w in load_weights(CONF_DIR)}
+    servers = {s.id: s for s in load_servers(CONF_DIR)}
+    harnesses = {h.id: h for h in load_harnesses(CONF_DIR)}
+
+    table = tables.coding_table(rows, weights, servers, harnesses, report_cfg)
+    data_line = table.splitlines()[2]
+    assert "[Claude Code](conf/harness/claude_code.yaml)" in data_line
+    assert "| 60% (12/20) | — | — | 2.5 | — | — |" in data_line
+
+
+def test_incomplete_job_keeps_scheduled_total_in_denominator(tmp_path: Path) -> None:
+    job_dir = tmp_path / "jobs" / "aborted-job"
+    _write_json(
+        job_dir / "result.json",
+        {
+            "schema_version": 1,
+            "id": "00000000-0000-0000-0000-000000000002",
+            "started_at": "2026-12-20T00:00:00",
+            "finished_at": None,
+            "n_total_trials": 20,
+            "stats": {},
+        },
+    )
+    # 20 問予定のうち 3 問だけ完了（合格 2、不合格 1）、1 問は config.json のみ、16 問は未着手
+    for i, reward in ((1, 1), (2, 1), (3, 0)):
+        trial = _trial_payload(
+            f"task-{i:02d}",
+            reward=reward,
+            reward_valid=True,
+            duration_s=60,
+            input_tokens=100,
+            output_tokens=50,
+            cache_tokens=None,
+        )
+        _write_json(job_dir / trial["trial_name"] / "result.json", trial)
+    _write_json(
+        job_dir / "task-04__trial" / "config.json",
+        {"task": {"name": "task-04"}, "trial_name": "task-04__trial"},
+    )
+
+    metrics = summarize_harbor_job(job_dir)
+    assert metrics["total"] == 20
+    assert metrics["passed"] == 2
+    assert metrics["pass_rate"] == pytest.approx(0.1)
+    assert metrics["invalid"] == 17
+    assert metrics["errors"] == 0
+    assert metrics["timeouts"] == 0
+    assert metrics["time_per_task_min"] == pytest.approx(1.0)
+    assert metrics["time_missing"] == 17
+    assert metrics["input_tokens"] == {"total": 300, "per_task": pytest.approx(100.0), "missing": 17}
+    assert metrics["output_tokens"] == {"total": 150, "per_task": pytest.approx(50.0), "missing": 17}
+    assert metrics["cache_tokens"] == {"total": None, "per_task": None, "missing": 20}
+    assert metrics["job_name"] == "aborted-job"
+    assert metrics["harbor_version"] is None
+    assert len(metrics["per_task"]) == 4
+    assert metrics["per_task"][3]["task_name"] == "task-04"
+    assert metrics["per_task"][3]["reward_valid"] is False
+
+
+def test_all_missing_timing_and_tokens_return_none(tmp_path: Path) -> None:
+    job_dir = tmp_path / "jobs" / "no-metrics"
+    trial = _trial_payload(
+        "task-01",
+        reward=0.0,
+        reward_valid=True,
+        duration_s=None,
+        include_agent_result=False,
+    )
+    _write_json(job_dir / trial["trial_name"] / "result.json", trial)
+
+    metrics = summarize_harbor_job(job_dir)
+    assert metrics["total"] == 1
+    assert metrics["passed"] == 0
+    assert metrics["pass_rate"] == pytest.approx(0.0)
+    assert metrics["time_per_task_min"] is None
+    assert metrics["time_missing"] == 1
+    assert metrics["input_tokens"] == {"total": None, "per_task": None, "missing": 1}
+    assert metrics["output_tokens"] == {"total": None, "per_task": None, "missing": 1}
+    assert metrics["cache_tokens"] == {"total": None, "per_task": None, "missing": 1}
+
+
+def test_fallback_when_reward_valid_omitted_and_non_trial_dirs_ignored(tmp_path: Path) -> None:
+    job_dir = tmp_path / "jobs" / "legacy-like"
+    # result.json も config.json も持たない無関係なディレクトリは無視する
+    (job_dir / "misc").mkdir(parents=True)
+
+    passed_trial = _trial_payload("task-01", reward=1, reward_valid=True, duration_s=60)
+    passed_trial.pop("reward_valid")
+    _write_json(job_dir / passed_trial["trial_name"] / "result.json", passed_trial)
+
+    invalid_trial = _trial_payload(
+        "task-02",
+        reward=1,
+        reward_valid=False,
+        duration_s=60,
+        exception_type="ApiRateLimitError",
+        has_valid_reward_policy=False,
+    )
+    invalid_trial.pop("reward_valid")
+    _write_json(job_dir / invalid_trial["trial_name"] / "result.json", invalid_trial)
+
+    metrics = summarize_harbor_job(job_dir)
+    assert metrics["total"] == 2
+    assert metrics["passed"] == 1
+    assert metrics["pass_rate"] == pytest.approx(0.5)
+    assert metrics["invalid"] == 1
+    assert metrics["errors"] == 1
+    assert metrics["timeouts"] == 0
+
+
+def test_rejects_multi_agent_and_multi_sample_jobs(tmp_path: Path) -> None:
+    multi_agent = tmp_path / "multi-agent"
+    _write_json(
+        multi_agent / "config.json",
+        {"agents": [{"name": "claude-code"}, {"name": "codex"}], "n_samples": 1},
+    )
+    with pytest.raises(ValueError, match="複数の agent"):
+        summarize_harbor_job(multi_agent)
+
+    multi_sample = tmp_path / "multi-sample"
+    _write_json(
+        multi_sample / "config.json",
+        {"agents": [{"name": "claude-code"}], "n_samples": 3},
+    )
+    with pytest.raises(ValueError, match="n_samples=3"):
+        summarize_harbor_job(multi_sample)
+
+
+def test_cli_imports_job_resolves_conf_and_prints_summary(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    job_dir = _create_twenty_task_job(tmp_path / "jobs" / "swebench-gemma4-claude")
+    results_dir = tmp_path / "results"
+
+    codebench_cli.main(
+        [
+            str(job_dir),
+            "--weights",
+            "gemma4-26b-a4b-it-mxfp4",
+            "--server",
+            "gemma4-llamacpp-mxfp4-code-np1",
+            "--bench",
+            "code-swebench-verified",
+            "--harness",
+            "claude-code",
+            "--results-dir",
+            str(results_dir),
+            "--conf-dir",
+            str(CONF_DIR),
+            "--created-at",
+            "2026-12-20T02:00:00+09:00",
+        ]
+    )
+
+    out = capsys.readouterr().out
+    assert "12/20 (60.0%)" in out
+    assert "無効 3" in out
+    assert "例外 2" in out
+    assert "時間切れ 2" in out
+    assert "2.5分 (欠損 2)" in out
+
+    records = load_records(results_dir)
+    assert len(records) == 1
+    assert records[0].base_model_id == "gemma4-26b-a4b-it"
+    assert records[0].engine_id == "llamacpp-20261207"
+    assert records[0].production_paused is True
+
+
+def test_cli_rejects_unknown_bench_id(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    job_dir = _create_twenty_task_job(tmp_path / "jobs" / "swebench-gemma4-claude")
+    with pytest.raises(SystemExit) as exc:
+        codebench_cli.main(
+            [
+                str(job_dir),
+                "--weights",
+                "gemma4-26b-a4b-it-mxfp4",
+                "--server",
+                "gemma4-llamacpp-mxfp4-code-np1",
+                "--bench",
+                "speed",
+                "--harness",
+                "claude-code",
+                "--results-dir",
+                str(tmp_path / "results"),
+                "--conf-dir",
+                str(CONF_DIR),
+            ]
+        )
+    assert exc.value.code == 1
+    assert "コードベンチ ID が conf/ に無い: speed" in capsys.readouterr().err

@@ -83,6 +83,10 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
 - 記録する値：課題ごとの合否（合格率）、1課題の時間、ツール呼び出しの失敗率、使ったトークン数。計測結果には使ったハーネスを `harness_id` として残す。
 - README の「コーディングエージェント」の表は1行が「重み × 推論サーバ設定 × ハーネス」。まだ測っていない構成は空欄で出す。主表の「code」は、全コードベンチがそろったハーネスのうち合格率の平均が最も高いものの値とする。
 - コードエージェントは1本の会話で数万トークンの文脈を使うので、paperapp 向けに調整した推論サーバ設定（16並列で文脈を分け合う）とは別に、コード向けの設定（並列を減らし文脈を広く取る）が要る見込みである。
+- **Harbor の結果取り込み（`localbench-harbor-import`）**：コードベンチは Harbor（v0.30.0）で実行し、出力されたジョブディレクトリ（`config.json`、`result.json`、`lock.json`、各試行の `result.json`）を `localbench-harbor-import` で `results/<bench_id>/<run_id>.json` へ変換する。LocalBench 側は Harbor 本体に依存せず、JSON を直接読む。
+  - **合格率（`pass_rate`）**：分母はジョブで指定した課題数（`result.json` の `n_total_trials` を優先）。無効（`reward_valid=False` や未完了試行）、例外あり、時間切れの試行はすべて分母に含めて不合格とし、`invalid`、`errors`（時間切れ以外の例外）、`timeouts`（`AgentTimeoutError` などの時間切れ例外）の件数を別に残す。Harbor 本体の平均は `reward_valid=False` を分母からも除くため、ここが Harbor の標準集計と異なる。
+  - **所要時間（`time_per_task_min`）**：試行ごとの `agent_execution` の終了 − 開始の平均（分）。時刻が無い試行は平均から除き、除いた件数を `time_missing` に残す。
+  - **トークン数（`input_tokens`、`output_tokens`、`cache_tokens`）**：各試行の `agent_result` から合計（`total`）、値がある試行あたりの平均（`per_task`）、欠損件数（`missing`）を残す。`tool_error_rate` は定義が未定のため今は入れず、表では空欄にする。
 
 ### コードベンチのハーネス
 

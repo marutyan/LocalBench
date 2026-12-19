@@ -45,6 +45,13 @@ uv run localbench-harness status
 # 計測と同じく本番サービスを止め、終わったら戻す。結果は results/harness-smoke/ に残る
 uv run localbench-harness check -o server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1
 
+# どこでも（ジョブディレクトリがあるマシンで）: Harbor のジョブ結果を results/<ベンチ>/ の記録へ変換する
+uv run localbench-harbor-import /path/to/jobs/<ジョブ名> \
+  --weights gemma4-26b-a4b-it-mxfp4 \
+  --server gemma4-llamacpp-mxfp4-code-np1 \
+  --bench code-swebench-verified \
+  --harness claude-code
+
 # どこでも: results/ から下の一覧表を作り直す
 uv run localbench-report
 ```
