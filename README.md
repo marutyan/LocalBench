@@ -7,9 +7,7 @@ emma（RTX 5080 16GB + Quadro RTX 8000 48GB、RAM 124GB）で動かすローカ�
 設計と決定事項は [docs/design.md](docs/design.md) にある。
 
 - [計測結果](#計測結果)
-- [構成の考え方](#構成の考え方)
-- [使い方](#使い方)
-- [詳細な手順・仕様](#詳細な手順仕様)
+- [使い方・詳細](#使い方詳細)
 
 ## 計測結果
 
@@ -688,19 +686,9 @@ emma（RTX 5080 16GB + Quadro RTX 8000 48GB、RAM 124GB）で動かすローカ�
 </details>
 <!-- localbench:report:end -->
 
-## 構成の考え方
+## 使い方・詳細
 
-1回の計測は「重み × 推論サーバ設定 × ベンチ」で決まる。結果は `results/<ベンチ>/<実行ID>.json` に、設定の全体・llama.cpp の commit・GPU の情報と一緒に残る。
-
-| 軸 | 設定の置き場 | 例 |
-|---|---|---|
-| 重み（どのファイルか） | `conf/weights/` | 配布元、ファイル、量子化、sha256、タグ（`非検閲` など） |
-| 元モデルと公称値 | `conf/base_model/` | パラメータ数、ライセンス、配布元の発表したベンチ値 |
-| 推論サーバ設定 | `conf/server/<元モデル>/<手法>.yaml` | モデルごとに調整した起動設定。使うエンジン、GPU、文脈長、KV キャッシュの型、投機的デコード、決めた経緯 |
-| 推論エンジン | `conf/engine/` | llama.cpp のビルド、独自エンジン（YASAKANI、PolyStrata など） |
-| ベンチ | `conf/bench/` | 速度、paperapp、paperbot、コード |
-
-## 使い方
+<details><summary>基本の使い方</summary>
 
 ```bash
 # emma で: 依存を入れる
@@ -723,7 +711,21 @@ uv run localbench -m weights=gemma4_26b_a4b_it_ud_q4_k_xl,gemma4_26b_a4b_it_ud_i
 uv run localbench-report
 ```
 
-## 詳細な手順・仕様
+</details>
+
+<details><summary>構成の考え方</summary>
+
+1回の計測は「重み × 推論サーバ設定 × ベンチ」で決まる。結果は `results/<ベンチ>/<実行ID>.json` に、設定の全体・llama.cpp の commit・GPU の情報と一緒に残る。
+
+| 軸 | 設定の置き場 | 例 |
+|---|---|---|
+| 重み（どのファイルか） | `conf/weights/` | 配布元、ファイル、量子化、sha256、タグ（`非検閲` など） |
+| 元モデルと公称値 | `conf/base_model/` | パラメータ数、ライセンス、配布元の発表したベンチ値 |
+| 推論サーバ設定 | `conf/server/<元モデル>/<手法>.yaml` | モデルごとに調整した起動設定。使うエンジン、GPU、文脈長、KV キャッシュの型、投機的デコード、決めた経緯 |
+| 推論エンジン | `conf/engine/` | llama.cpp のビルド、独自エンジン（YASAKANI、PolyStrata など） |
+| ベンチ | `conf/bench/` | 速度、paperapp、paperbot、コード |
+
+</details>
 
 <details><summary>重みの置き場・管理（localbench-models）</summary>
 
