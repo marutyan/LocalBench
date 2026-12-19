@@ -38,7 +38,7 @@ def render(repo_root: Path) -> str:
         f"速度の列は入力 {head['input_tokens']} トークン・同時実行 {head['concurrency']} の中央値。"
         "公称の列は量子化前の元モデルについて配布元が発表した値で、ここで測った値ではない。",
         "",
-        tables.leaderboard(rows, weights_by_id, servers_by_id, base_models, report_cfg)
+        tables.leaderboard(rows, weights_by_id, servers_by_id, base_models, report_cfg, [h.id for h in harnesses])
         if rows
         else "まだ計測していない。",
         "",
