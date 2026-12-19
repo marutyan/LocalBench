@@ -84,14 +84,15 @@ def test_harbor_configs_match_design_constants():
     assert swe["harbor_dataset"] == (
         "swe-bench/swe-bench-verified@sha256:b934b0cc3dc800fe945eaf9f1623329db97ee3133c706d20644524c7759fb341"
     )
-    assert swe["task_ids"] is None
+    # 選定済みの20問が固定されている（scripts/select_tasks.py、シード 20261220）
+    assert len(swe["task_ids"]) == 20 and len(set(swe["task_ids"])) == 20
     assert swe["agent_timeout_multiplier"] == 1.0
 
     tb = _load_yaml("bench/code_terminal_bench.yaml")
     assert tb["harbor_dataset"] == (
         "terminal-bench/terminal-bench-2@sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e99d078b"
     )
-    assert tb["task_ids"] is None
+    assert len(tb["task_ids"]) == 20 and len(set(tb["task_ids"])) == 20
     assert tb["agent_timeout_multiplier"] == 1.0
 
     own = _load_yaml("bench/code_own_tasks.yaml")
@@ -319,7 +320,7 @@ def test_build_harbor_command_uses_non_unified_context_window():
 def test_build_harbor_command_rejects_missing_task_ids_and_limit():
     agents = runner.load_harbor_agents(CONF)
     bench = _load_yaml("bench/code_swebench_verified.yaml")
-    assert bench["task_ids"] is None
+    bench["task_ids"] = None
 
     with pytest.raises(ValueError, match="task_ids"):
         runner.build_harbor_command(
@@ -626,5 +627,7 @@ def test_dry_run_skips_pause_server_start_and_harbor_execution(capsys: pytest.Ca
 
 def test_cli_rejects_without_task_ids_or_limit():
     with pytest.raises(SystemExit) as excinfo:
-        code_cli.main(["run", "claude-code", "-o", "bench=code_swebench_verified", "--dry-run"])
+        code_cli.main(
+            ["run", "claude-code", "-o", "bench=code_swebench_verified", "-o", "bench.task_ids=null", "--dry-run"]
+        )
     assert "task_ids" in str(excinfo.value)

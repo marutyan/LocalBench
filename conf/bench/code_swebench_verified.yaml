@@ -3,9 +3,32 @@ id: code-swebench-verified
 kind: code
 suite: swebench-verified
 harbor_dataset: swe-bench/swe-bench-verified@sha256:b934b0cc3dc800fe945eaf9f1623329db97ee3133c706d20644524c7759fb341
-# 問題の選び方は利用者と決め、選んだ問題の ID をここに固定する
 n_tasks: 20
-task_ids: null
-# 課題の既定タイムアウトに対する倍率
+# 2026-12-20 に利用者と決めた選び方：正解のパッチでも失敗すると Harbor の adapter に記録された6問と、
+# 時間切れしやすい1問を除いた493問から、シード 20261220 の乱数で20問を選ぶ（scripts/select_tasks.py）。
+# 再現: python3 scripts/select_tasks.py <データセット> --seed 20261220 --n 20 --exclude astropy__astropy-8872
+#   astropy__astropy-7606 astropy__astropy-8707 django__django-10097 sphinx-doc__sphinx-8595
+#   sphinx-doc__sphinx-9711 scikit-learn__scikit-learn-14710
+task_ids:
+  - swe-bench/astropy__astropy-14096
+  - swe-bench/astropy__astropy-14508
+  - swe-bench/django__django-11451
+  - swe-bench/django__django-11532
+  - swe-bench/django__django-12741
+  - swe-bench/django__django-13551
+  - swe-bench/django__django-14373
+  - swe-bench/django__django-14404
+  - swe-bench/django__django-15278
+  - swe-bench/django__django-15695
+  - swe-bench/matplotlib__matplotlib-25332
+  - swe-bench/matplotlib__matplotlib-25960
+  - swe-bench/mwaskom__seaborn-3187
+  - swe-bench/psf__requests-1766
+  - swe-bench/pydata__xarray-6599
+  - swe-bench/pydata__xarray-6744
+  - swe-bench/pydata__xarray-6938
+  - swe-bench/scikit-learn__scikit-learn-25973
+  - swe-bench/sympy__sympy-18189
+  - swe-bench/sympy__sympy-24213
+# 課題の既定の時間制限（SWE-bench は 3000 秒）に掛ける倍率。公開のリーダーボードと条件をそろえるため 1.0 とする（2026-12-20 決定）
 agent_timeout_multiplier: 1.0
-timeout_min_per_task: 30
