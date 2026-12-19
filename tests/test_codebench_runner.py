@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -97,7 +98,8 @@ def test_harbor_configs_match_design_constants():
 
     own = _load_yaml("bench/code_own_tasks.yaml")
     assert own["harbor_path"] == "~/.local/share/localbench/own-tasks"
-    assert own["task_ids"] is None
+    assert len(own["task_ids"]) == 20 and len(set(own["task_ids"])) == 20
+    assert all(re.fullmatch(r"own-(paperapp|paperbot)-\d{2}", tid) for tid in own["task_ids"])
     assert own["agent_timeout_multiplier"] == 1.0
 
 
