@@ -1,0 +1,448 @@
+{
+  "run_id": "20261220T000808__muse-glimmer-1.5-30b-int4-q4k__muse15-int4-b2-kvq4-dflash",
+  "created_at": "2026-12-20T00:08:08+09:00",
+  "status": "ok",
+  "weights_id": "muse-glimmer-1.5-30b-int4-q4k",
+  "base_model_id": "muse-glimmer-1.5-30b",
+  "engine_id": "llamacpp-20261219",
+  "server_id": "muse15-int4-b2-kvq4-dflash",
+  "bench_id": "speed",
+  "host_id": "emma",
+  "production_paused": true,
+  "environment": {
+    "gpus": [
+      {
+        "index": "0",
+        "name": "NVIDIA GeForce RTX 5080",
+        "uuid": "GPU-06d7ae1f-d3f8-b680-5d70-e532487fe7e7",
+        "driver": "580.178.04",
+        "memory_total_mib": "16303"
+      },
+      {
+        "index": "1",
+        "name": "Quadro RTX 8000",
+        "uuid": "GPU-e686a8ea-24dc-4cd0-e506-d9a6cd7c02d3",
+        "driver": "580.178.04",
+        "memory_total_mib": "49152"
+      }
+    ],
+    "engine_commit": "075e6c7",
+    "localbench_commit": "fe69899"
+  },
+  "engine_stats": {
+    "command": [
+      "/home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server",
+      "--model",
+      "/mnt/models/muse-glimmer-1.5-30b-int4-q4k/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "52309",
+      "--no-webui",
+      "--n-gpu-layers",
+      "999",
+      "--flash-attn",
+      "on",
+      "--cache-reuse",
+      "256",
+      "--jinja",
+      "--alias",
+      "local",
+      "--fit",
+      "off",
+      "--parallel",
+      "1",
+      "--ctx-size",
+      "81920",
+      "--cache-type-k",
+      "q4_0",
+      "--cache-type-v",
+      "q4_0",
+      "--split-mode",
+      "layer",
+      "--tensor-split",
+      "16,28",
+      "--spec-type",
+      "draft-dflash",
+      "--model-draft",
+      "/mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+      "--spec-draft-n-max",
+      "15",
+      "--n-gpu-layers-draft",
+      "999"
+    ],
+    "load_s": 5.19,
+    "gpu_memory_used_mib_after_load": {
+      "0": 7364,
+      "1": 11672
+    },
+    "peak_rss_mib": 15449
+  },
+  "metrics": {
+    "output_tokens": 256,
+    "points": [
+      {
+        "input_tokens": 512,
+        "concurrency": 1,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 1052.17,
+        "decode_tps": 235.5,
+        "ttft_s": 0.5,
+        "aggregate_output_tps": 161.45,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 512,
+                "prompt_tps": 1049.33,
+                "predicted_n": 256,
+                "decode_tps": 232.89,
+                "ttft_s": 0.506
+              }
+            ],
+            "wall_s": 1.601,
+            "aggregate_output_tps": 159.85
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 512,
+                "prompt_tps": 1052.17,
+                "predicted_n": 256,
+                "decode_tps": 258.88,
+                "ttft_s": 0.503
+              }
+            ],
+            "wall_s": 1.489,
+            "aggregate_output_tps": 171.92
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 512,
+                "prompt_tps": 1053.91,
+                "predicted_n": 256,
+                "decode_tps": 235.5,
+                "ttft_s": 0.502
+              }
+            ],
+            "wall_s": 1.586,
+            "aggregate_output_tps": 161.45
+          }
+        ]
+      },
+      {
+        "input_tokens": 512,
+        "concurrency": 4,
+        "skip_reason": "同時実行 4 が parallel 1 を超える",
+        "status": "skipped"
+      },
+      {
+        "input_tokens": 4096,
+        "concurrency": 1,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 1211.32,
+        "decode_tps": 265.46,
+        "ttft_s": 3.43,
+        "aggregate_output_tps": 58.24,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 1212.14,
+                "predicted_n": 256,
+                "decode_tps": 266.03,
+                "ttft_s": 3.397
+              }
+            ],
+            "wall_s": 4.356,
+            "aggregate_output_tps": 58.77
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 1210.9,
+                "predicted_n": 256,
+                "decode_tps": 265.46,
+                "ttft_s": 3.434
+              }
+            ],
+            "wall_s": 4.396,
+            "aggregate_output_tps": 58.24
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 1211.32,
+                "predicted_n": 256,
+                "decode_tps": 248.1,
+                "ttft_s": 3.43
+              }
+            ],
+            "wall_s": 4.458,
+            "aggregate_output_tps": 57.42
+          }
+        ]
+      },
+      {
+        "input_tokens": 4096,
+        "concurrency": 4,
+        "skip_reason": "同時実行 4 が parallel 1 を超える",
+        "status": "skipped"
+      },
+      {
+        "input_tokens": 16384,
+        "concurrency": 1,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 1204.73,
+        "decode_tps": 260.28,
+        "ttft_s": 13.68,
+        "aggregate_output_tps": 17.47,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 1210.09,
+                "predicted_n": 256,
+                "decode_tps": 260.28,
+                "ttft_s": 13.589
+              }
+            ],
+            "wall_s": 14.57,
+            "aggregate_output_tps": 17.57
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 1204.73,
+                "predicted_n": 256,
+                "decode_tps": 260.11,
+                "ttft_s": 13.675
+              }
+            ],
+            "wall_s": 14.656,
+            "aggregate_output_tps": 17.47
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 1203.51,
+                "predicted_n": 256,
+                "decode_tps": 260.34,
+                "ttft_s": 13.69
+              }
+            ],
+            "wall_s": 14.671,
+            "aggregate_output_tps": 17.45
+          }
+        ]
+      },
+      {
+        "input_tokens": 16384,
+        "concurrency": 4,
+        "skip_reason": "同時実行 4 が parallel 1 を超える",
+        "status": "skipped"
+      },
+      {
+        "input_tokens": 32768,
+        "concurrency": 1,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 1160.15,
+        "decode_tps": 255.87,
+        "ttft_s": 28.36,
+        "aggregate_output_tps": 8.72,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 32768,
+                "prompt_tps": 1161.12,
+                "predicted_n": 256,
+                "decode_tps": 252.71,
+                "ttft_s": 28.298
+              }
+            ],
+            "wall_s": 29.308,
+            "aggregate_output_tps": 8.73
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 32768,
+                "prompt_tps": 1160.15,
+                "predicted_n": 256,
+                "decode_tps": 255.87,
+                "ttft_s": 28.359
+              }
+            ],
+            "wall_s": 29.358,
+            "aggregate_output_tps": 8.72
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 32768,
+                "prompt_tps": 1159.58,
+                "predicted_n": 256,
+                "decode_tps": 255.89,
+                "ttft_s": 28.38
+              }
+            ],
+            "wall_s": 29.379,
+            "aggregate_output_tps": 8.71
+          }
+        ]
+      },
+      {
+        "input_tokens": 32768,
+        "concurrency": 4,
+        "skip_reason": "同時実行 4 が parallel 1 を超える",
+        "status": "skipped"
+      }
+    ]
+  },
+  "config": {
+    "host": {
+      "id": "emma",
+      "models_root": "/mnt/models",
+      "gdrive_remote": "gdrive",
+      "rclone_bin": "~/.local/bin/rclone",
+      "gpus": [
+        {
+          "index": 0,
+          "name": "RTX 5080",
+          "vram_gib": 16
+        },
+        {
+          "index": 1,
+          "name": "Quadro RTX 8000",
+          "vram_gib": 48
+        }
+      ],
+      "production_services": [
+        "actions-runner-paperbot",
+        "paperapp-worker",
+        "paperapp-translation-worker",
+        "gemma4-llm",
+        "paperapp-plamo-translate"
+      ],
+      "harness_root": "~/.local/share/localbench/harnesses",
+      "node_version": "24.24.0",
+      "lock_file": "~/.local/share/localbench/run.lock"
+    },
+    "weights": {
+      "base_model": {
+        "id": "muse-glimmer-1.5-30b",
+        "name": "Muse Glimmer 1.5 30B",
+        "hf_repo": "meta-models/Muse-Glimmer-1.5-30B",
+        "params_total_b": 29.6,
+        "params_active_b": 29.6,
+        "context_k": 1024,
+        "license": "apache-2.0",
+        "published": {
+          "source": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B",
+          "checked_on": "2026-12-19",
+          "scores": {
+            "deepswe_1_1": 74.1,
+            "terminal_bench_4_1": 34.9,
+            "terminal_bench_science_0_1": 18.1,
+            "hle_diamond": 24.7
+          },
+          "notes": {
+            "scores": "モデルカードの xhigh 設定の値",
+            "deepswe_1_1": "mini_swe_agent_v2 ハーネス",
+            "terminal_bench_4_1": "Artificial Analysis (AA) 条件",
+            "hle_diamond": "HLE Diamond (AA)"
+          }
+        }
+      },
+      "id": "muse-glimmer-1.5-30b-int4-q4k",
+      "hf_repo": "meta-models/Muse-Glimmer-1.5-30B-GGUF",
+      "files": [
+        "Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf"
+      ],
+      "quant": "INT4-Q4_K",
+      "size_gb": 15.7,
+      "sha256": "ded20b3bb3e98b9872a53e6e4c59b4b2e4c77d793c9559ac5c534d415addeb91",
+      "location": "local",
+      "tags": [],
+      "path": "/mnt/models/muse-glimmer-1.5-30b-int4-q4k/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf"
+    },
+    "server": {
+      "engine": {
+        "id": "llamacpp-20261219",
+        "kind": "llamacpp",
+        "binary": "/home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server",
+        "source_dir": "/home/emma/PrivateDev/llamacpp-20261219",
+        "env": {
+          "LD_LIBRARY_PATH": "/home/emma/PrivateDev/cuda-13.0/lib64"
+        },
+        "host": "127.0.0.1",
+        "port": 0,
+        "startup_timeout_s": 600
+      },
+      "id": "muse15-int4-b2-kvq4-dflash",
+      "name": "Muse Glimmer 1.5 INT4・2GPU(B2)・KV q4_0・DFlash2",
+      "status": "candidate",
+      "for_weights": [
+        "muse-glimmer-1.5-30b-int4-q4k"
+      ],
+      "cuda_visible_devices": "0,1",
+      "args": {
+        "n-gpu-layers": 999,
+        "flash-attn": "on",
+        "cache-reuse": 256,
+        "jinja": true,
+        "alias": "local",
+        "fit": "off",
+        "parallel": 1,
+        "ctx-size": 81920,
+        "cache-type-k": "q4_0",
+        "cache-type-v": "q4_0",
+        "split-mode": "layer",
+        "tensor-split": "16,28",
+        "spec-type": "draft-dflash",
+        "model-draft": "/mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+        "spec-draft-n-max": 15,
+        "n-gpu-layers-draft": 999
+      },
+      "provenance": {
+        "decided_on": "2026-12-20",
+        "report": null,
+        "summary": "スイープ muse_glimmer_1_5_int4（role=coding_b2）で上位選定。プローブ実測 decode 269.64 tok/s / prefill 1226.74 tok/s / VRAM {'0': 7364, '1': 11672} MiB。"
+      }
+    },
+    "bench": {
+      "id": "speed",
+      "kind": "speed",
+      "input_tokens": [
+        512,
+        4096,
+        16384,
+        32768
+      ],
+      "output_tokens": 256,
+      "concurrency": [
+        1,
+        4
+      ],
+      "repeats": 3,
+      "warmup_requests": 1,
+      "request_timeout_s": 900
+    },
+    "results_dir": "results",
+    "pause_production": true
+  },
+  "error": null,
+  "harness_id": null
+}

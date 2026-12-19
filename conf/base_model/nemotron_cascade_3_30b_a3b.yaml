@@ -1,0 +1,14 @@
+# NVIDIA Research のエージェントコーディング特化 MoE モデル。公称ベンチ表は画像のみで未転記。
+id: nemotron-cascade-3-30b-a3b
+name: Nemotron-Labs Cascade-3 30B-A3B
+hf_repo: nvidia/Nemotron-Labs-Cascade-3-30B-A3B
+params_total_b: 30
+params_active_b: 3
+context_k: 256
+license: open
+published:
+  source: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
+  checked_on: 2026-12-20
+  scores: {}
+  notes:
+    scores: "モデルカードのベンチ比較は画像のみで未転記"

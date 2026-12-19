@@ -1,0 +1,32 @@
+# localbench-tune により自動生成（role=coding_b2）。
+defaults:
+- /engine@engine: llamacpp_20261219
+id: qwen4-q4kxl-b2-kvq8-mtp2
+name: Qwen4-35B 非検閲UD-Q4_K_XL・2GPU(B2)・KV q8_0・MTP(n=2)
+status: candidate
+for_weights:
+- qwen4-35b-a3b-abliterated-ud-q4k-xl
+cuda_visible_devices: 0,1
+args:
+  n-gpu-layers: 999
+  flash-attn: 'on'
+  cache-reuse: 256
+  jinja: true
+  alias: local
+  fit: 'off'
+  threads: 12
+  parallel: 1
+  ctx-size: 81920
+  cache-type-k: q8_0
+  cache-type-v: q8_0
+  split-mode: layer
+  tensor-split: 16,28
+  spec-type: draft-mtp
+  model-draft: /mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/mtp-Qwen4-35B-A3B-Q8_0.gguf
+  spec-draft-n-max: 2
+  n-gpu-layers-draft: 999
+provenance:
+  decided_on: '2026-12-20'
+  report: null
+  summary: 'スイープ qwen4_35b_a3b（role=coding_b2）で上位選定。プローブ実測 decode 156.97 tok/s / prefill
+    3292.83 tok/s / VRAM {''0'': 9382, ''1'': 18326} MiB。'

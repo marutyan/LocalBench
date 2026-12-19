@@ -1,0 +1,16 @@
+# huihui-ai 配布の非検閲（abliterated）GLM-5.3-Flash UD-IQ2_XXS（nvme0 へ置き /mnt/models からリンク）。
+defaults:
+  - /base_model@base_model: glm_5_3_flash
+
+id: glm-5.3-flash-abliterated-ud-iq2-xxs
+hf_repo: huihui-ai/Huihui-GLM-5.3-Flash-abliterated-GGUF
+files:
+  - GLM-5.3-Flash-UD-IQ2_XXS-00001-of-00004.gguf
+  - GLM-5.3-Flash-UD-IQ2_XXS-00002-of-00004.gguf
+  - GLM-5.3-Flash-UD-IQ2_XXS-00003-of-00004.gguf
+  - GLM-5.3-Flash-UD-IQ2_XXS-00004-of-00004.gguf
+quant: UD-IQ2_XXS
+size_gb: 101.8
+sha256: 7b186e9d2fa818be92f64f0eda1b6c24b0fa6901856a6f26e85d7a674538c148
+location: local
+tags: [非検閲]
