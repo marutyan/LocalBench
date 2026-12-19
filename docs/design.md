@@ -24,7 +24,7 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
 - SSD の速さが効くのは主に重みの読み込み時間である。生成速度が SSD の速さで決まるのは、重みが RAM に収まらない場合だけである。
 - 一軍の重みは `/mnt/models` に置き、二軍以降は Google Drive（rclone のリモート `gdrive`、`root_folder_id` は共有フォルダ）に置く。
 - 重みの置き場は `localbench-models` で管理する（下の「重みの置き場」）。
-- 計測中は本番サービス（`conf/host/emma.yaml` の `production_services`）を止め、終わったら止めた逆順で必ず戻す。計測に使う GPU に他の計算プロセスが残っていれば計測しない。
+- 計測中は本番サービス（`conf/host/emma.yaml` の `production_services`）を止め、終わったら止めた逆順で必ず戻す。ベンチの設定の `keep_services` に挙げたサービスだけは止めない（paperapp ベンチの PLaMo）。計測に使う GPU に他の計算プロセスが残っていれば計測しない。
 
 ## 重みの置き場
 
@@ -50,11 +50,28 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
 | ベンチ | 状態 | 測るもの |
 |---|---|---|
 | 速度 | 実装済み | 入力長（512 / 4k / 16k / 32k）× 同時実行数（1 / 4）ごとの prefill と decode の tok/s、最初のトークンまでの時間、合計出力 tok/s。各条件3回の中央値。読み込み時間、VRAM、ピーク RSS |
-| paperapp | 予定 | paperapp の固定入力に対する「間違え率」：JSON 形式の不正、数式・引用・用語の欠落、生成の失敗。1文あたりの時間。元の文に沿っているかと読みやすさは自動では判定できないので、当面は採点しない |
-| paperbot | 予定 | `--no-post` で実際の流れを最後まで動かし、投稿できる形の出力が全件そろった割合 |
+| paperapp | 実装済み | paperapp の正確さ評価セット accuracy-set-v1 に対する「間違え率」：数式・引用・用語の欠落などの規則による採点、JSON 形式の不正、生成の失敗。1文あたりの時間。元の文に沿っているかと読みやすさは自動では判定できないので、当面は採点しない |
+| paperbot | 実装済み | 固定の論文20本で記事を生成し、Slack へ投稿できる形の出力がそろった割合（Slack へは送らない） |
 | コード | 予定 | 仕様の明確な実装課題をハーネスに渡し、テストの合否で採点する。課題は自分のリポジトリで過去に merge した変更と、公開ベンチの一部から作る |
 
 速度は実測値だけを示し、「実用かどうか」の線引きはしない。
+
+### paperapp ベンチ（`bench=paperapp_accuracy`）
+
+- 入力は paperapp の `evals/accuracy-set-v1/cases.json`（自作の匿名の英文46文、460項目）。生成は paperapp の `scripts/generate_accuracy_outputs.py`、採点は `scripts/score_accuracy.py score` を、paperapp の `server/.venv` の Python でそのまま呼ぶ。本番と同じ関数で、1文ずつ順に和訳と注釈を作る。
+- 注釈と直訳は計測中の推論サーバが、和訳は本番の PLaMo（`paperapp-plamo-translate`、:8081、GPU1）が作る。PLaMo を止めないよう、ベンチの設定の `keep_services` に挙げたサービスは `ProductionPause` が止めない。止めずに残すサービスの GPU は `conf/host/emma.yaml` の `production_service_gpus` に書き、推論サーバ設定の GPU と重なる場合は本番を止める前に失敗させる。計測の直前に PLaMo の `/health` が 200 を返すまで待つ（直前の計測が本番を戻した直後は読み込み中で 503 を返すため。上限は `translation.ready_timeout_s`）。
+- 記録する値：`score`（得点 / 満点 × 100）、`points`、`max_points`、`error_rate`（1 − 得点 / 満点）、`critical_failures`、`json_failures`（再試行を使い切っても注釈が JSON や schema に合わなかった文の数）、`annotation_retries`、`translation_missing`、`s_per_sentence`（和訳と注釈を合わせた1文あたりの時間）、`llm_s_per_sentence`（推論サーバへの要求だけの時間）、`by_target`、落ちた項目の ID の一覧。生成結果と採点結果の全体は計測の出力ディレクトリ（`outputs/`）に残り、results/ には文や出力の本文を入れない。
+- **限界**：460項目のうち288項目は PLaMo の和訳の採点で、推論サーバの設定では変わらない。推論サーバ同士の差は残りの172項目（直訳と注釈）に出るので、その部分だけの値を `llm_score` として併せて記録する。主表の「paperapp」の列は `score` を使う。
+- 2026-12-20 に本番と同じ設定（MXFP4・16並列）で 447/460（critical 4、`llm_score` 93.0）を得た。paperapp の 2026-12-07 の報告書の同じ設定の値（447/460、critical 4）と一致する。
+
+### paperbot ベンチ（`bench=paperbot_dryrun`）
+
+- paperbot の `--no-post` は LLM を呼ばない固定の出力（`NullProvider`）を使うので（`paperbot/main.py`）、モデルの比較には使えない。代わりに、paperbot に commit 済みの固定の論文20本（`evals/fixtures/issue-0019-paper-eval.json`）と評価スクリプト（`scripts/run_issue19_model_eval.py`）の `run()` を使い、本番と同じ `generate_for`（4回までの再生成を含む）で記事を作る。
+- 生成できた記事から本番と同じ関数で Slack の block（見出しと詳細のスレッド形式、Webhook 形式）を組み立てられたものを「投稿できる形」とし、`score` はその割合 × 100 とする。ほかに schema に合った数、1回目で合った数、生成の要求回数、失敗の種類、1本あたりの時間を記録する。
+- 投稿させないための仕組み：paperbot の commit 済みの木（`ref`、既定 `HEAD`）を一時ディレクトリへ書き出して動かすので、作業中の変更、`state/posted.sqlite`、`.env` を使わない。書き出した場所から親へ `.env` が無いことを確かめる（paperbot は python-dotenv で親へさかのぼって `.env` を読むため）。子プロセスへは PATH などの最小限の環境変数と LLM の接続先だけを渡す。駆動部（`paperbot_driver.py`）は `paperbot.slack_post`、`paperbot.state`、`paperbot.main` の import を拒む。
+- 接続方式は本番の daily-papers ワークフローの既定と同じ `llamacpp_server`（`/tokenize` で入力長を数え、`chat_template_kwargs` で思考を止める）。評価スクリプトの `--backend` は `llama_cpp` と `freetoken` しか受け付けず、`llama_cpp` は llama-server に無い `/extras/tokenize/count` を呼ぶので、スクリプトの `run()` を駆動部から直接呼ぶ。
+- **再現性の限界**：入力は固定で、論文の収集、PDF、Semantic Scholar などの外部の論文 API は使わない（固定の論文は PDF の URL、arXiv ID、DOI を持たないため）。そのため日によって入力は変わらない。一方、paperbot の生成は temperature 0.2 で seed を送らないので、同じ構成でも結果は回ごとに揺れうる。本番の流れのうち、論文の収集と選別、関連研究の実在確認（`relwork_verify`）、Slack への送信は測っていない。
+- 2026-12-20 に本番と同じ設定（MXFP4・16並列）で 20/20（全件1回目で schema に合格、1本あたり 1.56 秒）を得た。
 
 ### コードベンチ（コーディングエージェント）
 
@@ -102,7 +119,7 @@ LocalBench から本番の起動設定を差し替えられるようにする。
 
 1. 骨組み、速度ベンチ、README の一覧表（この PR）
 2. 重みの置き場（`/mnt/models` と Google Drive の出し入れ）
-3. paperapp と paperbot のベンチ
+3. paperapp と paperbot のベンチ（2026-12-19 実装）
 4. コードベンチとハーネス
 5. 本番への載せ替え
 

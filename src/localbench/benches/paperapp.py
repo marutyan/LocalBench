@@ -22,14 +22,25 @@ from localbench.benches.base import clean_env, run_logged
 _LLM_TARGETS = ("literal", "annotation")
 
 
-def _require_translation_server(url: str) -> None:
-    """止めずに残した PLaMo が応答することを確かめる。応答しなければ和訳が欠け、採点が下がって見えるので計測しない。"""
-    try:
-        ok = httpx.get(f"{url.rstrip('/')}/health", timeout=10).status_code == 200
-    except httpx.TransportError:
-        ok = False
-    if not ok:
-        raise RuntimeError(f"和訳の PLaMo（{url}）が応答しない。paperapp-plamo-translate が動いているか確かめる")
+def _wait_translation_server(url: str, timeout_s: float) -> None:
+    """止めずに残した PLaMo が応答するまで待つ。応答しなければ和訳が欠け、採点が下がって見えるので計測しない。
+
+    直前の計測が本番サービスを戻した直後は、PLaMo がまだモデルを読み込んでいて /health が 503 を返すので、
+    すぐには諦めない。
+    """
+    deadline = time.monotonic() + timeout_s
+    while True:
+        try:
+            if httpx.get(f"{url.rstrip('/')}/health", timeout=10).status_code == 200:
+                return
+        except httpx.TransportError:
+            pass
+        if time.monotonic() >= deadline:
+            raise RuntimeError(
+                f"和訳の PLaMo（{url}）が {timeout_s} 秒待っても応答しない。"
+                "paperapp-plamo-translate が動いているか確かめる"
+            )
+        time.sleep(2)
 
 
 def _tally(checks: Mapping[str, Any]) -> dict[str, int]:
@@ -87,7 +98,7 @@ class PaperappAccuracyBench:
 
     def run(self, base_url: str) -> dict[str, Any]:
         translation = self._cfg["translation"]
-        _require_translation_server(translation["url"])
+        _wait_translation_server(translation["url"], float(translation["ready_timeout_s"]))
         python = str(self._repo / "server/.venv/bin/python")
         eval_set = str(self._repo / self._cfg["eval_set"])
         outputs_path = self._work_dir / "paperapp-accuracy.json"

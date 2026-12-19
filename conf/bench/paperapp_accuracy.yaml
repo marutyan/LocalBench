@@ -14,6 +14,8 @@ translation:
   url: http://127.0.0.1:8081
   model: plamo-3-translate-2b
   quantization: Q8_0
+  # PLaMo が応答するまで待つ上限。直前の計測が本番を戻した直後は、モデルの読み込みに数十秒かかる
+  ready_timeout_s: 180
 # 注釈の要求で送る model 名（paperapp の本番既定）。llama-server は1つのモデルだけを載せるので値は使われない
 llm_model: local
 # 1回の注釈要求の上限（PAPERAPP_LLM_TIMEOUT）。paperapp の過去の評価スクリプトと同じ値
