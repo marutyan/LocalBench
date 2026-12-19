@@ -65,7 +65,9 @@ uv run localbench-models evict gemma4-26b-a4b-it-ud-iq4_xs --yes
 
 速度の列は入力 4096 トークン・同時実行 1 の中央値。公称の列は量子化前の元モデルについて配布元が発表した値で、ここで測った値ではない。
 
-まだ計測していない。
+| # | モデル | 量子化 | サイズ | 置き場 | 推論サーバ | 総合 | code | paperapp | paperbot | prefill tok/s | decode tok/s | 最初のトークン (s) | 公称 LCB v6 | 公称 GPQA◇ | 公称 HLE | 公称 SWE-bench Pro | 公称 MMLU-Pro |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | [Gemma 4 26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it)（配布元不明） | MXFP4 | 14.0 GB | ローカル | [llama.cpp MXFP4・16並列・KV q4_0](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_np16.yaml)（本番） | — | — | — | — | 8175.7 | 179.4 | 0.53 | 77.1 | 82.3 | 8.7 | — | 82.6 |
 
 ### 推論サーバ設定
 
@@ -109,13 +111,26 @@ uv run localbench-models evict gemma4-26b-a4b-it-ud-iq4_xs --yes
 
 <details><summary>速度の詳細</summary>
 
-まだ計測していない。
+**`gemma4-26b-a4b-it-mxfp4` / `gemma4-llamacpp-mxfp4-np16`**（2026-12-19T22:57:57+09:00）
+
+| 入力トークン | 同時実行 | prefill tok/s | decode tok/s | 最初のトークン (s) | 合計出力 tok/s |
+|---|---|---|---|---|---|
+| 512 | 1 | 7020.6 | 187.7 | 0.09 | 176.7 |
+| 512 | 4 | 1921.3 | 122.6 | 0.33 | 426.1 |
+| 4096 | 1 | 8175.7 | 179.4 | 0.53 | 131.4 |
+| 4096 | 4 | 3617.9 | 90.8 | 1.87 | 214.8 |
+| 16384 | 1 | 7653.6 | 153.2 | 2.19 | 66.4 |
+| 16384 | 4 | 4553.1 | 38.7 | 6.93 | 73.3 |
+| 32768 | 1 | 6551.8 | 132.9 | 5.11 | 36.4 |
+| 32768 | 4 | 測定外: 4×33024 トークンが共有KV 81920 を超える | | | |
 
 </details>
 
 <details><summary>構成の詳細</summary>
 
-まだ計測していない。
+| 重み | 推論サーバ | エンジン commit | 読み込み (s) | VRAM 使用 (MiB) | ピーク RSS (MiB) | 本番停止 | 起動オプション |
+|---|---|---|---|---|---|---|---|
+| `gemma4-26b-a4b-it-mxfp4` | `gemma4-llamacpp-mxfp4-np16` | `8e821c729` | 3.2 | GPU0: 15566, GPU1: 1 | 13810 | はい | `--model /mnt/models/gemma4-26b-a4b-it-mxfp4/gemma-4-26B-A4B-it-MXFP4.gguf --host 127.0.0.1 --port 37287 --no-webui --n-gpu-layers 999 --flash-attn on --parallel 16 --kv-unified --ctx-size 81920 --cache-type-k q4_0 --cache-type-v q4_0 --cache-reuse 256 --reasoning off` |
 
 </details>
 <!-- localbench:report:end -->
