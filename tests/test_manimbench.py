@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from localbench.manimbench import drive, outputs, runner, usage
+from localbench.records import RunRecord
 
 METRICS_BEFORE = """# HELP llamacpp:prompt_tokens_total Number of prompt tokens processed, excluding cached tokens
 # TYPE llamacpp:prompt_tokens_total counter
@@ -884,3 +885,149 @@ def test_run_llm_stage_combines_time_tokens_and_stream(tmp_path):
     assert llm["completed"] is True and llm["exit_code"] == 0
     assert llm["server_tokens"]["tokens_predicted"] == 900
     assert llm["claude"]["subagent_launches"] == 1
+
+
+def test_run_tts_stage_ignores_stale_final_mp4_when_render_fails(tmp_path):
+    source, paths, bundle = _tts_setup(tmp_path)
+    # 元の video/ に前の結合の成果物と仕上げの描画が残っていても、この実行の動画とは扱わない
+    (source / "build").mkdir()
+    (source / "build/final.mp4").write_bytes(b"old")
+    (source / "build/qa.json").write_text(json.dumps({"passed": True, "checks": []}))
+    (source / "media/videos/s01_intro/1080p30").mkdir(parents=True)
+    (source / "media/videos/s01_intro/1080p30/S01.mp4").write_bytes(b"old")
+    work = paths.tts_video("tts-a")
+
+    def fake_run(command, env=None, **kwargs):
+        if command[0] == "bash":
+            return subprocess.CompletedProcess(command, 0, '{"tts_id": "tts-a"}\n', "")
+        return subprocess.CompletedProcess(command, 1, "", "")
+
+    entry = runner.run_tts_stage(
+        {"id": "tts-a", "cuda_visible_devices": "1"},
+        **_tts_kwargs(source, paths, bundle, fake_run, [], popen=lambda *a, **kw: _FakeProcess(returncode=1)),
+    )
+    assert entry["status"] == "failed"
+    assert entry["reason"] == "仕上げの描画が終了コード 1 で終わった"
+    assert "local_video" not in entry
+    assert not (work / "build").exists()
+    assert not (work / "media/videos/s01_intro/1080p30").exists()
+    # 元の video/ は変えない
+    assert (source / "build/final.mp4").read_bytes() == b"old"
+
+
+def test_video_failure_reason_for_each_case():
+    passed = {"passed": True}
+    failed_qa = {"passed": False}
+    assert runner.video_failure_reason(render_code=0, build_code=0, qa=passed, final_exists=True) is None
+    # 品質確認に不合格（結合の終了コード 1）でも動画は残す
+    assert runner.video_failure_reason(render_code=0, build_code=1, qa=failed_qa, final_exists=True) is None
+    assert runner.video_failure_reason(render_code=None, build_code=0, qa=passed, final_exists=True) == (
+        "仕上げの描画が終了コード None で終わった"
+    )
+    assert runner.video_failure_reason(render_code=0, build_code=2, qa=None, final_exists=False) == (
+        "結合が終了コード 2 で終わった"
+    )
+    assert runner.video_failure_reason(render_code=0, build_code=0, qa=None, final_exists=True) == (
+        "build/qa.json ができなかった"
+    )
+    assert runner.video_failure_reason(render_code=0, build_code=1, qa=passed, final_exists=True) == (
+        "結合が終了コード 1 で終わったのに品質確認が合格になっている"
+    )
+    assert runner.video_failure_reason(render_code=0, build_code=0, qa=passed, final_exists=False) == (
+        "build/final.mp4 ができなかった"
+    )
+
+
+def _uploaded_record(run_id, weights_id, server_id, tts_id, uploaded):
+    return RunRecord(
+        run_id=run_id,
+        created_at="2026-12-20T00:00:00+09:00",
+        weights_id=weights_id,
+        base_model_id="b",
+        engine_id="e",
+        server_id=server_id,
+        bench_id="manimbench",
+        host_id="emma",
+        production_paused=True,
+        status="ok",
+        metrics={"tts": {tts_id: {"status": "ok", "drive": {"uploaded": uploaded}}}},
+    )
+
+
+def test_uploaded_by_other_server_blocks_overwrite_only_for_other_server_uploads():
+    records = [
+        _uploaded_record("r1", "w", "server-a", "tts-1", True),
+        _uploaded_record("r2", "w", "server-b", "tts-2", False),
+        _uploaded_record("r3", "other-w", "server-c", "tts-1", True),
+    ]
+    assert runner.uploaded_by_other_server(records, weights_id="w", server_id="server-b", tts_id="tts-1") == "server-a"
+    # 同じ推論サーバ設定の測り直しは上書きしてよい
+    assert runner.uploaded_by_other_server(records, weights_id="w", server_id="server-a", tts_id="tts-1") is None
+    # 送っていない記録や、別の重みの記録は数えない
+    assert runner.uploaded_by_other_server(records, weights_id="w", server_id="server-a", tts_id="tts-2") is None
+    assert runner.uploaded_by_other_server(records, weights_id="w", server_id="server-z", tts_id="tts-3") is None
+
+
+def test_inspect_files_records_malformed_script_without_raising(tmp_path):
+    for doc, reason in (
+        ([], "cues.json の最上位が辞書でない"),
+        ({"scenes": {"s01": {}}}, "cues.json の scenes が配列でない"),
+        ({"scenes": ["s01"]}, "cues.json の scenes に辞書でない要素がある"),
+        ({"scenes": [{"scene_id": "s01", "cues": "c01"}]}, "cues.json の場面の cues が配列でない"),
+    ):
+        video = tmp_path / f"v{len(reason)}"
+        (video / "script").mkdir(parents=True)
+        (video / "script/cues.json").write_text(json.dumps(doc))
+        checks = outputs.inspect_files(video)
+        assert checks["cues_json_error"] == reason
+        assert runner.renderable_reason(checks) == f"台本の形が不正: {reason}"
+
+
+def test_inherit_llm_conditions_keeps_source_llm_conditions_and_separates_tts_stage():
+    current = runner.RunContext(
+        run_id="r2",
+        created_at="2026-12-21T00:00:00+09:00",
+        weights_id="w",
+        base_model_id="b-new",
+        engine_id="e-new",
+        server_id="s",
+        bench_id="manimbench",
+        host_id="emma",
+        production_paused=True,
+        config={
+            "bench": {"id": "manimbench", "render_jobs": 8},
+            "tts": {"t2": {"id": "t2"}},
+            "server": {"args": "new"},
+        },
+        environment={"bundle_json_sha256": "new", "harness_version": "9.9.9", "run_dir": "/runs/r2"},
+    )
+    source = RunRecord(
+        run_id="r1",
+        created_at="2026-12-20T00:00:00+09:00",
+        weights_id="w",
+        base_model_id="b-old",
+        engine_id="e-old",
+        server_id="s",
+        bench_id="manimbench",
+        host_id="emma",
+        production_paused=True,
+        status="ok",
+        config={"server": {"args": "old"}},
+        environment={"bundle_json_sha256": "old", "harness_version": "2.1.353", "run_dir": "/runs/r1"},
+    )
+    ctx = runner.inherit_llm_conditions(current, source)
+    assert ctx.run_id == "r2" and ctx.created_at == "2026-12-21T00:00:00+09:00"
+    assert (ctx.engine_id, ctx.base_model_id) == ("e-old", "b-old")
+    assert ctx.config["server"] == {"args": "old"}
+    assert ctx.config["tts_stage"]["config"] == {
+        "bench": {"id": "manimbench", "render_jobs": 8},
+        "tts": {"t2": {"id": "t2"}},
+    }
+    assert ctx.environment["bundle_json_sha256"] == "old"
+    assert ctx.environment["harness_version"] == "2.1.353"
+    assert ctx.environment["run_dir"] == "/runs/r1"
+    assert ctx.environment["tts_stage"] == {
+        "bundle_json_sha256": "new",
+        "harness_version": "9.9.9",
+        "run_dir": "/runs/r2",
+    }

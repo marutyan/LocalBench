@@ -36,14 +36,34 @@ def parse_failed_cues(stdout: str) -> tuple[int, int] | None:
     return (int(match.group(1)), int(match.group(2))) if match else None
 
 
+def _scenes(cues_doc: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    # 形の崩れた台本でも検査を止めないよう、辞書の場面だけを取り出す（形の判定は script_shape_error が行う）
+    scenes = cues_doc.get("scenes") if isinstance(cues_doc, Mapping) else None
+    return [scene for scene in scenes if isinstance(scene, Mapping)] if isinstance(scenes, list) else []
+
+
+def script_shape_error(cues_doc: Any) -> str | None:
+    """台本（cues.json）の形が、最上位が辞書で scenes が場面（辞書）の配列、になっていなければ理由を返す。"""
+    if not isinstance(cues_doc, Mapping):
+        return "cues.json の最上位が辞書でない"
+    scenes = cues_doc.get("scenes")
+    if not isinstance(scenes, list):
+        return "cues.json の scenes が配列でない"
+    if any(not isinstance(scene, Mapping) for scene in scenes):
+        return "cues.json の scenes に辞書でない要素がある"
+    if any(not isinstance(scene.get("cues", []), list) for scene in scenes):
+        return "cues.json の場面の cues が配列でない"
+    return None
+
+
 def script_scene_ids(cues_doc: Mapping[str, Any]) -> list[str]:
     """台本（cues.json）の場面の順の scene_id。"""
-    return [str(scene.get("scene_id")) for scene in cues_doc.get("scenes", [])]
+    return [str(scene.get("scene_id")) for scene in _scenes(cues_doc)]
 
 
 def count_cues(cues_doc: Mapping[str, Any]) -> int:
     """台本の cue の総数。"""
-    return sum(len(scene.get("cues", [])) for scene in cues_doc.get("scenes", []))
+    return sum(len(cues) for scene in _scenes(cues_doc) if isinstance(cues := scene.get("cues", []), list))
 
 
 def _class_scene_ids(tree: ast.AST) -> list[str]:
@@ -95,6 +115,8 @@ def inspect_files(video_dir: Path) -> dict[str, Any]:
     except (json.JSONDecodeError, UnicodeDecodeError):
         cues_doc = {}
         result["cues_json_error"] = "cues.json を JSON として読めない"
+    if cues_path.is_file() and "cues_json_error" not in result and (shape_error := script_shape_error(cues_doc)):
+        result["cues_json_error"] = shape_error
     scene_ids = script_scene_ids(cues_doc)
     files, unparsable = scene_files_by_id(video_dir / "scenes")
     with_file = [sid for sid in scene_ids if sid in files]

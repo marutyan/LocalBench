@@ -30,7 +30,7 @@ import subprocess
 import time
 import traceback
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -74,6 +74,8 @@ DEFAULT_SANDBOX_RO_MOUNTS = ("/usr", "/etc")
 DEFAULT_SANDBOX_TMPFS_MOUNTS = ("~",)
 # コンテナ名に使える文字以外を置き換えるためのパターン
 _CONTAINER_NAME_UNSAFE_RE = re.compile(r"[^a-zA-Z0-9_.-]")
+# 仕上げの描画の画質のフォルダ名（render_scenes.py が -qh --fps 30 で media/videos/<モジュール名>/ の下に作る）
+FINAL_QUALITY_DIR = "1080p30"
 # prompt.md の中で実行役が埋める目印
 _PROMPT_KEYS = ("video_dir", "materials_dir", "skill_dir", "env_dir")
 # 作業場所へ写すときに除く Python のバイトコード（古いキャッシュを渡さず、bundle.json の sha256 と中身をそろえるため）
@@ -686,6 +688,8 @@ def renderable_reason(checks: Mapping[str, Any]) -> str | None:
     """LLM の成果物から動画を作り始められない理由。作れるなら None。"""
     if not checks.get("cues_json"):
         return "台本（script/cues.json）が無い"
+    if checks.get("cues_json_error"):
+        return f"台本の形が不正: {checks['cues_json_error']}"
     if not checks.get("n_scenes_with_file"):
         return "場面のファイルが1つも無い"
     return None
@@ -752,6 +756,7 @@ def run_tts_stage(
     entry: dict[str, Any] = {"tts_id": tts_id, "status": "failed", "reason": None, "work_dir": str(work)}
     shutil.copytree(source_video, work, symlinks=True)
     (work / "render.env").unlink(missing_ok=True)
+    remove_stale_outputs(work)
     env = {**base_env, "MANIMBENCH_MATERIALS": str(work / "materials")}
     scripts = bundle.skill_dir / "scripts" / "build"
 
@@ -796,11 +801,45 @@ def run_tts_stage(
     qa_path = work / "build" / "qa.json"
     entry["qa"] = summarize_qa(json.loads(qa_path.read_text())) if qa_path.is_file() else None
     final = work / "build" / "final.mp4"
-    if not final.is_file():
-        entry["reason"] = "build/final.mp4 ができなかった"
+    reason = video_failure_reason(
+        render_code=entry["render"]["exit_code"], build_code=code, qa=entry["qa"], final_exists=final.is_file()
+    )
+    if reason:
+        entry["reason"] = reason
         return entry
     entry.update({"status": "ok", "local_video": str(final), "video_s": (entry["qa"] or {}).get("duration_s")})
     return entry
+
+
+def remove_stale_outputs(work: Path) -> None:
+    """TTS 用の写しから、前に作られた結合の成果物（build/）と仕上げの描画（1080p30）を消す。
+
+    写しに残った古い final.mp4 や場面の mp4 を、この実行で作った動画と取り違えないため。試し描き（480p15）は残す。
+    """
+    shutil.rmtree(work / "build", ignore_errors=True)
+    for final_dir in (work / "media" / "videos").glob(f"*/{FINAL_QUALITY_DIR}"):
+        shutil.rmtree(final_dir, ignore_errors=True)
+
+
+def video_failure_reason(
+    *, render_code: int | None, build_code: int, qa: Mapping[str, Any] | None, final_exists: bool
+) -> str | None:
+    """仕上げの描画と結合の結果から、動画ができなかった理由を返す。できたなら None。
+
+    build_video.py build の終了コード 1 は品質確認の不合格で、final.mp4 は作られている。その場合は
+    「できたが品質確認に不合格」として動画を残し（qa.passed が false）、利用者が見て判断できるよう転送もする。
+    """
+    if render_code != 0:
+        return f"仕上げの描画が終了コード {render_code} で終わった"
+    if build_code not in (0, 1):
+        return f"結合が終了コード {build_code} で終わった"
+    if qa is None:
+        return "build/qa.json ができなかった"
+    if build_code == 1 and qa.get("passed"):
+        return "結合が終了コード 1 で終わったのに品質確認が合格になっている"
+    if not final_exists:
+        return "build/final.mp4 ができなかった"
+    return None
 
 
 def decide_status(llm_completed: bool, n_videos: int) -> str:
@@ -1144,6 +1183,8 @@ def run_manimbench(plan: Plan) -> RunRecord:
         "run_dir": str(plan.paths.root),
     }
     ctx = _run_context(plan, environment)
+    if source is not None:
+        ctx = inherit_llm_conditions(ctx, source)
     llm: dict[str, Any] | None = dict(source.metrics.get("llm") or {}) if source else None
     engine_stats: dict[str, Any] = dict(source.engine_stats) if source else {}
     tts_entries: dict[str, dict[str, Any]] = {}
@@ -1198,6 +1239,26 @@ def run_manimbench(plan: Plan) -> RunRecord:
     return record
 
 
+def inherit_llm_conditions(ctx: RunContext, source: RunRecord) -> RunContext:
+    """--skip-llm の記録の条件を、LLM の工程は元の記録から引き継ぎ、今回の TTS の工程の条件を tts_stage に分けて残す。
+
+    同じ ID のまま推論サーバ設定や課題一式を更新した後に TTS を足しても、
+    過去の LLM の計測値に今の条件が付かないようにする。
+    environment.run_dir は元の実行の作業場所（video/ がある場所）のままにし、続けて --skip-llm で使えるようにする。
+    """
+    tts_stage = {
+        "environment": dict(ctx.environment),
+        "config": {k: ctx.config.get(k) for k in ("bench", "tts")},
+    }
+    return replace(
+        ctx,
+        engine_id=source.engine_id,
+        base_model_id=source.base_model_id,
+        config={**dict(source.config), "tts_stage": tts_stage},
+        environment={**dict(source.environment), "tts_stage": tts_stage["environment"]},
+    )
+
+
 def _not_rendering_reason(llm: Mapping[str, Any], *, skip_llm: bool) -> str | None:
     # 時間切れの成果物は比べられないので描かない（--skip-llm で明示すれば描く）
     if not skip_llm and not llm.get("completed"):
@@ -1223,28 +1284,63 @@ def _llm_stage(plan: Plan) -> tuple[dict[str, Any], dict[str, Any]]:
     finally:
         plan.server.stop()
     engine_stats = plan.server.stats()
-    llm["checks"] = {
-        **outputs.inspect_files(plan.paths.video),
-        **outputs.run_script_checks(
-            plan.paths.video,
-            skill_dir=plan.bundle.skill_dir,
-            env_dir=plan.bundle.env_dir,
-            uv_bin=str(plan.uv_bin),
-            env=plan.runner_env,
-            logs_dir=plan.paths.logs,
-        ),
-    }
+    try:
+        llm["checks"] = {
+            **outputs.inspect_files(plan.paths.video),
+            **outputs.run_script_checks(
+                plan.paths.video,
+                skill_dir=plan.bundle.skill_dir,
+                env_dir=plan.bundle.env_dir,
+                uv_bin=str(plan.uv_bin),
+                env=plan.runner_env,
+                logs_dir=plan.paths.logs,
+            ),
+        }
+    except Exception as exc:  # 検査の失敗で、経過時間やトークン数などの LLM の記録を失わないため
+        log.exception("LLM の成果物の検査に失敗した")
+        llm["checks"] = {"cues_json": False, "checks_error": f"{type(exc).__name__}: {exc}"}
     return llm, engine_stats
 
 
+def uploaded_by_other_server(
+    records: Sequence[RunRecord], *, weights_id: str, server_id: str, tts_id: str
+) -> str | None:
+    """同じ重みと TTS の動画を、別の推論サーバ設定の実行が Drive へ送っていれば、その推論サーバ設定の ID を返す。
+
+    Drive のファイル名は `<重みID>_<TTS ID>.mp4` で推論サーバ設定を含まないため、
+    上書きで別の行の動画を消さないよう確かめる。
+    """
+    for record in records:
+        if record.weights_id != weights_id or record.server_id == server_id:
+            continue
+        entry = ((record.metrics or {}).get("tts") or {}).get(tts_id) or {}
+        if (entry.get("drive") or {}).get("uploaded"):
+            return record.server_id
+    return None
+
+
+def load_bench_records(results_dir: Path, bench_id: str) -> list[RunRecord]:
+    """results/<bench_id>/ の記録をすべて読む。"""
+    return [RunRecord(**json.loads(p.read_text())) for p in sorted((results_dir / bench_id).glob("*.json"))]
+
+
 def _upload_all(plan: Plan, entries: dict[str, dict[str, Any]]) -> None:
-    """できた動画を Drive へ送る。送れない場合は理由を残す。本番を戻した後に行う。"""
-    weights_id = plan.cfg.weights.id
+    """できた動画を Drive へ送る。送れない場合は理由を残す。本番を戻した後に行う。
+
+    ManimBench は重みごとに推論サーバ設定を1つに決める方針で、別の設定で送り済みのファイル名は上書きしない。
+    """
+    cfg = plan.cfg
+    weights_id = cfg.weights.id
+    records = load_bench_records(_REPO_ROOT / cfg.results_dir, cfg.bench.id)
     for tts_id, entry in entries.items():
         if entry.get("status") != "ok":
             continue
         name = drive.video_file_name(weights_id, tts_id)
-        entry["video_file"] = name
+        other = uploaded_by_other_server(records, weights_id=weights_id, server_id=cfg.server.id, tts_id=tts_id)
+        if other is not None:
+            reason = f"同じ名前の動画を別の推論サーバ設定 {other} の実行が送り済みなので上書きしない"
+            entry["drive"] = {"file_name": name, "uploaded": False, "md5_match": None, "reason": reason}
+            continue
         if plan.drive_skip_reason or plan.drive_folder_id is None:
             entry["drive"] = {"file_name": name, "uploaded": False, "md5_match": None, "reason": plan.drive_skip_reason}
             continue
@@ -1256,3 +1352,5 @@ def _upload_all(plan: Plan, entries: dict[str, dict[str, Any]]) -> None:
             folder_id=plan.drive_folder_id,
             log_path=plan.paths.logs / f"drive-{tts_id}.log",
         )
+        if entry["drive"].get("uploaded"):
+            entry["video_file"] = name
