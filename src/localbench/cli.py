@@ -86,7 +86,7 @@ def run(cfg: DictConfig) -> RunRecord:
     return record
 
 
-@hydra.main(config_path="../../conf", config_name="config", version_base=None)
+@hydra.main(config_path=str(_REPO_ROOT / "conf"), config_name="config", version_base=None)
 def main(cfg: DictConfig) -> None:
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, _raise_on_signal)
