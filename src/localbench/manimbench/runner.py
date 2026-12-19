@@ -1,0 +1,806 @@
+"""ManimBench の1回の実行。
+
+排他ロック → 本番停止 → llama-server 起動 → 作業場所の用意 → claude-code に解説動画の工程（手順7の見た目の確認まで）を
+通しで行わせる → llama-server 停止 → LLM の成果物の検査 → TTS ごとに音声合成・仕上げの描画・結合 → 本番復帰 →
+Drive への転送 → 記録の保存、の順に進める。--skip-llm では前の実行の <動画> を使い、TTS 以降だけを行う。
+
+作業場所は課題一式の置き場の runs/<短い実行ID>/ に作る（記録の environment.run_dir）:
+  home/      claude-code の一時ホーム（CLAUDE_CONFIG_DIR=home/.claude、Skill は home/.claude/skills/explainer-video）
+  video/     Skill の <動画>。materials/ に一次資料の読み取り専用の写しを置く
+  bin/       モデルに見せるコマンド（uv だけ）
+  logs/      claude の stream-json（claude.jsonl）、llama-server、検査、TTS、描画、結合、転送のログ
+  tts/<TTS ID>/video/  video/ の写し。その TTS の音声、仕上げの描画、build/final.mp4 を作る
+"""
+
+from __future__ import annotations
+
+import contextlib
+import copy
+import hashlib
+import json
+import logging
+import os
+import shutil
+import signal
+import stat
+import subprocess
+import time
+import traceback
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import asdict, dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+import httpx
+from omegaconf import OmegaConf
+
+from localbench import cli as bench_cli
+from localbench import hostinfo, lock
+from localbench.codebench.runner import DEFAULT_MAX_OUTPUT_TOKENS, new_run_id
+from localbench.engines import build_server
+from localbench.engines.base import InferenceServer
+from localbench.harness import adapters
+from localbench.harness import check as harness_check
+from localbench.harness import install as inst
+from localbench.manimbench import drive, outputs, usage
+from localbench.production import ProductionPause
+from localbench.records import RunRecord, save_record
+
+log = logging.getLogger(__name__)
+
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+_CONF_DIR = _REPO_ROOT / "conf"
+# ベンチ設定の kind。conf/bench/*.yaml のうち、このベンチの実行役が扱うもの
+BENCH_KIND = "manim"
+# ベンチの指定が無いときに使う conf/bench/ の設定名
+DEFAULT_BENCH = "manim_vit"
+# 使うハーネス（ユーザーの決定: 補助Agentを起動できる Claude Code）。stream-json の集計もこのハーネスの形式に合わせる
+HARNESS_ID = "claude-code"
+# Claude Code に渡すモデル名。llama-server は読み込んだ1つのモデルで答える（接続確認と同じ値）
+MODEL_ALIAS = "local"
+# モデルに Web を使わせないため、Claude Code から外すツール（一次資料は手元の論文 PDF とページの画像だけ）
+DISALLOWED_TOOLS = ("WebSearch", "WebFetch")
+# 時間切れで claude を止めるとき、SIGTERM の後に SIGKILL を送るまで待つ秒数
+_KILL_GRACE_S = 30
+# prompt.md の中で実行役が埋める目印
+_PROMPT_KEYS = ("video_dir", "materials_dir", "skill_dir", "env_dir")
+
+CommandRunner = Callable[..., subprocess.CompletedProcess]
+
+
+# 課題一式（担当が emma に作る非公開の置き場）の中の各部分の場所
+@dataclass(frozen=True)
+class Bundle:
+    root: Path
+
+    @property
+    def bundle_json(self) -> Path:
+        return self.root / "bundle.json"
+
+    @property
+    def prompt(self) -> Path:
+        return self.root / "prompt.md"
+
+    @property
+    def skill_dir(self) -> Path:
+        return self.root / "skill" / "explainer-video"
+
+    @property
+    def env_dir(self) -> Path:
+        return self.root / "env"
+
+    def materials(self, topic: str) -> Path:
+        return self.root / "materials" / topic
+
+    def synthesize(self, tts_id: str) -> Path:
+        return self.root / "tts" / tts_id / "synthesize.sh"
+
+
+# 1回の実行の作業場所（課題一式の置き場の runs/<実行ID>/）
+@dataclass(frozen=True)
+class RunPaths:
+    root: Path
+
+    @property
+    def home(self) -> Path:
+        return self.root / "home"
+
+    @property
+    def skill(self) -> Path:
+        return self.home / ".claude" / "skills" / "explainer-video"
+
+    @property
+    def video(self) -> Path:
+        return self.root / "video"
+
+    @property
+    def bin(self) -> Path:
+        return self.root / "bin"
+
+    @property
+    def logs(self) -> Path:
+        return self.root / "logs"
+
+    def tts_video(self, tts_id: str) -> Path:
+        return self.root / "tts" / tts_id / "video"
+
+
+def missing_bundle_parts(bundle: Bundle, topic: str, tts_ids: Sequence[str], *, need_llm: bool) -> list[str]:
+    """実行に要る課題一式の部分のうち、無いものを返す。TTS だけをやり直す場合は LLM の工程の部分を求めない。"""
+    required = [bundle.bundle_json, bundle.skill_dir, bundle.env_dir, *(bundle.synthesize(t) for t in tts_ids)]
+    if need_llm:
+        required += [bundle.prompt, bundle.materials(topic)]
+    return [str(p) for p in required if not p.exists()]
+
+
+def sha256_file(path: Path) -> str:
+    """ファイルの sha256。課題一式の版（bundle.json）の識別に使う。"""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def load_tts_configs(conf_dir: Path = _CONF_DIR) -> dict[str, dict[str, Any]]:
+    """conf/tts/*.yaml をすべて読み、TTS ID をキーにした辞書で返す。"""
+    configs = {}
+    for path in sorted((conf_dir / "tts").glob("*.yaml")):
+        data = OmegaConf.to_container(OmegaConf.load(path), resolve=True)
+        configs[str(data["id"])] = data
+    return configs
+
+
+def select_tts(configs: Mapping[str, dict[str, Any]], tts_ids: Sequence[str]) -> list[dict[str, Any]]:
+    """指定された TTS ID の設定を、重複を除いて指定の順に返す。"""
+    unknown = [t for t in tts_ids if t not in configs]
+    if unknown:
+        raise ValueError(f"TTS ID が無い: {', '.join(unknown)}（あるもの: {', '.join(sorted(configs))}）")
+    return [configs[t] for t in dict.fromkeys(tts_ids)]
+
+
+def render_prompt(template: str, **values: Path) -> str:
+    """prompt.md の {video_dir} などの目印を絶対パスで埋める。
+
+    本文に Python の波括弧が含まれてもよいよう、str.format ではなく目印ごとの置き換えにする。
+    """
+    text = template
+    for key in _PROMPT_KEYS:
+        text = text.replace("{" + key + "}", str(values[key]))
+    return text
+
+
+def manim_server_config(server_cfg: Mapping[str, Any]) -> dict[str, Any]:
+    """推論サーバ設定の写しを作り、127.0.0.1 の空きポートで待ち受け、/metrics を有効にする。元の設定は変えない。"""
+    copied = copy.deepcopy(dict(server_cfg))
+    copied["engine"] = {**copied["engine"], "host": "127.0.0.1", "port": 0}
+    copied["args"] = {**copied["args"], "metrics": True}
+    return copied
+
+
+def bench_env(env_dir: Path, materials_dir: Path, jp_font: str) -> dict[str, str]:
+    """Skill の本文とスクリプトが読む環境変数（課題一式の取り決め）。"""
+    return {
+        "MANIMBENCH_ENV": str(env_dir),
+        "MANIMBENCH_MATERIALS": str(materials_dir),
+        "EXPLAINER_JP_FONT": jp_font,
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
+
+
+def claude_invocation(
+    bin_path: Path, prefix: Path, run_home: Path, video_dir: Path, base_url: str, prompt: str, window: int
+) -> adapters.Invocation:
+    """claude -p を stream-json で、権限の確認なしに動かすコマンドと、足す環境変数を作る。
+
+    接続先と設定の置き場は接続確認の起動方法（adapters の claude-code）と同じ値を使い、
+    認識しないモデル名に対する文脈長と出力上限はコードベンチ（Harbor）と同じ変数で渡す。
+    """
+    ctx = adapters.RunContext(bin_path, prefix, run_home, video_dir, base_url, MODEL_ALIAS, prompt, window)
+    env = {
+        **adapters.ADAPTERS[HARNESS_ID](ctx).env,
+        "CLAUDE_CODE_MAX_CONTEXT_TOKENS": str(window),
+        "CLAUDE_CODE_MAX_OUTPUT_TOKENS": str(DEFAULT_MAX_OUTPUT_TOKENS),
+    }
+    command = [
+        str(bin_path),
+        "-p",
+        prompt,
+        "--output-format",
+        "stream-json",
+        # -p で stream-json を出すには --verbose が要る
+        "--verbose",
+        # 作業場所は一時ホームと実行ごとのフォルダなので、確認なしで全ての操作を許す
+        "--dangerously-skip-permissions",
+        "--disallowedTools",
+        ",".join(DISALLOWED_TOOLS),
+    ]
+    return adapters.Invocation(command, env)
+
+
+def make_read_only(root: Path) -> None:
+    """root の下のファイルとフォルダから書き込みの権限を外す。モデルに一次資料を書き換えさせないため。"""
+    for path in [*sorted(root.rglob("*"), reverse=True), root]:
+        mode = path.stat().st_mode
+        path.chmod(mode & ~(stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH))
+
+
+def prepare_workspace(bundle: Bundle, topic: str, paths: RunPaths) -> None:
+    """一時ホームへ Skill を写し、<動画>/materials へ一次資料を読み取り専用で写す。"""
+    shutil.copytree(bundle.skill_dir, paths.skill)
+    paths.video.mkdir(parents=True)
+    shutil.copytree(bundle.materials(topic), paths.video / "materials")
+    make_read_only(paths.video / "materials")
+
+
+def run_claude(
+    invocation: adapters.Invocation,
+    env: Mapping[str, str],
+    cwd: Path,
+    logs_dir: Path,
+    time_limit_s: float,
+    popen: Callable[..., subprocess.Popen] = subprocess.Popen,
+) -> dict[str, Any]:
+    """claude を動かし、stream-json を logs/claude.jsonl へ書く。時間の上限を超えたらプロセスのまとまりごと止める。
+
+    claude は補助Agentやシェル（描画の manim など）を子プロセスとして起こすので、別のセッションで起動し、
+    止めるときはセッション全体へシグナルを送る。シグナルで実行役が止まる場合も、finally で同じように止める。
+    """
+    started = time.monotonic()
+    timed_out = False
+    with (logs_dir / "claude.jsonl").open("w") as out, (logs_dir / "claude.stderr.txt").open("w") as err:
+        process = popen(
+            invocation.command,
+            cwd=cwd,
+            env=dict(env),
+            stdin=subprocess.DEVNULL,
+            stdout=out,
+            stderr=err,
+            start_new_session=True,
+        )
+        try:
+            process.wait(timeout=time_limit_s)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            log.warning("LLM の工程が上限 %s 秒を超えたので止める", time_limit_s)
+        finally:
+            _stop_process_group(process)
+    return {
+        "exit_code": None if timed_out else process.returncode,
+        "timed_out": timed_out,
+        "elapsed_s": round(time.monotonic() - started, 1),
+    }
+
+
+def _stop_process_group(process: subprocess.Popen) -> None:
+    # 本体が終わっていても、残った子プロセス（manim など）を止めるためにセッション全体へ送る
+    for sig, wait_s in ((signal.SIGTERM, _KILL_GRACE_S), (signal.SIGKILL, None)):
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, sig)
+        try:
+            process.wait(timeout=wait_s)
+            if sig == signal.SIGTERM:
+                return
+        except subprocess.TimeoutExpired:
+            continue
+
+
+def fetch_metrics(base_url: str) -> dict[str, float]:
+    """llama-server の /metrics を読む（起動オプション --metrics が要る）。"""
+    response = httpx.get(f"{base_url}/metrics", timeout=30)
+    response.raise_for_status()
+    return usage.parse_prometheus_counters(response.text)
+
+
+def run_llm_stage(
+    server: InferenceServer,
+    invocation: adapters.Invocation,
+    env: Mapping[str, str],
+    paths: RunPaths,
+    time_limit_s: float,
+    *,
+    fetch: Callable[[str], dict[str, float]] = fetch_metrics,
+    popen: Callable[..., subprocess.Popen] = subprocess.Popen,
+) -> dict[str, Any]:
+    """LLM の工程を1回動かし、経過時間、llama-server の /metrics の前後差、stream-json の集計を返す。"""
+    before = fetch(server.base_url)
+    outcome = run_claude(invocation, env, paths.video, paths.logs, time_limit_s, popen=popen)
+    try:
+        server_tokens: dict[str, Any] | None = usage.server_token_usage(before, fetch(server.base_url))
+    except httpx.HTTPError as exc:
+        # 工程の途中で llama-server が落ちた場合など。時間と stream-json の集計は残す
+        log.error("工程の後の /metrics を読めなかった: %s", exc)
+        server_tokens = None
+    with (paths.logs / "claude.jsonl").open() as lines:
+        claude = usage.summarize_stream_json(lines)
+    return {
+        **outcome,
+        "time_limit_s": time_limit_s,
+        "completed": outcome["exit_code"] == 0 and not outcome["timed_out"],
+        "server_tokens": server_tokens,
+        "claude": claude,
+    }
+
+
+def renderable_reason(checks: Mapping[str, Any]) -> str | None:
+    """LLM の成果物から動画を作り始められない理由。作れるなら None。"""
+    if not checks.get("cues_json"):
+        return "台本（script/cues.json）が無い"
+    if not checks.get("n_scenes_with_file"):
+        return "場面のファイルが1つも無い"
+    return None
+
+
+def summarize_qa(qa_doc: Mapping[str, Any]) -> dict[str, Any]:
+    """build/qa.json から、合否、不合格の項目、動画の長さ（秒）を取り出す。"""
+    checks = qa_doc.get("checks") or []
+    duration = next((c.get("value") for c in checks if c.get("name") == "duration"), None)
+    return {
+        "passed": bool(qa_doc.get("passed")),
+        "failed_checks": [c.get("name") for c in checks if not c.get("passed")],
+        "duration_s": duration,
+    }
+
+
+def _run_logged(
+    run_cmd: CommandRunner, command: list[str], env: Mapping[str, str], log_path: Path
+) -> tuple[int, float, str]:
+    # 標準出力と標準エラーをログへ残し、(終了コード, 経過秒, 標準出力) を返す
+    started = time.monotonic()
+    result = run_cmd(command, env=dict(env), capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    elapsed = round(time.monotonic() - started, 1)
+    log_path.write_text((result.stdout or "") + (result.stderr or ""))
+    return result.returncode, elapsed, result.stdout or ""
+
+
+def parse_last_json_line(stdout: str) -> dict[str, Any] | None:
+    """標準出力の最後の空でない行を JSON として読む（synthesize.sh の要約）。読めなければ None。"""
+    lines = [line for line in stdout.splitlines() if line.strip()]
+    if not lines:
+        return None
+    try:
+        value = json.loads(lines[-1])
+    except json.JSONDecodeError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def run_tts_stage(
+    tts: Mapping[str, Any],
+    *,
+    source_video: Path,
+    paths: RunPaths,
+    bundle: Bundle,
+    base_env: Mapping[str, str],
+    uv_bin: Path,
+    render_jobs: int,
+    run_cmd: CommandRunner = subprocess.run,
+    gpu_check: Callable[[str], None] = bench_cli._check_gpus_free,
+) -> dict[str, Any]:
+    """1つの TTS で、<動画> の写しに音声を作り、1080p30 で描き、1本につないで品質を確かめる。
+
+    写しの render.env は消し、課題一式の Skill のスクリプトで作り直させる（PYTHONPATH を元の Skill へ向けるため）。
+    """
+    tts_id = str(tts["id"])
+    work = paths.tts_video(tts_id)
+    entry: dict[str, Any] = {"tts_id": tts_id, "status": "failed", "reason": None, "work_dir": str(work)}
+    shutil.copytree(source_video, work, symlinks=True)
+    (work / "render.env").unlink(missing_ok=True)
+    env = {**base_env, "MANIMBENCH_MATERIALS": str(work / "materials")}
+    scripts = bundle.skill_dir / "scripts" / "build"
+
+    gpu = str(tts["cuda_visible_devices"])
+    gpu_check(gpu)
+    synth_env = {**env, "CUDA_DEVICE_ORDER": "PCI_BUS_ID", "CUDA_VISIBLE_DEVICES": gpu}
+    code, elapsed, stdout = _run_logged(
+        run_cmd, ["bash", str(bundle.synthesize(tts_id)), str(work)], synth_env, paths.logs / f"tts-{tts_id}.log"
+    )
+    entry["synth"] = {"exit_code": code, "elapsed_s": elapsed, "summary": parse_last_json_line(stdout)}
+    if code != 0:
+        entry["reason"] = f"音声合成が終了コード {code} で終わった"
+        return entry
+
+    command = ["python3", str(scripts / "render_scenes.py"), str(work), "--jobs", str(render_jobs)]
+    code, elapsed, _ = _run_logged(run_cmd, command, env, paths.logs / f"render-{tts_id}.log")
+    entry["render"] = {"exit_code": code, "elapsed_s": elapsed}
+
+    command = [str(uv_bin), "run", "--project", str(bundle.env_dir), "python", str(scripts / "build_video.py")]
+    code, elapsed, _ = _run_logged(run_cmd, [*command, "build", str(work)], env, paths.logs / f"build-{tts_id}.log")
+    entry["build"] = {"exit_code": code, "elapsed_s": elapsed}
+
+    qa_path = work / "build" / "qa.json"
+    entry["qa"] = summarize_qa(json.loads(qa_path.read_text())) if qa_path.is_file() else None
+    final = work / "build" / "final.mp4"
+    if not final.is_file():
+        entry["reason"] = "build/final.mp4 ができなかった"
+        return entry
+    entry.update({"status": "ok", "local_video": str(final), "video_s": (entry["qa"] or {}).get("duration_s")})
+    return entry
+
+
+def decide_status(llm_completed: bool, n_videos: int) -> str:
+    """記録の status。LLM の工程が完走し動画が1本以上できれば ok、それ以外（時間切れ、動画0本）は incomplete。"""
+    return "ok" if llm_completed and n_videos > 0 else "incomplete"
+
+
+# 記録の組み立てに要る、実行の条件（設定から決まる値）
+@dataclass(frozen=True)
+class RunContext:
+    run_id: str
+    created_at: str
+    weights_id: str
+    base_model_id: str
+    engine_id: str
+    server_id: str
+    bench_id: str
+    host_id: str
+    production_paused: bool
+    config: dict[str, Any]
+    environment: dict[str, Any]
+
+
+def build_record(
+    ctx: RunContext,
+    *,
+    llm: Mapping[str, Any] | None,
+    tts: Mapping[str, Mapping[str, Any]],
+    engine_stats: Mapping[str, Any],
+    topic: str,
+    llm_source_run_id: str | None = None,
+    error: str | None = None,
+) -> RunRecord:
+    """実行の条件と各工程の結果から記録を作る。error があれば実行役の失敗（failed）として残す。"""
+    n_videos = sum(1 for entry in tts.values() if entry.get("status") == "ok")
+    status = "failed" if error else decide_status(bool(llm and llm.get("completed")), n_videos)
+    return RunRecord(
+        **{k: v for k, v in asdict(ctx).items() if k not in ("config", "environment")},
+        status=status,
+        environment=dict(ctx.environment),
+        engine_stats=dict(engine_stats),
+        metrics={
+            "topic": topic,
+            "llm_source_run_id": llm_source_run_id,
+            "llm": dict(llm) if llm else None,
+            "tts": {tts_id: dict(entry) for tts_id, entry in tts.items()},
+            "n_videos": n_videos,
+        },
+        config=dict(ctx.config),
+        error=error,
+        harness_id=HARNESS_ID,
+    )
+
+
+def load_source_record(results_dir: Path, bench_id: str, run_id: str) -> RunRecord:
+    """--skip-llm で指定した前の実行の記録を読む。"""
+    path = results_dir / bench_id / f"{run_id}.json"
+    if not path.is_file():
+        raise SystemExit(f"前の実行の記録が無い: {path}")
+    return RunRecord(**json.loads(path.read_text()))
+
+
+# 1回の実行の計画。dry-run ではこれを表示し、実行ではこれに沿って動かす
+@dataclass
+class Plan:
+    cfg: Any
+    run_id: str
+    now: datetime
+    bundle: Bundle
+    paths: RunPaths
+    topic: str
+    tts: list[dict[str, Any]]
+    harness: dict[str, Any]
+    harness_layout: inst.HarnessLayout
+    node_dir: Path
+    uv_bin: Path
+    rclone_bin: Path
+    server: InferenceServer
+    window: int
+    invocation: adapters.Invocation
+    claude_env: dict[str, str]
+    runner_env: dict[str, str]
+    drive_remote: str
+    drive_config: Path
+    drive_folder_id: str | None
+    drive_skip_reason: str | None
+    skip_llm: str | None
+
+
+def _load_harness(conf_dir: Path) -> dict[str, Any]:
+    for path in sorted((conf_dir / "harness").glob("*.yaml")):
+        data = OmegaConf.to_container(OmegaConf.load(path), resolve=True)
+        if data["id"] == HARNESS_ID:
+            return data
+    raise ValueError(f"conf/harness に {HARNESS_ID} が無い")
+
+
+def build_plan(
+    overrides: Sequence[str],
+    tts_ids: Sequence[str] | None,
+    *,
+    skip_llm: str | None,
+    server_factory: Callable[[Mapping[str, Any], str, Path], InferenceServer] = build_server,
+    rclone_run: CommandRunner = subprocess.run,
+    now: datetime | None = None,
+    conf_dir: Path = _CONF_DIR,
+) -> Plan:
+    """設定を合成して実行の計画を作る。ファイルは読むだけで、何も書かない（dry-run でも使う）。"""
+    # ベンチの指定が無ければ ViT の ManimBench を使う（Hydra は同じグループの二重指定を受け付けない）
+    has_bench = any(o.startswith("bench=") for o in overrides)
+    cfg = harness_check.load_config([*([] if has_bench else [f"bench={DEFAULT_BENCH}"]), *overrides])
+    if cfg.bench.get("kind") != BENCH_KIND:
+        raise ValueError(f"ManimBench のベンチ設定ではない: {cfg.bench.id}（kind={cfg.bench.get('kind')}）")
+    bench_cli._check_server_fits_weights(cfg)
+    bench = cfg.bench
+    tts = select_tts(load_tts_configs(conf_dir), list(tts_ids or bench.tts_ids))
+    bundle = Bundle(Path(bench.bundle_dir).expanduser())
+    started = now or datetime.now().astimezone()
+    short_id = new_run_id(started)
+    run_id = "__".join([short_id, cfg.weights.id, cfg.server.id, HARNESS_ID, bench.id])
+    # 作業場所の名前は短い ID にする（一時ホームの下のパスが長くなりすぎないように）。記録の environment.run_dir に残す
+    paths = RunPaths(bundle.root / "runs" / short_id)
+
+    harness = _load_harness(conf_dir)
+    root = Path(cfg.host.harness_root).expanduser()
+    layout = inst.layout(root, harness)
+    node_dir = root / inst.RUNTIMES / f"node-v{cfg.host.node_version}-linux-x64"
+    server_cfg = manim_server_config(OmegaConf.to_container(cfg.server, resolve=True))
+    server = server_factory(server_cfg, str(cfg.weights.path), paths.logs / "llama-server.log")
+    window = harness_check.context_window(server_cfg["args"])
+
+    topic = str(bench.topic)
+    materials = paths.video / "materials"
+    env_values = bench_env(bundle.env_dir, materials, str(bench.jp_font))
+    prompt_template = bundle.prompt.read_text() if bundle.prompt.is_file() else "（prompt.md が無い）"
+    prompt = render_prompt(
+        prompt_template, video_dir=paths.video, materials_dir=materials, skill_dir=paths.skill, env_dir=bundle.env_dir
+    )
+    assert layout.bin_path is not None
+    invocation = claude_invocation(
+        layout.bin_path, layout.prefix, paths.home, paths.video, server.base_url, prompt, window
+    )
+    claude_env = {
+        **inst.sandbox_env(root, node_dir, home=paths.home, extra_path=paths.bin),
+        **invocation.env,
+        **env_values,
+    }
+    # 実行役の工程（検査、音声合成、描画、結合）は、TTS のモデルのキャッシュなどを使うため本物のホームのまま動かす
+    runner_env = {**os.environ, **env_values, "PATH": f"{paths.bin}:{os.environ.get('PATH', '')}"}
+
+    uv_bin = Path(bench.uv_bin).expanduser()
+    rclone_bin = Path(cfg.host.rclone_bin).expanduser()
+    drive_config = Path(bench.drive_config).expanduser()
+    folder_id = drive.read_folder_id(drive_config)
+    remotes = drive.list_remotes(str(rclone_bin), rclone_run) if rclone_bin.exists() else None
+    reason = drive.skip_reason(
+        rclone_exists=rclone_bin.exists(),
+        remotes=remotes,
+        remote=str(bench.drive_remote),
+        folder_id=folder_id,
+        config_path=drive_config,
+    )
+    return Plan(
+        cfg=cfg,
+        run_id=run_id,
+        now=started,
+        bundle=bundle,
+        paths=paths,
+        topic=topic,
+        tts=tts,
+        harness=harness,
+        harness_layout=layout,
+        node_dir=node_dir,
+        uv_bin=uv_bin,
+        rclone_bin=rclone_bin,
+        server=server,
+        window=window,
+        invocation=invocation,
+        claude_env=claude_env,
+        runner_env=runner_env,
+        drive_remote=str(bench.drive_remote),
+        drive_config=drive_config,
+        drive_folder_id=folder_id,
+        drive_skip_reason=reason,
+        skip_llm=skip_llm,
+    )
+
+
+def format_dry_run(plan: Plan) -> str:
+    """dry-run で表示する、起動するコマンド、作業場所、TTS ごとの手順、Drive への転送の判断。フォルダ ID は出さない。"""
+    cfg = plan.cfg
+    missing = missing_bundle_parts(plan.bundle, plan.topic, [t["id"] for t in plan.tts], need_llm=not plan.skip_llm)
+    command = list(plan.invocation.command)
+    command[2] = f"<prompt.md を埋めた本文 {len(command[2])} 文字>"
+    lines = [
+        f"run_id: {plan.run_id}",
+        f"作業場所: {plan.paths.root}",
+        f"課題一式: {plan.bundle.root}（無い部分: {', '.join(missing) or 'なし'}）",
+    ]
+    if plan.skip_llm:
+        lines.append(f"LLM の工程: 行わない（{plan.skip_llm} の video/ を使う）")
+    else:
+        lines += [
+            "",
+            "=== llama-server ===",
+            " ".join(plan.server.command()),
+            "",
+            f"=== {HARNESS_ID} {plan.harness_layout.version}"
+            f"（cwd {plan.paths.video}、上限 {cfg.bench.llm_time_limit_s} 秒）===",
+            " ".join(command),
+            "env（足すもの）:",
+            *[f"  {k}={v}" for k, v in plan.claude_env.items()],
+        ]
+    for tts in plan.tts:
+        work = plan.paths.tts_video(tts["id"])
+        lines += [
+            "",
+            f"=== TTS {tts['id']}（GPU {tts['cuda_visible_devices']}）===",
+            f"CUDA_VISIBLE_DEVICES={tts['cuda_visible_devices']} bash {plan.bundle.synthesize(tts['id'])} {work}",
+            f"python3 {plan.bundle.skill_dir}/scripts/build/render_scenes.py {work} --jobs {cfg.bench.render_jobs}",
+            f"{plan.uv_bin} run --project {plan.bundle.env_dir} python "
+            f"{plan.bundle.skill_dir}/scripts/build/build_video.py build {work}",
+            f"Drive: {drive.video_file_name(cfg.weights.id, tts['id'])} "
+            + (
+                f"へ転送しない（{plan.drive_skip_reason}）"
+                if plan.drive_skip_reason
+                else f"として {plan.drive_remote}: へ送る（フォルダ ID は {plan.drive_config}）"
+            ),
+        ]
+    return "\n".join(lines)
+
+
+def _preflight(plan: Plan) -> None:
+    """本番を止める前に、重み、ハーネス、課題一式、課題一式の版を確かめる。足りなければ記録を残さずに止める。"""
+    cfg = plan.cfg
+    if not plan.skip_llm:
+        bench_cli._require_weights_files(cfg.weights)
+        if plan.harness_layout.bin_path is None or not plan.harness_layout.bin_path.exists():
+            raise SystemExit(f"{HARNESS_ID} が導入されていない。先に `uv run localbench-harness install {HARNESS_ID}`")
+    missing = missing_bundle_parts(plan.bundle, plan.topic, [t["id"] for t in plan.tts], need_llm=not plan.skip_llm)
+    if missing:
+        raise SystemExit("課題一式に無い部分がある: " + ", ".join(missing))
+    expected = cfg.bench.get("bundle_sha256")
+    actual = sha256_file(plan.bundle.bundle_json)
+    if expected and expected != actual:
+        raise SystemExit(f"課題一式の bundle.json の sha256 が設定と違う: 設定 {expected}、実際 {actual}")
+    if not plan.uv_bin.exists():
+        raise SystemExit(f"uv が無い: {plan.uv_bin}")
+
+
+def _run_context(plan: Plan, environment: dict[str, Any]) -> RunContext:
+    cfg = plan.cfg
+    config = OmegaConf.to_container(cfg, resolve=True)
+    config["tts"] = {t["id"]: t for t in plan.tts}
+    return RunContext(
+        run_id=plan.run_id,
+        created_at=plan.now.isoformat(timespec="seconds"),
+        weights_id=cfg.weights.id,
+        base_model_id=cfg.weights.base_model.id,
+        engine_id=cfg.server.engine.id,
+        server_id=cfg.server.id,
+        bench_id=cfg.bench.id,
+        host_id=cfg.host.id,
+        production_paused=bool(cfg.pause_production),
+        config=config,
+        environment=environment,
+    )
+
+
+def run_manimbench(plan: Plan) -> RunRecord:
+    """計画に沿って1回の実行を行い、記録を保存して返す。実行役の例外は failed の記録として残す。"""
+    _preflight(plan)
+    cfg = plan.cfg
+    source = load_source_record(_REPO_ROOT / cfg.results_dir, cfg.bench.id, plan.skip_llm) if plan.skip_llm else None
+    if source is not None and (source.weights_id, source.server_id) != (cfg.weights.id, cfg.server.id):
+        raise SystemExit(f"前の実行は {source.weights_id} / {source.server_id} で、指定の重みと推論サーバ設定と違う")
+    source_video = Path(source.environment["run_dir"]) / "video" if source else plan.paths.video
+    if source and not source_video.is_dir():
+        raise SystemExit(f"前の実行の video/ が無い: {source_video}")
+
+    environment = {
+        "gpus": hostinfo.gpu_inventory(),
+        "engine_commit": hostinfo.git_commit(cfg.server.engine.source_dir),
+        "localbench_commit": hostinfo.git_commit(_REPO_ROOT),
+        "harness_version": plan.harness_layout.version,
+        "bundle_json_sha256": sha256_file(plan.bundle.bundle_json),
+        "bundle_version": json.loads(plan.bundle.bundle_json.read_text()).get("version"),
+        "run_dir": str(plan.paths.root),
+    }
+    ctx = _run_context(plan, environment)
+    llm: dict[str, Any] | None = dict(source.metrics.get("llm") or {}) if source else None
+    engine_stats: dict[str, Any] = dict(source.engine_stats) if source else {}
+    tts_entries: dict[str, dict[str, Any]] = {}
+    error = None
+    pause = ProductionPause(cfg.host.production_services) if cfg.pause_production else contextlib.nullcontext()
+    try:
+        plan.paths.logs.mkdir(parents=True)
+        # モデルと実行役の工程（render_scenes.py は uv を名前で呼ぶ）に見せる uv。PATH の先頭に置く
+        plan.paths.bin.mkdir()
+        (plan.paths.bin / "uv").symlink_to(plan.uv_bin)
+        with lock.exclusive(cfg.host.lock_file), pause:
+            if source is None:
+                llm, engine_stats = _llm_stage(plan)
+            assert llm is not None
+            reason = _not_rendering_reason(llm, skip_llm=source is not None)
+            for tts in plan.tts:
+                if reason:
+                    tts_entries[tts["id"]] = {"tts_id": tts["id"], "status": "skipped", "reason": reason}
+                    continue
+                log.info("TTS %s で動画を作る", tts["id"])
+                tts_entries[tts["id"]] = run_tts_stage(
+                    tts,
+                    source_video=source_video,
+                    paths=plan.paths,
+                    bundle=plan.bundle,
+                    base_env=plan.runner_env,
+                    uv_bin=plan.uv_bin,
+                    render_jobs=int(cfg.bench.render_jobs),
+                    run_cmd=subprocess.run,
+                )
+        _upload_all(plan, tts_entries)
+    except Exception:
+        error = traceback.format_exc()
+        log.error("実行役が失敗した:\n%s", error)
+    record = build_record(
+        ctx,
+        llm=llm,
+        tts=tts_entries,
+        engine_stats=engine_stats,
+        topic=plan.topic,
+        llm_source_run_id=plan.skip_llm,
+        error=error,
+    )
+    path = save_record(record, _REPO_ROOT / cfg.results_dir)
+    log.info("結果を保存: %s (status=%s)", path, record.status)
+    return record
+
+
+def _not_rendering_reason(llm: Mapping[str, Any], *, skip_llm: bool) -> str | None:
+    # 時間切れの成果物は比べられないので描かない（--skip-llm で明示すれば描く）
+    if not skip_llm and not llm.get("completed"):
+        return "LLM の工程が完走しなかった（" + ("時間切れ" if llm.get("timed_out") else "異常終了") + "）"
+    return renderable_reason(llm.get("checks") or {})
+
+
+def _llm_stage(plan: Plan) -> tuple[dict[str, Any], dict[str, Any]]:
+    """GPU の空きを確かめ、作業場所を用意し、llama-server を起動して LLM の工程を行い、成果物を検査する。"""
+    cfg = plan.cfg
+    bench_cli._check_gpus_free(str(cfg.server.cuda_visible_devices))
+    prepare_workspace(plan.bundle, plan.topic, plan.paths)
+    try:
+        plan.server.start()
+        llm = run_llm_stage(
+            plan.server, plan.invocation, plan.claude_env, plan.paths, float(cfg.bench.llm_time_limit_s)
+        )
+    finally:
+        plan.server.stop()
+    engine_stats = plan.server.stats()
+    llm["checks"] = {
+        **outputs.inspect_files(plan.paths.video),
+        **outputs.run_script_checks(
+            plan.paths.video,
+            skill_dir=plan.bundle.skill_dir,
+            env_dir=plan.bundle.env_dir,
+            uv_bin=str(plan.uv_bin),
+            env=plan.runner_env,
+            logs_dir=plan.paths.logs,
+        ),
+    }
+    return llm, engine_stats
+
+
+def _upload_all(plan: Plan, entries: dict[str, dict[str, Any]]) -> None:
+    """できた動画を Drive へ送る。送れない場合は理由を残す。本番を戻した後に行う。"""
+    weights_id = plan.cfg.weights.id
+    for tts_id, entry in entries.items():
+        if entry.get("status") != "ok":
+            continue
+        name = drive.video_file_name(weights_id, tts_id)
+        entry["video_file"] = name
+        if plan.drive_skip_reason or plan.drive_folder_id is None:
+            entry["drive"] = {"file_name": name, "uploaded": False, "md5_match": None, "reason": plan.drive_skip_reason}
+            continue
+        entry["drive"] = drive.upload_video(
+            Path(entry["local_video"]),
+            name,
+            rclone=str(plan.rclone_bin),
+            remote=plan.drive_remote,
+            folder_id=plan.drive_folder_id,
+            log_path=plan.paths.logs / f"drive-{tts_id}.log",
+        )

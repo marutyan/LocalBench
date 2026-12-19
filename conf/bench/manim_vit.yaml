@@ -1,0 +1,27 @@
+# ManimBench: 解説動画の Skill の工程（構成案、台本、事実確認、場面のコード、試し描き、見た目の確認）を
+# 1つのローカル LLM に Claude Code の上で通しで行わせ、できた台本と場面のコードから TTS ごとに動画を作る。
+# 題材は Vision Transformer（arXiv 2010.11929）だけで、全モデルで同じ。課題一式（Skill、一次資料、プロンプト、
+# Manim と TTS の環境）は emma の非公開の置き場に置き、ここには置き場のパスと版の sha256 だけを書く。
+# 実行: uv run localbench-manim run -o weights=... -o server=...
+id: manimbench
+kind: manim
+# 課題一式の materials/<topic>/ を一次資料として渡す
+topic: vit
+bundle_dir: ~/.local/share/localbench/manimbench
+# 課題一式の bundle.json の sha256。値があれば一致しないときに実行しない。null の間は記録に残すだけ
+bundle_sha256: null
+# LLM の工程の時間の上限（秒）。8時間を超えたら止め、記録は incomplete になる
+llm_time_limit_s: 28800
+# 仕上げの描画（1080p・30fps）で並べて描く場面の数。emma は 24 スレッド
+render_jobs: 8
+# 既定で動画を作る TTS（conf/tts/*.yaml の id）。--tts で上書きできる
+tts_ids:
+  - irodori-v4.1-small
+# 日本語の文字に使うフォント（Skill の style.py が環境変数 EXPLAINER_JP_FONT で読む）
+jp_font: Noto Sans CJK JP
+# モデルと実行役が使う uv（モデルには作業場所の bin/ に置いた uv だけを見せる）
+uv_bin: ~/.local/bin/uv
+# できた動画を送る rclone の remote。保存先のフォルダ ID は公開しないので、下の非公開ファイルから読む
+drive_remote: gdrive
+# {"folder_id": "..."} を書いた emma の非公開ファイル。無ければ転送せず、動画は emma に残す
+drive_config: ~/.local/share/localbench/manimbench/drive.json

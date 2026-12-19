@@ -1,0 +1,158 @@
+"""LLM の工程が残した <動画> フォルダを、実行役が自分で検査する。モデルの申告（REPORT.md の中身）は使わない。
+
+検査は、台本の検査（build_video.py check-script）、読み上げ文の検査（check_speech.py）、
+台本の全場面に場面のファイルがあるか、試し描き（480p15）の mp4 がある場面の数、の4つ。
+"""
+
+from __future__ import annotations
+
+import ast
+import json
+import re
+import subprocess
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any
+
+# subprocess.run と同じ呼び方をする関数。テストで差し替えるために受け取る
+CommandRunner = Callable[..., subprocess.CompletedProcess]
+# 試し描きの画質のフォルダ名（Manim の -ql が media/videos/<モジュール名>/ の下に作る）
+DRAFT_QUALITY_DIR = "480p15"
+# build_video.py check-script が標準出力へ出す、読み上げの文字数からの長さの見積もりの行
+_ESTIMATE_RE = re.compile(r"文字数からの見積もり:\s*([0-9]+(?:\.[0-9]+)?)\s*秒")
+# check_speech.py が標準出力へ出す、落ちた cue の数の行（--out の JSON が無いときに使う）
+_FAILED_CUES_RE = re.compile(r"検査に落ちたcue:\s*([0-9]+)件\s*/\s*([0-9]+)件")
+
+
+def parse_estimate_seconds(stdout: str) -> float | None:
+    """check-script の出力から、見積もりの長さ（秒）を読む。行が無ければ None。"""
+    match = _ESTIMATE_RE.search(stdout)
+    return float(match.group(1)) if match else None
+
+
+def parse_failed_cues(stdout: str) -> tuple[int, int] | None:
+    """check_speech.py の出力から、(落ちた cue の数, 検査した cue の数) を読む。行が無ければ None。"""
+    match = _FAILED_CUES_RE.search(stdout)
+    return (int(match.group(1)), int(match.group(2))) if match else None
+
+
+def script_scene_ids(cues_doc: Mapping[str, Any]) -> list[str]:
+    """台本（cues.json）の場面の順の scene_id。"""
+    return [str(scene.get("scene_id")) for scene in cues_doc.get("scenes", [])]
+
+
+def count_cues(cues_doc: Mapping[str, Any]) -> int:
+    """台本の cue の総数。"""
+    return sum(len(scene.get("cues", [])) for scene in cues_doc.get("scenes", []))
+
+
+def _class_scene_ids(tree: ast.AST) -> list[str]:
+    # クラスの本体に `scene_id = "s01"` と書かれた値を集める（描画の render_scenes.py と同じ読み方）
+    found = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ClassDef):
+            continue
+        for statement in node.body:
+            if (
+                isinstance(statement, ast.Assign)
+                and any(isinstance(t, ast.Name) and t.id == "scene_id" for t in statement.targets)
+                and isinstance(statement.value, ast.Constant)
+                and isinstance(statement.value.value, str)
+            ):
+                found.append(statement.value.value)
+    return found
+
+
+def scene_files_by_id(scenes_dir: Path) -> tuple[dict[str, list[Path]], list[str]]:
+    """scenes/*.py の構文を読み、scene_id ごとの場面のファイルと、構文を読めなかったファイル名を返す。
+
+    コードは実行しない。
+    """
+    by_id: dict[str, list[Path]] = {}
+    unparsable: list[str] = []
+    for path in sorted(scenes_dir.glob("*.py")) if scenes_dir.is_dir() else []:
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        except (SyntaxError, UnicodeDecodeError, ValueError):
+            unparsable.append(path.name)
+            continue
+        for scene_id in _class_scene_ids(tree):
+            by_id.setdefault(scene_id, []).append(path)
+    return by_id, unparsable
+
+
+def has_draft(video_dir: Path, scene_files: list[Path]) -> bool:
+    """場面のファイルのどれかに、試し描きの mp4（media/videos/<モジュール名>/480p15/*.mp4）があるか。"""
+    return any(any((video_dir / "media/videos" / p.stem / DRAFT_QUALITY_DIR).glob("*.mp4")) for p in scene_files)
+
+
+def inspect_files(video_dir: Path) -> dict[str, Any]:
+    """台本、場面のファイル、試し描き、REPORT.md の有無を調べる（外部のコマンドを使わない部分）。"""
+    cues_path = video_dir / "script" / "cues.json"
+    result: dict[str, Any] = {"report_md": (video_dir / "REPORT.md").is_file(), "cues_json": cues_path.is_file()}
+    try:
+        cues_doc = json.loads(cues_path.read_text(encoding="utf-8")) if cues_path.is_file() else {}
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        cues_doc = {}
+        result["cues_json_error"] = "cues.json を JSON として読めない"
+    scene_ids = script_scene_ids(cues_doc)
+    files, unparsable = scene_files_by_id(video_dir / "scenes")
+    with_file = [sid for sid in scene_ids if sid in files]
+    result.update(
+        {
+            "n_scenes": len(scene_ids),
+            "n_cues": count_cues(cues_doc),
+            "n_scenes_with_file": len(with_file),
+            "scenes_missing_file": [sid for sid in scene_ids if sid not in files],
+            "unparsable_scene_files": unparsable,
+            "n_scenes_with_draft": sum(has_draft(video_dir, files[sid]) for sid in with_file),
+        }
+    )
+    return result
+
+
+def run_script_checks(
+    video_dir: Path,
+    *,
+    skill_dir: Path,
+    env_dir: Path,
+    uv_bin: str,
+    env: Mapping[str, str],
+    logs_dir: Path,
+    run_cmd: CommandRunner = subprocess.run,
+) -> dict[str, Any]:
+    """台本の検査と読み上げ文の検査を、課題一式の元の Skill のスクリプトで行い、終了コードと要点を返す。
+
+    モデルが一時ホームの Skill の写しを書き換えても結果が変わらないよう、課題一式の側のスクリプトを使う。
+    """
+    scripts = skill_dir / "scripts"
+    uv_python = [uv_bin, "run", "--project", str(env_dir), "python"]
+    check_script = run_cmd(
+        [*uv_python, str(scripts / "build/build_video.py"), "check-script", str(video_dir)],
+        env=dict(env),
+        capture_output=True,
+        text=True,
+        stdin=subprocess.DEVNULL,
+    )
+    (logs_dir / "check_script.txt").write_text(check_script.stdout + check_script.stderr)
+    speech_out = logs_dir / "check_speech"
+    check_speech = run_cmd(
+        [*uv_python, str(scripts / "script_check/check_speech.py"), str(video_dir), "--out", str(speech_out)],
+        env=dict(env),
+        capture_output=True,
+        text=True,
+        stdin=subprocess.DEVNULL,
+    )
+    (logs_dir / "check_speech.txt").write_text(check_speech.stdout + check_speech.stderr)
+    failed = parse_failed_cues(check_speech.stdout)
+    return {
+        "check_script": {
+            "exit_code": check_script.returncode,
+            "estimated_s": parse_estimate_seconds(check_script.stdout),
+        },
+        "check_speech": {
+            "exit_code": check_speech.returncode,
+            "failed_cues": failed[0] if failed else None,
+            "checked_cues": failed[1] if failed else None,
+        },
+    }
