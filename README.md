@@ -1,179 +1,83 @@
 # LocalBench
 
-emma（RTX 5080 16GB + Quadro RTX 8000 48GB、RAM 124GB）で動かすローカルLLMを、
+emma（RTX 5080 16GB + Quadro RTX 8000 48GB、RAM 124GB）で動かすローカル LLM を、
 速度・用途（paperapp、paperbot）・コードエージェントの軸で測り、構成ごとに記録する。
 最も良い構成を選んで本番へ載せ替えるまでを、このリポジトリのスクリプトで行う。
 
 設計と決定事項は [docs/design.md](docs/design.md) にある。
 
-## 何を「1つの構成」とみなすか
+- [計測結果](#計測結果)
+- [使い方・詳細](#使い方詳細)
 
-| 軸 | 設定の置き場 | 例 |
-|---|---|---|
-| 重み（どのファイルか） | `conf/weights/` | 配布元、ファイル、量子化、sha256、タグ（`非検閲` など） |
-| 元モデルと公称値 | `conf/base_model/` | パラメータ数、ライセンス、配布元の発表したベンチ値 |
-| 推論サーバ設定 | `conf/server/<元モデル>/<手法>.yaml` | モデルごとに調整した起動設定。使うエンジン、GPU、文脈長、KV キャッシュの型、投機的デコード、決めた経緯 |
-| 推論エンジン | `conf/engine/` | llama.cpp のビルド、独自エンジン（YASAKANI、PolyStrata など） |
-| ベンチ | `conf/bench/` | 速度、paperapp、paperbot、コード（予定） |
-
-## 使い方（emma で実行する）
-
-```bash
-# emma で: 依存を入れる
-uv sync
-
-# emma で: 本番と同じ設定の Gemma 4 の速度を測る（計測中は本番サービスを止め、終わったら戻す）
-uv run localbench weights=gemma4_26b_a4b_it_mxfp4 server=gemma4_26b_a4b_it/llamacpp_mxfp4_np16 bench=speed
-
-# emma で: paperapp の正確さ評価セット（46文・460項目）を流し、間違え率を測る。
-# 和訳を担う PLaMo（paperapp-plamo-translate、GPU1）は止めずに使うので、GPU1 を使う推論サーバ設定では測れない
-uv run localbench weights=gemma4_26b_a4b_it_mxfp4 server=gemma4_26b_a4b_it/llamacpp_mxfp4_np16 bench=paperapp_accuracy
-
-# emma で: paperbot の記事生成を固定の論文20本で流し、Slack へ投稿できる形の出力がそろった割合を測る（Slack へは送らない）
-uv run localbench weights=gemma4_26b_a4b_it_mxfp4 server=gemma4_26b_a4b_it/llamacpp_mxfp4_np16 bench=paperbot_dryrun
-
-# emma で: 複数の構成をまとめて測る（Hydra の multirun）
-uv run localbench -m weights=gemma4_26b_a4b_it_ud_q4_k_xl,gemma4_26b_a4b_it_ud_iq4_xs server=generic/baseline_gpu0
-
-# emma で: コーディングエージェントのハーネスと Harbor を導入する（版は conf/harness/ と conf/tool/ で固定）。
-# 導入先は ~/.local/share/localbench/harnesses だけで、HOME やキャッシュもその中へ向けるので、
-# dotfiles で管理している ~/.claude、~/.codex、~/.gemini、~/.local/bin などには影響しない
-uv run localbench-harness install
-uv run localbench-harness install harbor
-uv run localbench-harness status
-
-# emma で: 各ハーネスをローカルの推論サーバにつなぎ、最小の課題（calc.py のバグ修正）を解かせて採点する。
-# 計測と同じく本番サービスを止め、終わったら戻す。結果は results/harness-smoke/ に残る
-uv run localbench-harness check -o server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1
-
-# どこでも（ジョブディレクトリがあるマシンで）: Harbor のジョブ結果を results/<ベンチ>/ の記録へ変換する
-uv run localbench-harbor-import /path/to/jobs/<ジョブ名> \
-  --weights gemma4-26b-a4b-it-mxfp4 \
-  --server gemma4-llamacpp-mxfp4-code-np1 \
-  --bench code-swebench-verified \
-  --harness claude-code
-```
-
-# どこでも: Harbor で実行するコマンドと環境変数を事前に確かめる（本番サービスは止めない）
-uv run localbench-code run claude-code -o bench=code_swebench_verified \
-  -o server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1 --limit 1 --dry-run
-
-# emma で: Harbor でコードベンチを実行する（本番サービスを止め、172.17.0.1:18181 で推論サーバを立て、終わったら戻す）。
-# 先に task_ids が固定したデータセットの課題名と一致するかを確かめ、一致しなければ始めない。
-# 各ジョブの結果は results/<ベンチ>/ へ自動で取り込まれる。--limit を付けた実行は試走（status: trial）、
-# Harbor の異常終了や予定した課題との不一致は未完了（status: incomplete）として残り、表には出ない
-uv run localbench-code run claude-code codex -o bench=code_swebench_verified \
-  -o server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1
-
-# emma で: 中断した実行を同じジョブディレクトリから続ける（実行 ID はジョブ名の先頭、例: 20261220T010203-a1b2c3）
-uv run localbench-code run claude-code -o bench=code_swebench_verified \
-  -o server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1 --resume <実行ID>
-
-# どこでも: results/ から下の一覧表を作り直す
-uv run localbench-report
-```
-
-結果は `results/<ベンチ>/<実行ID>.json` に、設定の全体・llama.cpp の commit・GPU の情報と一緒に残る。
-
-### 重みの置き場（emma で実行する）
-
-計測は `/mnt/models/<重み ID>/<ファイル>` の重みを使う。無ければ `localbench` は計測を始めずに止まる。
-二軍以降の重みは Google Drive（rclone のリモート `gdrive`）の `<重み ID>/<ファイル>` に置く。
-
-```bash
-# emma で: 全ての重みについて、ローカルと Drive にあるか、サイズ、sha256 の一致を見る
-uv run localbench-models status
-
-# emma で: 既存の場所の重みを /mnt/models へコピーする（元のファイルは残す。分割ファイルは先頭を渡す）
-uv run localbench-models import gemma4-26b-a4b-it-mxfp4 ~/PrivateDev/models/gguf/gemma4-opt-20261207/gemma-4-26B-A4B-it-MXFP4.gguf
-
-# emma で: Drive へ送って sha256 を確かめる / Drive から取得して sha256 を照合する
-uv run localbench-models push gemma4-26b-a4b-it-ud-iq4_xs
-uv run localbench-models pull gemma4-26b-a4b-it-ud-iq4_xs
-
-# emma で: ローカルのコピーを消す。Drive に同じ sha256 のファイルがあるときだけ消す（--yes が無ければ対象を表示するだけ）
-uv run localbench-models evict gemma4-26b-a4b-it-ud-iq4_xs --yes
-```
-
-元の場所のまま測るときは `weights.path=<先頭ファイルのパス>` で上書きする。
-
-### モデルの取得とチューニング自動化（emma で実行する）
-
-```bash
-# emma で: 最新 llama.cpp を RTX 5080 (sm_120) / RTX 8000 (sm_75) 両対応でビルドし conf/engine/ を生成する
-bash scripts/build-llamacpp.sh 20261219
-
-# emma で: 探索定義 YAML の候補を順にプローブ計測し、VRAM 予算内の上位構成を conf/server/ と results/ へ昇格する
-uv run localbench-tune sweep conf/tune/<model>.yaml --promote-per-role --harness claude-code --harness codex
-
-# emma で: 取得 → スイープ → 昇格計測 → 一覧表更新を1コマンドで流す
-bash scripts/tune-model.sh conf/tune/<model>.yaml --harness claude-code --harness codex
-```
-
-### 自前課題の生成
-
-自分のリポジトリ（paperapp、paperbot など）で過去に merge した変更から、Harbor（v0.30.0）形式の評価課題を作る。対象リポジトリは private なので、課題の仕様 YAML も生成した課題ディレクトリも、このリポジトリには置かずリポジトリ外へ出力する。
-
-```bash
-# どこでも: テストを変更した過去の変更（merge commit・通常 commit の両方）から仕様 YAML の雛形を出す
-uv run localbench-own-tasks candidates ~/PrivateDev/paperapp --limit 20 > /tmp/own-tasks.yaml
-
-# 雛形の instruction と test_command（必要に応じて docker_base・setup）を記入したあと、
-# リポジトリ外の出力先へ Harbor 形式の課題ディレクトリを生成する（上書きは --force）
-uv run localbench-own-tasks generate /tmp/own-tasks.yaml --out ~/.local/share/localbench/own-tasks
-```
-
-### コードベンチ（Harbor）
-
-コードベンチは隔離した venv の Harbor から課題コンテナを起動し、コンテナ内のハーネスからローカルの `llama-server`（`http://host.docker.internal:<ポート>/v1`）へ接続して動かす。Harbor 標準エージェントのうち2つはそのままローカル接続に使えないため、`src/localbench/codebench/harbor_agents.py` に独自エージェントを置いている（Harbor は LocalBench の依存に入れず、`PYTHONPATH=src` で読み込む）。
-
-- **`AntigravitySdkLocal`**：Harbor 標準の `antigravity-sdk` は Gemini API 専用で `LocalOpenAIAgentConfig` を使わないため、コンテナへ配置した uv script から `LocalOpenAIAgentConfig` で接続する。版は `--ak version=...`（既定 `0.1.24`）で変えられる。
-- **`HermesLocal`**：Harbor 標準の `hermes` が書く `config.yaml` に文脈長が無く、Hermes Agent は 64,000 未満のモデルを起動時に拒む（`llama-server` の値を自動で読めない場合がある）。標準の `Hermes` を継承し、`model.context_length`（`--ak context_length=...`、既定 `81920`）を補う。
-
-```bash
-# emma で: Harbor の venv から独自エージェントを指定して実行する例
-PYTHONPATH=src harbor run -t <課題> \
-  -a localbench.codebench.harbor_agents:AntigravitySdkLocal \
-  -m openai/local \
-  --base-url http://host.docker.internal:<ポート>/v1
-
-PYTHONPATH=src harbor run -t <課題> \
-  -a localbench.codebench.harbor_agents:HermesLocal \
-  -m openai/local \
-  --base-url http://host.docker.internal:<ポート>/v1 \
-  --api-format openai_chat_completions \
-  --ae OPENAI_API_KEY=sk-local \
-  --ak context_length=81920
-```
-
-#### ツール呼び出し失敗率の定義
-
-試行ごとの軌跡（`agent/trajectory.json`、ATIF 形式）から集計し、下の一覧表の「ツール呼び出し失敗率」に出す。出力本文からの推測は行わない。
-
-- **分母（`tool_calls`）**：`source == "agent"` のステップにある `tool_calls` の総数。
-- **分子（`tool_errors`）**：そのうち対応する結果があり、ハーネスの軌跡変換処理が失敗の印を書いた件数。
-- **結果の欠け（`tool_results_missing`）**：対応する結果が無い呼び出し。分子には入れず別に数える。
-- **軌跡の欠損（`tool_trajectory_missing`）**：`agent/trajectory.json` が無い試行は数えず、件数を残す。
-- **表の表示**：判定可能で呼び出しが1件以上あれば `x.x%`、判定不可のハーネス（`tool_error_rule == "unsupported"`）は「判定不可」、未計測または呼び出し0件は「—」を出す。
-- **比較の範囲（注意）**：失敗の意味はハーネスごとに違う。Claude Code・Codex・pi はシェルのコマンドが0以外で終わった場合（修正前のテストの失敗など、普段の作業でも起こるもの）も失敗と記録し、opencode・DeepSeek Harness はツール自体の実行エラーだけを記録する。そのためこの値はハーネス間の比較には使わず、同じハーネスの中でモデルや推論サーバ設定を比べるときだけ使う（2026-12-20）。
-
-| ハーネス ID | 判定 | 判定に使う軌跡の欄（Harbor v0.30.0 / 独自エージェント） |
-|---|---|---|
-| `claude-code` | 可 | 結果の `extra.tool_result_is_error`、呼び出しの `extra.tool_use_is_error`・`extra.status`、孤立結果ステップの `extra.tool_result_is_error`・`extra.status`（`claude_code.py`） |
-| `codex` | 可 | ステップの `extra.tool_call_details.<call_id>.status`・`metadata.exit_code`、単一呼び出しステップの `extra.status`・`extra.tool_metadata.exit_code`（`codex.py`）。プレーンテキスト出力で `metadata` も失敗 `status` も付かない場合は検出対象外 |
-| `deepseek-harness` | 可 | 結果の `extra.status`（`error` / `failed`）と `extra.error`（`deepseek_harness.py`） |
-| `opencode` | 可 | 結果の `extra.error`（`opencode.py`） |
-| `pi` | 可 | 結果の `extra.is_error`（`pi.py`） |
-| `antigravity-sdk` | 不可 | `AntigravitySdkLocal`（`harbor_agents.py`）の軌跡に失敗の印が無い |
-| `hermes-agent` | 不可 | `HermesLocal` が継承する `hermes.py` の軌跡変換に失敗の印が無い |
-| `mini-swe-agent` | 不可 | `mini_swe_agent.py` の軌跡変換に失敗の印が無い |
-
-## 一覧表
+## 計測結果
 
 以下は `uv run localbench-report` が自動で書き換える。手で編集しない。
 
 <!-- localbench:report:start -->
-### 総合ランキング
+### モデル別の最良構成（要約）
+
+重みごとに最良の 1 構成だけを抽出（速度は入力 4096 トークン・同時実行 1、32k は 32768 トークン・同時実行 1、c4 は 4 並列合計の中央値）。接続確認は同一構成の最小課題結果（`CC`=Claude Code、`CX`=Codex、`○`=合格、`×`=不合格）。
+
+| # | モデル | 量子化 | 最良構成 | 4k prefill | 4k decode | 32k decode | 4k/c4 合計 | VRAM (MiB) | 接続確認 |
+|---|---|---|---|---:|---:|---:|---:|---|---|
+| 1 | [Muse Glimmer 1.5 30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF) | INT4-Q4_K | [Muse Glimmer 1.5 INT4・2GPU(B2)・KV q4_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_int4_b2_kvq4_dflash.yaml)（候補） | 1211.3 | 265.5 | 255.9 | — | G0:7364, G1:11672 | CC ○ / CX ○ |
+| 2 | [Muse Glimmer 1.5 30B](https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF) `非検閲` | Q6_K | [Muse Glimmer 1.5 非検閲Q6_K・2GPU(B2)・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_q6k_b2_kvq8_dflash.yaml)（候補） | 1129.0 | 245.4 | 234.7 | — | G0:9852, G1:15984 | CC ○ / CX ○ |
+| 3 | [Gemma 4 26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it)（配布元不明） | MXFP4 | [llama.cpp MXFP4・16並列・KV q4_0](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_np16.yaml)（本番） | 8175.7 | 179.4 | 132.9 | 214.8 | G0:15566, G1:1 | — |
+| 4 | [Qwen4-35B-A3B](https://huggingface.co/joshuaswarren/SelfForge-35B) `自己改善コード` | Q4_K_M | [SelfForge-35B gen4 Q4_K_M・2GPU(B2)・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/selfforge_35b_b2_kvq8_mtp2.yaml)（候補） | 3277.7 | 166.2 | 164.4 | — | G0:9076, G1:16026 | CC ○ / CX ○ |
+| 5 | [Nemotron-Labs Cascade-3 30B-A3B](https://huggingface.co/Jpluethe/Nemotron-Labs-Cascade-3-30B-A3B-GGUF) | Q4_K_M | [Cascade-3 30B Q4_K_M・2GPU(B2)・KV q8_0](conf/server/nemotron_cascade_3_30b_a3b/cascade3_30b_b2_kvq8.yaml)（候補） | 4454.4 | 166.1 | 137.0 | — | G0:8912, G1:15948 | CC ○ / CX ○ |
+| 6 | [Qwen4-35B-A3B](https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF) `非検閲` | UD-Q4_K_XL | [Qwen4-35B 非検閲UD-Q4_K_XL・2GPU(B2)・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/qwen4_q4kxl_b2_kvq8_mtp2.yaml)（候補） | 3278.2 | 159.1 | 152.4 | — | G0:9382, G1:18326 | CC ○ / CX ○ |
+| 7 | [Qwen4-35B-A3B](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF) `非検閲` `高速化派生` | GSQ-RCO-IQ3_S | [Swift-Qwen4 非検閲IQ3_S・2GPU(B2)・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/swift_qwen4_iq3s_b2_kvq8_mtp2.yaml)（候補） | 2877.3 | 157.4 | 148.2 | — | G0:6488, G1:12796 | CC ○ / CX ○ |
+| 8 | [Qwen3.8-Flash-Next](https://huggingface.co/SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF) `非検閲` | GSQ-RCO-IQ3_S | [Qwen3.8FN 非検閲IQ3_S・2GPU統合・MoE 10層CPU・Cache 6GB・ts 20,44・MTP](conf/server/qwen38_flash_next/qwen38fn_iq3s_u_nc10_c6g_ts2044.yaml)（候補） | 1185.0 | 91.4 | 89.3 | 46.0 | G0:14656, G1:42468 | CC × / CX ○ |
+| 9 | [Mistral 5 Nano (NemoChonk-Nano-95B-A7B)](https://huggingface.co/AtomicChat/NemoChonk-Nano-95B-A7B-Uncensored-GGUF) `非検閲` | MXFP4_MOE | [Mistral 5 Nano 非検閲MXFP4・2GPU統合・4並列・KV q8_0・投機なし](conf/server/nemochonk_nano_95b_a7b/nemo_nano_unified_kvq8_nospec_np4.yaml)（候補） | 1428.4 | 67.3 | 59.7 | 55.0 | G0:13540, G1:38932 | CC × / CX × |
+| 10 | [DeepSeek-V4.1-Flash-1214](https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF) `非検閲` | GSQ-RCO-IQ2_XXS-Engram-Q3_K | [DeepSeek-V4.1-Flash-1214 非検閲IQ2_XXS・2GPU統合・moe-cache-fit](conf/server/deepseek_v4_1_flash_1214/ds1214_iq2xxs_unified_moefit_np4.yaml)（候補） | 252.3 | 32.4 | 32.6 | 11.1 | G0:14772, G1:34792 | CC ○ / CX ○ |
+| 11 | [GLM-5.3-Flash](https://huggingface.co/huihui-ai/Huihui-GLM-5.3-Flash-abliterated-GGUF) `非検閲` | UD-IQ2_XXS | [GLM-5.3-Flash 非検閲IQ2_XXS・2GPU統合・moe-cache-fit・KV q8_0](conf/server/glm_5_3_flash/glm53_flash_iq2xxs_unified_moefit_np4.yaml)（候補） | 149.4 | 27.7 | 27.2 | 7.2 | G0:15166, G1:35638 | CC ○ / CX ○ |
+| 12 | [Mistral 5 Flash (NemoChonk-Flash-422B-A24B)](https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored-GGUF) `非検閲` | IQ2_XXS | [Mistral 5 Flash 422B 非検閲IQ2_XXS・2GPU統合・moe-cache-fit・KV q8_0](conf/server/nemochonk_flash_422b_a24b/nemo_flash_422b_unified_moefit_np4.yaml)（候補） | 153.3 | 20.2 | 15.7 | 7.0 | G0:14786, G1:35200 | CC × / CX × |
+
+### コーディングエージェント（本番ベンチ）
+
+本番コードベンチ（SWE-bench Verified / Terminal-Bench / 自前課題）はまだ未計測です。
+
+<details><summary>未計測の構成一覧（31 構成）</summary>
+
+| 重み | 量子化 | 推論サーバ | ハーネス | SWE-bench Verified 合格率 | Terminal-Bench 合格率 | 自前課題 合格率 | 1課題の時間 (分) | ツール呼び出し失敗率 | decode tok/s |
+|---|---|---|---|---|---|---|---|---|---|
+| `gemma4-26b-a4b-it-mxfp4` | MXFP4 | [llama.cpp MXFP4・16並列・KV q4_0](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_np16.yaml)（本番） | — | — | — | — | — | — | 179.4 |
+| `gemma4-26b-a4b-it-mxfp4` | MXFP4 | [llama.cpp MXFP4・コード向け1並列・文脈80K](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1.yaml)（候補） | — | — | — | — | — | — | 166.8 |
+| `gemma4-26b-a4b-it-mxfp4` | MXFP4 | [llama.cpp MXFP4・GPU1(RTX 8000)・16並列・KV q4_0](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_gpu1_np16.yaml)（候補） | — | — | — | — | — | — | 72.9 |
+| `muse-glimmer-1.5-30b-int4-q4k` | INT4-Q4_K | [Muse Glimmer 1.5 INT4・2GPU(B2)・KV q4_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_int4_b2_kvq4_dflash.yaml)（候補） | — | — | — | — | — | — | 265.5 |
+| `muse-glimmer-1.5-30b-int4-q4k` | INT4-Q4_K | [Muse Glimmer 1.5 INT4・2GPU(B2)・KV q8_0・DFlash2・非検閲LoRA](conf/server/muse_glimmer_1_5_30b/muse15_int4_b2_kvq8_dflash_lora.yaml)（候補） | — | — | — | — | — | — | 253.9 |
+| `muse-glimmer-1.5-30b-int4-q4k` | INT4-Q4_K | [Muse Glimmer 1.5 INT4・2GPU統合・4並列・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_int4_unified_kvq8_dflash_np4.yaml)（候補） | — | — | — | — | — | — | 241.2 |
+| `muse-glimmer-1.5-30b-int4-q4k` | INT4-Q4_K | [Muse Glimmer 1.5 INT4・GPU1(B1)・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_int4_b1_gpu1_kvq8_dflash.yaml)（候補） | — | — | — | — | — | — | 200.2 |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | UD-Q4_K_XL | [Qwen4-35B 非検閲UD-Q4_K_XL・2GPU(B2)・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/qwen4_q4kxl_b2_kvq8_mtp2.yaml)（候補） | — | — | — | — | — | — | 159.1 |
+| `muse-glimmer-1.5-30b-uncensored-q6k` | Q6_K | [Muse Glimmer 1.5 非検閲Q6_K・2GPU(B2)・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_q6k_b2_kvq8_dflash.yaml)（候補） | — | — | — | — | — | — | 245.4 |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | UD-Q4_K_XL | [Qwen4-35B 非検閲UD-Q4_K_XL・2GPU統合・4並列・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/qwen4_q4kxl_unified_kvq8_mtp2_np4.yaml)（候補） | — | — | — | — | — | — | 156.9 |
+| `muse-glimmer-1.5-30b-uncensored-q6k` | Q6_K | [Muse Glimmer 1.5 非検閲Q6_K・2GPU統合・4並列・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_q6k_unified_kvq8_dflash_np4.yaml)（候補） | — | — | — | — | — | — | 237.0 |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | UD-Q4_K_XL | [Qwen4-35B 非検閲UD-Q4_K_XL・2GPU統合・4並列・KV q8_0・DFlash2・日本語補正LoRA](conf/server/qwen4_35b_a3b/qwen4_q4kxl_unified_kvq8_dflash2_ja_lora_np4.yaml)（候補） | — | — | — | — | — | — | 58.9 |
+| `muse-glimmer-1.5-30b-uncensored-q6k` | Q6_K | [Muse Glimmer 1.5 非検閲Q6_K・GPU1(B1)・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_q6k_b1_gpu1_kvq8_dflash.yaml)（候補） | — | — | — | — | — | — | 202.1 |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | UD-Q4_K_XL | [Qwen4-35B 非検閲UD-Q4_K_XL・GPU1(B1)・KV q8_0・DFlash2](conf/server/qwen4_35b_a3b/qwen4_q4kxl_b1_gpu1_kvq8_dflash2.yaml)（候補） | — | — | — | — | — | — | 50.4 |
+| `swift-qwen4-35b-a3b-heretic-iq3s` | GSQ-RCO-IQ3_S | [Swift-Qwen4 非検閲IQ3_S・2GPU(B2)・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/swift_qwen4_iq3s_b2_kvq8_mtp2.yaml)（候補） | — | — | — | — | — | — | 157.4 |
+| `selfforge-35b-gen4-q4km` | Q4_K_M | [SelfForge-35B gen4 Q4_K_M・2GPU(B2)・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/selfforge_35b_b2_kvq8_mtp2.yaml)（候補） | — | — | — | — | — | — | 166.2 |
+| `swift-qwen4-35b-a3b-heretic-iq3s` | GSQ-RCO-IQ3_S | [Swift-Qwen4 非検閲IQ3_S・2GPU統合・4並列・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/swift_qwen4_iq3s_unified_kvq8_mtp2_np4.yaml)（候補） | — | — | — | — | — | — | 152.6 |
+| `swift-qwen4-35b-a3b-heretic-iq3s` | GSQ-RCO-IQ3_S | [Swift-Qwen4 非検閲IQ3_S・GPU1(B1)・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/swift_qwen4_iq3s_b1_gpu1_kvq8_mtp2.yaml)（候補） | — | — | — | — | — | — | 139.0 |
+| `selfforge-35b-gen4-q4km` | Q4_K_M | [SelfForge-35B gen4 Q4_K_M・2GPU統合・4並列・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/selfforge_35b_unified_kvq8_mtp2_np4.yaml)（候補） | — | — | — | — | — | — | 165.9 |
+| `qwen38-flash-next-gsq-rco-abliterated-iq3s` | GSQ-RCO-IQ3_S | [Qwen3.8FN 非検閲IQ3_S・2GPU統合・MoE 12層CPU・4並列・KV q8_0・MTP](conf/server/qwen38_flash_next/qwen38fn_iq3s_unified_ncmoe12_kvq8_mtp2_np4.yaml)（候補） | — | — | — | — | — | — | 77.9 |
+| `qwen38-flash-next-gsq-rco-abliterated-iq3s` | GSQ-RCO-IQ3_S | [Qwen3.8FN 非検閲IQ3_S・2GPU統合・MoE 10層CPU・Cache 6GB・ts 20,44・MTP](conf/server/qwen38_flash_next/qwen38fn_iq3s_u_nc10_c6g_ts2044.yaml)（候補） | — | — | — | — | — | — | 91.4 |
+| `nemotron-cascade-3-30b-a3b-q4km` | Q4_K_M | [Cascade-3 30B Q4_K_M・2GPU(B2)・KV q8_0](conf/server/nemotron_cascade_3_30b_a3b/cascade3_30b_b2_kvq8.yaml)（候補） | — | — | — | — | — | — | 166.1 |
+| `nemotron-cascade-3-30b-a3b-q4km` | Q4_K_M | [Cascade-3 30B Q4_K_M・2GPU統合・4並列・KV q8_0](conf/server/nemotron_cascade_3_30b_a3b/cascade3_30b_unified_kvq8_np4.yaml)（候補） | — | — | — | — | — | — | 161.4 |
+| `nemotron-cascade-3-30b-a3b-q4km` | Q4_K_M | [Cascade-3 30B Q4_K_M・GPU1(B1)・KV q8_0](conf/server/nemotron_cascade_3_30b_a3b/cascade3_30b_b1_gpu1_kvq8.yaml)（候補） | — | — | — | — | — | — | 140.4 |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | UD-Q4_K_XL | [Qwen4-35B 非検閲UD-Q4_K_XL・GPU1(B1)・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/qwen4_q4kxl_b1_gpu1_kvq8_mtp2.yaml)（候補） | — | — | — | — | — | — | 147.0 |
+| `deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs` | GSQ-RCO-IQ2_XXS-Engram-Q3_K | [DeepSeek-V4.1-Flash-1214 非検閲IQ2_XXS・2GPU統合・moe-cache-fit](conf/server/deepseek_v4_1_flash_1214/ds1214_iq2xxs_unified_moefit_np4.yaml)（候補） | — | — | — | — | — | — | 32.4 |
+| `nemochonk-nano-95b-a7b-uncensored-mxfp4-moe` | MXFP4_MOE | [Mistral 5 Nano 非検閲MXFP4・2GPU統合・4並列・KV q8_0・投機なし](conf/server/nemochonk_nano_95b_a7b/nemo_nano_unified_kvq8_nospec_np4.yaml)（候補） | — | — | — | — | — | — | 67.3 |
+| `nemochonk-nano-95b-a7b-uncensored-mxfp4-moe` | MXFP4_MOE | [Mistral 5 Nano 非検閲MXFP4・2GPU(B2)・MoE 24層CPU・KV q8_0](conf/server/nemochonk_nano_95b_a7b/nemo_nano_b2_ncmoe24_kvq8.yaml)（候補） | — | — | — | — | — | — | 37.5 |
+| `glm-5.3-flash-abliterated-ud-iq2-xxs` | UD-IQ2_XXS | [GLM-5.3-Flash 非検閲IQ2_XXS・2GPU(B2)・MoE 36層CPU・Cache 4GB](conf/server/glm_5_3_flash/glm53_flash_iq2xxs_b2_ncmoe36_cache4g.yaml)（候補） | — | — | — | — | — | — | 9.9 |
+| `glm-5.3-flash-abliterated-ud-iq2-xxs` | UD-IQ2_XXS | [GLM-5.3-Flash 非検閲IQ2_XXS・2GPU統合・moe-cache-fit・KV q8_0](conf/server/glm_5_3_flash/glm53_flash_iq2xxs_unified_moefit_np4.yaml)（候補） | — | — | — | — | — | — | 27.7 |
+| `nemochonk-flash-422b-a24b-uncensored-iq2-xxs` | IQ2_XXS | [Mistral 5 Flash 422B 非検閲IQ2_XXS・2GPU統合・moe-cache-fit・KV q8_0](conf/server/nemochonk_flash_422b_a24b/nemo_flash_422b_unified_moefit_np4.yaml)（候補） | — | — | — | — | — | — | 20.2 |
+
+</details>
+
+### 詳細一覧・カタログ
+
+<details><summary>総合ランキング（全 31 構成・基準ハーネス / 公称値つき）</summary>
 
 速度の列は入力 4096 トークン・同時実行 1 の中央値。公称の列は量子化前の元モデルについて配布元が発表した値で、ここで測った値ではない。
 
@@ -211,58 +115,9 @@ PYTHONPATH=src harbor run -t <課題> \
 | 30 | [Mistral 5 Flash (NemoChonk-Flash-422B-A24B)](https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored-GGUF) `非検閲` | IQ2_XXS | 120.3 GB | ローカル | [Mistral 5 Flash 422B 非検閲IQ2_XXS・2GPU統合・moe-cache-fit・KV q8_0](conf/server/nemochonk_flash_422b_a24b/nemo_flash_422b_unified_moefit_np4.yaml)（候補） | — | — | — | — | — | — | 153.3 | 20.2 | 26.81 | — | — | — | — | — |
 | 31 | [GLM-5.3-Flash](https://huggingface.co/huihui-ai/Huihui-GLM-5.3-Flash-abliterated-GGUF) `非検閲` | UD-IQ2_XXS | 101.8 GB | ローカル | [GLM-5.3-Flash 非検閲IQ2_XXS・2GPU(B2)・MoE 36層CPU・Cache 4GB](conf/server/glm_5_3_flash/glm53_flash_iq2xxs_b2_ncmoe36_cache4g.yaml)（候補） | — | — | — | — | — | — | 145.7 | 9.9 | 28.21 | — | — | — | — | — |
 
-### コーディングエージェント
+</details>
 
-ハーネスにローカルの LLM を積み、コードの課題を解かせた成績。1行が「重み × 推論サーバ設定 × ハーネス」。合格率は課題のテストの合否で決める。まだ測っていない構成は空欄。
-
-| 重み | 量子化 | 推論サーバ | ハーネス | SWE-bench Verified 合格率 | Terminal-Bench 合格率 | 自前課題 合格率 | 1課題の時間 (分) | ツール呼び出し失敗率 | decode tok/s |
-|---|---|---|---|---|---|---|---|---|---|
-| `gemma4-26b-a4b-it-mxfp4` | MXFP4 | [llama.cpp MXFP4・16並列・KV q4_0](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_np16.yaml)（本番） | — | — | — | — | — | — | 179.4 |
-| `gemma4-26b-a4b-it-mxfp4` | MXFP4 | [llama.cpp MXFP4・コード向け1並列・文脈80K](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1.yaml)（候補） | — | — | — | — | — | — | 166.8 |
-| `gemma4-26b-a4b-it-mxfp4` | MXFP4 | [llama.cpp MXFP4・GPU1(RTX 8000)・16並列・KV q4_0](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_gpu1_np16.yaml)（候補） | — | — | — | — | — | — | 72.9 |
-| `muse-glimmer-1.5-30b-int4-q4k` | INT4-Q4_K | [Muse Glimmer 1.5 INT4・2GPU(B2)・KV q4_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_int4_b2_kvq4_dflash.yaml)（候補） | — | — | — | — | — | — | 265.5 |
-| `muse-glimmer-1.5-30b-int4-q4k` | INT4-Q4_K | [Muse Glimmer 1.5 INT4・2GPU(B2)・KV q8_0・DFlash2・非検閲LoRA](conf/server/muse_glimmer_1_5_30b/muse15_int4_b2_kvq8_dflash_lora.yaml)（候補） | — | — | — | — | — | — | 253.9 |
-| `muse-glimmer-1.5-30b-int4-q4k` | INT4-Q4_K | [Muse Glimmer 1.5 INT4・2GPU統合・4並列・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_int4_unified_kvq8_dflash_np4.yaml)（候補） | — | — | — | — | — | — | 241.2 |
-| `muse-glimmer-1.5-30b-int4-q4k` | INT4-Q4_K | [Muse Glimmer 1.5 INT4・GPU1(B1)・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_int4_b1_gpu1_kvq8_dflash.yaml)（候補） | — | — | — | — | — | — | 200.2 |
-| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | UD-Q4_K_XL | [Qwen4-35B 非検閲UD-Q4_K_XL・2GPU(B2)・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/qwen4_q4kxl_b2_kvq8_mtp2.yaml)（候補） | — | — | — | — | — | — | 159.1 |
-| `muse-glimmer-1.5-30b-uncensored-q6k` | Q6_K | [Muse Glimmer 1.5 非検閲Q6_K・2GPU(B2)・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_q6k_b2_kvq8_dflash.yaml)（候補） | — | — | — | — | — | — | 245.4 |
-| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | UD-Q4_K_XL | [Qwen4-35B 非検閲UD-Q4_K_XL・2GPU統合・4並列・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/qwen4_q4kxl_unified_kvq8_mtp2_np4.yaml)（候補） | — | — | — | — | — | — | 156.9 |
-| `muse-glimmer-1.5-30b-uncensored-q6k` | Q6_K | [Muse Glimmer 1.5 非検閲Q6_K・2GPU統合・4並列・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_q6k_unified_kvq8_dflash_np4.yaml)（候補） | — | — | — | — | — | — | 237.0 |
-| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | UD-Q4_K_XL | [Qwen4-35B 非検閲UD-Q4_K_XL・2GPU統合・4並列・KV q8_0・DFlash2・日本語補正LoRA](conf/server/qwen4_35b_a3b/qwen4_q4kxl_unified_kvq8_dflash2_ja_lora_np4.yaml)（候補） | — | — | — | — | — | — | 58.9 |
-| `muse-glimmer-1.5-30b-uncensored-q6k` | Q6_K | [Muse Glimmer 1.5 非検閲Q6_K・GPU1(B1)・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_q6k_b1_gpu1_kvq8_dflash.yaml)（候補） | — | — | — | — | — | — | 202.1 |
-| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | UD-Q4_K_XL | [Qwen4-35B 非検閲UD-Q4_K_XL・GPU1(B1)・KV q8_0・DFlash2](conf/server/qwen4_35b_a3b/qwen4_q4kxl_b1_gpu1_kvq8_dflash2.yaml)（候補） | — | — | — | — | — | — | 50.4 |
-| `swift-qwen4-35b-a3b-heretic-iq3s` | GSQ-RCO-IQ3_S | [Swift-Qwen4 非検閲IQ3_S・2GPU(B2)・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/swift_qwen4_iq3s_b2_kvq8_mtp2.yaml)（候補） | — | — | — | — | — | — | 157.4 |
-| `selfforge-35b-gen4-q4km` | Q4_K_M | [SelfForge-35B gen4 Q4_K_M・2GPU(B2)・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/selfforge_35b_b2_kvq8_mtp2.yaml)（候補） | — | — | — | — | — | — | 166.2 |
-| `swift-qwen4-35b-a3b-heretic-iq3s` | GSQ-RCO-IQ3_S | [Swift-Qwen4 非検閲IQ3_S・2GPU統合・4並列・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/swift_qwen4_iq3s_unified_kvq8_mtp2_np4.yaml)（候補） | — | — | — | — | — | — | 152.6 |
-| `swift-qwen4-35b-a3b-heretic-iq3s` | GSQ-RCO-IQ3_S | [Swift-Qwen4 非検閲IQ3_S・GPU1(B1)・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/swift_qwen4_iq3s_b1_gpu1_kvq8_mtp2.yaml)（候補） | — | — | — | — | — | — | 139.0 |
-| `selfforge-35b-gen4-q4km` | Q4_K_M | [SelfForge-35B gen4 Q4_K_M・2GPU統合・4並列・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/selfforge_35b_unified_kvq8_mtp2_np4.yaml)（候補） | — | — | — | — | — | — | 165.9 |
-| `qwen38-flash-next-gsq-rco-abliterated-iq3s` | GSQ-RCO-IQ3_S | [Qwen3.8FN 非検閲IQ3_S・2GPU統合・MoE 12層CPU・4並列・KV q8_0・MTP](conf/server/qwen38_flash_next/qwen38fn_iq3s_unified_ncmoe12_kvq8_mtp2_np4.yaml)（候補） | — | — | — | — | — | — | 77.9 |
-| `qwen38-flash-next-gsq-rco-abliterated-iq3s` | GSQ-RCO-IQ3_S | [Qwen3.8FN 非検閲IQ3_S・2GPU統合・MoE 10層CPU・Cache 6GB・ts 20,44・MTP](conf/server/qwen38_flash_next/qwen38fn_iq3s_u_nc10_c6g_ts2044.yaml)（候補） | — | — | — | — | — | — | 91.4 |
-| `nemotron-cascade-3-30b-a3b-q4km` | Q4_K_M | [Cascade-3 30B Q4_K_M・2GPU(B2)・KV q8_0](conf/server/nemotron_cascade_3_30b_a3b/cascade3_30b_b2_kvq8.yaml)（候補） | — | — | — | — | — | — | 166.1 |
-| `nemotron-cascade-3-30b-a3b-q4km` | Q4_K_M | [Cascade-3 30B Q4_K_M・2GPU統合・4並列・KV q8_0](conf/server/nemotron_cascade_3_30b_a3b/cascade3_30b_unified_kvq8_np4.yaml)（候補） | — | — | — | — | — | — | 161.4 |
-| `nemotron-cascade-3-30b-a3b-q4km` | Q4_K_M | [Cascade-3 30B Q4_K_M・GPU1(B1)・KV q8_0](conf/server/nemotron_cascade_3_30b_a3b/cascade3_30b_b1_gpu1_kvq8.yaml)（候補） | — | — | — | — | — | — | 140.4 |
-| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | UD-Q4_K_XL | [Qwen4-35B 非検閲UD-Q4_K_XL・GPU1(B1)・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/qwen4_q4kxl_b1_gpu1_kvq8_mtp2.yaml)（候補） | — | — | — | — | — | — | 147.0 |
-| `deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs` | GSQ-RCO-IQ2_XXS-Engram-Q3_K | [DeepSeek-V4.1-Flash-1214 非検閲IQ2_XXS・2GPU統合・moe-cache-fit](conf/server/deepseek_v4_1_flash_1214/ds1214_iq2xxs_unified_moefit_np4.yaml)（候補） | — | — | — | — | — | — | 32.4 |
-| `nemochonk-nano-95b-a7b-uncensored-mxfp4-moe` | MXFP4_MOE | [Mistral 5 Nano 非検閲MXFP4・2GPU統合・4並列・KV q8_0・投機なし](conf/server/nemochonk_nano_95b_a7b/nemo_nano_unified_kvq8_nospec_np4.yaml)（候補） | — | — | — | — | — | — | 67.3 |
-| `nemochonk-nano-95b-a7b-uncensored-mxfp4-moe` | MXFP4_MOE | [Mistral 5 Nano 非検閲MXFP4・2GPU(B2)・MoE 24層CPU・KV q8_0](conf/server/nemochonk_nano_95b_a7b/nemo_nano_b2_ncmoe24_kvq8.yaml)（候補） | — | — | — | — | — | — | 37.5 |
-| `glm-5.3-flash-abliterated-ud-iq2-xxs` | UD-IQ2_XXS | [GLM-5.3-Flash 非検閲IQ2_XXS・2GPU(B2)・MoE 36層CPU・Cache 4GB](conf/server/glm_5_3_flash/glm53_flash_iq2xxs_b2_ncmoe36_cache4g.yaml)（候補） | — | — | — | — | — | — | 9.9 |
-| `glm-5.3-flash-abliterated-ud-iq2-xxs` | UD-IQ2_XXS | [GLM-5.3-Flash 非検閲IQ2_XXS・2GPU統合・moe-cache-fit・KV q8_0](conf/server/glm_5_3_flash/glm53_flash_iq2xxs_unified_moefit_np4.yaml)（候補） | — | — | — | — | — | — | 27.7 |
-| `nemochonk-flash-422b-a24b-uncensored-iq2-xxs` | IQ2_XXS | [Mistral 5 Flash 422B 非検閲IQ2_XXS・2GPU統合・moe-cache-fit・KV q8_0](conf/server/nemochonk_flash_422b_a24b/nemo_flash_422b_unified_moefit_np4.yaml)（候補） | — | — | — | — | — | — | 20.2 |
-
-評価するハーネス:
-
-| ハーネス | 接続する API | ローカルへのつなぎ方 | 状態 | 設定 |
-|---|---|---|---|---|
-| [Antigravity SDK](https://antigravity.google/docs/sdk/local-models/) | `openai-chat` | LocalOpenAIAgentConfig(base_url=..., model=...) | 接続確認済み | [設定](conf/harness/antigravity_sdk.yaml) |
-| [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | `anthropic-messages` | 環境変数 ANTHROPIC_BASE_URL に llama-server の URL（/v1 を付けない）、ANTHROPIC_AUTH_TOKEN に空でない任意の値 | 接続確認済み | [設定](conf/harness/claude_code.yaml) |
-| [Codex CLI](https://developers.openai.com/codex) | `openai-responses` | config.toml の [model_providers.<名前>] に base_url を書き、プロファイルで選ぶ（--oss の標準は Ollama と LM Studio だけ） | 接続確認済み | [設定](conf/harness/codex.yaml) |
-| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | `openai-chat` | headless プロファイルに、llm-pi-ai の providers と agent-default-model を上書きするパッチを --patch で重ねる | 接続確認済み | [設定](conf/harness/deepseek_harness.yaml) |
-| [Hermes Agent](https://github.com/NousResearch/hermes-agent) | `openai-chat` | HERMES_HOME/config.yaml の model に provider: custom と base_url を書く（文脈 64K 以上が必須） | 接続確認済み | [設定](conf/harness/hermes_agent.yaml) |
-| [mini-SWE-agent](https://github.com/SWE-agent/mini-swe-agent) | `openai-chat` | YAML で model.model_kwargs.api_base を指定し、-c mini.yaml -c <その YAML> で重ねる（MSWEA_CONFIGURED=1 が必須） | 接続確認済み | [設定](conf/harness/mini_swe_agent.yaml) |
-| [opencode](https://opencode.ai) | `openai-chat` | XDG_CONFIG_HOME/opencode/opencode.json の provider に @ai-sdk/openai-compatible と baseURL を書く（1.19.6 は V1 形式） | 接続確認済み | [設定](conf/harness/opencode.yaml) |
-| [pi](https://github.com/earendil-works/pi) | `openai-chat` | PI_CODING_AGENT_DIR/models.json の providers に baseUrl と api: openai-completions を書く | 接続確認済み | [設定](conf/harness/pi.yaml) |
-
-### 推論サーバ設定
+<details><summary>推論サーバ設定の一覧（39 件・不採用含む）</summary>
 
 モデルごとに調整した推論サーバの起動設定。設定名から conf/server/ の設定ファイルへ飛べる。試して不採用になった手法も、経緯を残すために載せている。
 
@@ -308,7 +163,9 @@ PYTHONPATH=src harbor run -t <課題> \
 | [Swift-Qwen4 非検閲IQ3_S・2GPU統合・4並列・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/swift_qwen4_iq3s_unified_kvq8_mtp2_np4.yaml) | 候補 | `llamacpp-20261219` | `swift-qwen4-35b-a3b-heretic-iq3s` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --parallel 4 --kv-unified --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,32 --spec-type draft-mtp --model-draft mtp-Qwen4-35B-A3B-Q8_0.gguf --spec-draft-n-max 2 --n-gpu-layers-draft 999` | 2026-12-20 | スイープ swift_qwen4_heretic（role=unified）で上位選定。プローブ実測 decode 150.58 tok/s / prefill 2756.04 tok/s / VRAM {'0': 5720, '1': 13764} MiB。 — |
 | [YASAKANI compact-12gb・先読み(DFlash2)あり](conf/server/qwen4_35b_a3b/yasakani_compact_12gb.yaml) | 不採用 | `yasakani-v0.7.0` | `qwen4-35b-a3b-yasakani-compact-12gb` | `--max-ctx 65536 --draft on --ple-mode q4_pinned` | 2026-12-07 | 制約なしの単発生成は 422.0 tok/s と速いが、json_schema 制約時は Python 側の文法マスク計算で CPU 97.9% となり 実効 76.6 tok/s。並列は 1 固定で、40件ベンチは 381.1秒（約13倍遅い）。accuracy-set-v1 は 429/460（critical 11）。16GB 向けの balanced-16gb-v2 は RTX 5080 で OOM。 emma:/home/emma/PrivateDev/paperapp/evals/yasakani-20261207/report.md（未 commit） |
 
-### 重みの一覧
+</details>
+
+<details><summary>重みの一覧（18 件）</summary>
 
 | 重み ID | 元モデル | 配布元 | 量子化 | サイズ | 置き場 | タグ | sha256 |
 |---|---|---|---|---|---|---|---|
@@ -331,7 +188,9 @@ PYTHONPATH=src harbor run -t <課題> \
 | `selfforge-35b-gen4-q4km` | Qwen4-35B-A3B | [joshuaswarren/SelfForge-35B](https://huggingface.co/joshuaswarren/SelfForge-35B) | Q4_K_M | 36.1 GB | ローカル | `自己改善コード` | `d373f5ea48a9` |
 | `swift-qwen4-35b-a3b-heretic-iq3s` | Qwen4-35B-A3B | [OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF) | GSQ-RCO-IQ3_S | 28.1 GB | ローカル | `非検閲` `高速化派生` | `99bca265590f` |
 
-### 公称ベンチ（元モデル）
+</details>
+
+<details><summary>公称ベンチ（元モデル・10 件）</summary>
 
 | モデル | 総/活性パラメータ | 文脈長 | ライセンス | terminal_bench_4_1 | terminal_bench_science_0_1 | swe_sweep | swe_bench_verified | livecodebench_v6 | gpqa_diamond | hle | mmlu_pro | aime_2026 | tau2 | codeforces_elo | deepswe_1_1 | hle_diamond | swe_bench_pro | swe_bench_multilingual | ifbench | toolathlon_verified | 出典 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -364,7 +223,24 @@ PYTHONPATH=src harbor run -t <課題> \
 - Qwen3.8-Flash-Next の deepswe_1_1: Claude Code と mini-SWE-agent の高い方
 - Qwen4-35B-A3B の scores: ベンチ値はカードに画像（score.png）でしか載っていないため未転記
 
-<details><summary>速度の詳細</summary>
+</details>
+
+<details><summary>評価するハーネス一覧（8 件）</summary>
+
+| ハーネス | 接続する API | ローカルへのつなぎ方 | 状態 | 設定 |
+|---|---|---|---|---|
+| [Antigravity SDK](https://antigravity.google/docs/sdk/local-models/) | `openai-chat` | LocalOpenAIAgentConfig(base_url=..., model=...) | 接続確認済み | [設定](conf/harness/antigravity_sdk.yaml) |
+| [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | `anthropic-messages` | 環境変数 ANTHROPIC_BASE_URL に llama-server の URL（/v1 を付けない）、ANTHROPIC_AUTH_TOKEN に空でない任意の値 | 接続確認済み | [設定](conf/harness/claude_code.yaml) |
+| [Codex CLI](https://developers.openai.com/codex) | `openai-responses` | config.toml の [model_providers.<名前>] に base_url を書き、プロファイルで選ぶ（--oss の標準は Ollama と LM Studio だけ） | 接続確認済み | [設定](conf/harness/codex.yaml) |
+| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | `openai-chat` | headless プロファイルに、llm-pi-ai の providers と agent-default-model を上書きするパッチを --patch で重ねる | 接続確認済み | [設定](conf/harness/deepseek_harness.yaml) |
+| [Hermes Agent](https://github.com/NousResearch/hermes-agent) | `openai-chat` | HERMES_HOME/config.yaml の model に provider: custom と base_url を書く（文脈 64K 以上が必須） | 接続確認済み | [設定](conf/harness/hermes_agent.yaml) |
+| [mini-SWE-agent](https://github.com/SWE-agent/mini-swe-agent) | `openai-chat` | YAML で model.model_kwargs.api_base を指定し、-c mini.yaml -c <その YAML> で重ねる（MSWEA_CONFIGURED=1 が必須） | 接続確認済み | [設定](conf/harness/mini_swe_agent.yaml) |
+| [opencode](https://opencode.ai) | `openai-chat` | XDG_CONFIG_HOME/opencode/opencode.json の provider に @ai-sdk/openai-compatible と baseURL を書く（1.19.6 は V1 形式） | 接続確認済み | [設定](conf/harness/opencode.yaml) |
+| [pi](https://github.com/earendil-works/pi) | `openai-chat` | PI_CODING_AGENT_DIR/models.json の providers に baseUrl と api: openai-completions を書く | 接続確認済み | [設定](conf/harness/pi.yaml) |
+
+</details>
+
+<details><summary>速度の詳細（全 31 構成・入力長 × 同時実行）</summary>
 
 **`gemma4-26b-a4b-it-mxfp4` / `gemma4-llamacpp-mxfp4-np16`**（2026-12-19T22:57:57+09:00）
 
@@ -771,7 +647,7 @@ PYTHONPATH=src harbor run -t <課題> \
 
 </details>
 
-<details><summary>構成の詳細</summary>
+<details><summary>構成の詳細（commit・VRAM・起動オプション）</summary>
 
 | 重み | 推論サーバ | エンジン commit | 読み込み (s) | VRAM 使用 (MiB) | ピーク RSS (MiB) | 本番停止 | 起動オプション |
 |---|---|---|---|---|---|---|---|
@@ -809,3 +685,180 @@ PYTHONPATH=src harbor run -t <課題> \
 
 </details>
 <!-- localbench:report:end -->
+
+## 使い方・詳細
+
+<details><summary>基本の使い方</summary>
+
+```bash
+# emma で: 依存を入れる
+uv sync
+
+# emma で: 本番と同じ設定の Gemma 4 の速度を測る（計測中は本番サービスを止め、終わったら戻す）
+uv run localbench weights=gemma4_26b_a4b_it_mxfp4 server=gemma4_26b_a4b_it/llamacpp_mxfp4_np16 bench=speed
+
+# emma で: paperapp の正確さ評価セット（46文・460項目）を流し、間違え率を測る。
+# 和訳を担う PLaMo（paperapp-plamo-translate、GPU1）は止めずに使うので、GPU1 を使う推論サーバ設定では測れない
+uv run localbench weights=gemma4_26b_a4b_it_mxfp4 server=gemma4_26b_a4b_it/llamacpp_mxfp4_np16 bench=paperapp_accuracy
+
+# emma で: paperbot の記事生成を固定の論文20本で流し、Slack へ投稿できる形の出力がそろった割合を測る（Slack へは送らない）
+uv run localbench weights=gemma4_26b_a4b_it_mxfp4 server=gemma4_26b_a4b_it/llamacpp_mxfp4_np16 bench=paperbot_dryrun
+
+# emma で: 複数の構成をまとめて測る（Hydra の multirun）
+uv run localbench -m weights=gemma4_26b_a4b_it_ud_q4_k_xl,gemma4_26b_a4b_it_ud_iq4_xs server=generic/baseline_gpu0
+
+# どこでも: results/ から上の一覧表を作り直す
+uv run localbench-report
+```
+
+</details>
+
+<details><summary>構成の考え方</summary>
+
+1回の計測は「重み × 推論サーバ設定 × ベンチ」で決まる。結果は `results/<ベンチ>/<実行ID>.json` に、設定の全体・llama.cpp の commit・GPU の情報と一緒に残る。
+
+| 軸 | 設定の置き場 | 例 |
+|---|---|---|
+| 重み（どのファイルか） | `conf/weights/` | 配布元、ファイル、量子化、sha256、タグ（`非検閲` など） |
+| 元モデルと公称値 | `conf/base_model/` | パラメータ数、ライセンス、配布元の発表したベンチ値 |
+| 推論サーバ設定 | `conf/server/<元モデル>/<手法>.yaml` | モデルごとに調整した起動設定。使うエンジン、GPU、文脈長、KV キャッシュの型、投機的デコード、決めた経緯 |
+| 推論エンジン | `conf/engine/` | llama.cpp のビルド、独自エンジン（YASAKANI、PolyStrata など） |
+| ベンチ | `conf/bench/` | 速度、paperapp、paperbot、コード |
+
+</details>
+
+<details><summary>重みの置き場・管理（localbench-models）</summary>
+
+計測は `/mnt/models/<重み ID>/<ファイル>` の重みを使う。無ければ `localbench` は計測を始めずに止まる。
+二軍以降の重みは Google Drive（rclone のリモート `gdrive`）の `<重み ID>/<ファイル>` に置く。元の場所のまま測るときは `weights.path=<先頭ファイルのパス>` で上書きする。
+
+```bash
+# emma で: 全ての重みについて、ローカルと Drive にあるか、サイズ、sha256 の一致を見る
+uv run localbench-models status
+
+# emma で: 既存の場所の重みを /mnt/models へコピーする（元のファイルは残す。分割ファイルは先頭を渡す）
+uv run localbench-models import gemma4-26b-a4b-it-mxfp4 ~/PrivateDev/models/gguf/gemma4-opt-20261207/gemma-4-26B-A4B-it-MXFP4.gguf
+
+# emma で: Drive へ送って sha256 を確かめる / Drive から取得して sha256 を照合する
+uv run localbench-models push gemma4-26b-a4b-it-ud-iq4_xs
+uv run localbench-models pull gemma4-26b-a4b-it-ud-iq4_xs
+
+# emma で: ローカルのコピーを消す。Drive に同じ sha256 のファイルがあるときだけ消す（--yes が無ければ対象を表示するだけ）
+uv run localbench-models evict gemma4-26b-a4b-it-ud-iq4_xs --yes
+```
+
+</details>
+
+<details><summary>モデルの取得とチューニング自動化</summary>
+
+```bash
+# emma で: 最新 llama.cpp を RTX 5080 (sm_120) / RTX 8000 (sm_75) 両対応でビルドし conf/engine/ を生成する
+bash scripts/build-llamacpp.sh 20261219
+
+# emma で: 探索定義 YAML の候補を順にプローブ計測し、VRAM 予算内の上位構成を conf/server/ と results/ へ昇格する
+uv run localbench-tune sweep conf/tune/<model>.yaml --promote-per-role --harness claude-code --harness codex
+
+# emma で: 取得 → スイープ → 昇格計測 → 一覧表更新を1コマンドで流す
+bash scripts/tune-model.sh conf/tune/<model>.yaml --harness claude-code --harness codex
+```
+
+</details>
+
+<details><summary>コードベンチ（Harbor）の実行・再開・結果取り込み・独自エージェント</summary>
+
+ハーネスと Harbor は `~/.local/share/localbench/harnesses` に隔離して導入する（HOME やキャッシュもその中へ向けるため、`~/.claude`・`~/.codex`・`~/.gemini`・`~/.local/bin` には影響しない）。版は `conf/harness/` と `conf/tool/` で固定している。
+
+```bash
+# emma で: コーディングエージェントのハーネスと Harbor を導入・確認する
+uv run localbench-harness install
+uv run localbench-harness install harbor
+uv run localbench-harness status
+
+# emma で: 各ハーネスをローカルの推論サーバにつなぎ、最小の課題（calc.py のバグ修正）を解かせて採点する。
+# 計測と同じく本番サービスを止め、終わったら戻す。結果は results/harness-smoke/ に残る
+uv run localbench-harness check -o server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1
+
+# どこでも: Harbor で実行するコマンドと環境変数を事前に確かめる（本番サービスは止めない）
+uv run localbench-code run claude-code -o bench=code_swebench_verified \
+  -o server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1 --limit 1 --dry-run
+
+# emma で: Harbor でコードベンチを実行する（本番サービスを止め、172.17.0.1:18181 で推論サーバを立て、終わったら戻す）。
+# 先に task_ids が固定したデータセットの課題名と一致するかを確かめ、一致しなければ始めない。
+# 各ジョブの結果は results/<ベンチ>/ へ自動で取り込まれる。--limit を付けた実行は試走（status: trial）、
+# Harbor の異常終了や予定した課題との不一致は未完了（status: incomplete）として残り、表には出ない
+uv run localbench-code run claude-code codex -o bench=code_swebench_verified \
+  -o server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1
+
+# emma で: 中断した実行を同じジョブディレクトリから続ける（実行 ID はジョブ名の先頭、例: 20261220T010203-a1b2c3）
+uv run localbench-code run claude-code -o bench=code_swebench_verified \
+  -o server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1 --resume <実行ID>
+
+# どこでも（ジョブディレクトリがあるマシンで）: Harbor のジョブ結果を results/<ベンチ>/ の記録へ変換する
+uv run localbench-harbor-import /path/to/jobs/<ジョブ名> \
+  --weights gemma4-26b-a4b-it-mxfp4 \
+  --server gemma4-llamacpp-mxfp4-code-np1 \
+  --bench code-swebench-verified \
+  --harness claude-code
+```
+
+コードベンチは隔離した venv の Harbor から課題コンテナを起動し、コンテナ内のハーネスからローカルの `llama-server`（`http://host.docker.internal:<ポート>/v1`）へ接続して動かす。Harbor 標準エージェントのうち2つはそのままローカル接続に使えないため、`src/localbench/codebench/harbor_agents.py` に独自エージェントを置いている（Harbor は LocalBench の依存に入れず、`PYTHONPATH=src` で読み込む）。
+
+- **`AntigravitySdkLocal`**：Harbor 標準の `antigravity-sdk` は Gemini API 専用で `LocalOpenAIAgentConfig` を使わないため、コンテナへ配置した uv script から `LocalOpenAIAgentConfig` で接続する。版は `--ak version=...`（既定 `0.1.24`）で変えられる。
+- **`HermesLocal`**：Harbor 標準の `hermes` が書く `config.yaml` に文脈長が無く、Hermes Agent は 64,000 未満のモデルを起動時に拒む（`llama-server` の値を自動で読めない場合がある）。標準の `Hermes` を継承し、`model.context_length`（`--ak context_length=...`、既定 `81920`）を補う。
+
+```bash
+# emma で: Harbor の venv から独自エージェントを指定して実行する例
+PYTHONPATH=src harbor run -t <課題> \
+  -a localbench.codebench.harbor_agents:AntigravitySdkLocal \
+  -m openai/local \
+  --base-url http://host.docker.internal:<ポート>/v1
+
+PYTHONPATH=src harbor run -t <課題> \
+  -a localbench.codebench.harbor_agents:HermesLocal \
+  -m openai/local \
+  --base-url http://host.docker.internal:<ポート>/v1 \
+  --api-format openai_chat_completions \
+  --ae OPENAI_API_KEY=sk-local \
+  --ak context_length=81920
+```
+
+</details>
+
+<details><summary>自前課題の生成（localbench-own-tasks）</summary>
+
+自分のリポジトリ（paperapp、paperbot など）で過去に merge した変更から、Harbor（v0.30.0）形式の評価課題を作る。対象リポジトリは private なので、課題の仕様 YAML も生成した課題ディレクトリも、このリポジトリには置かずリポジトリ外へ出力する。
+
+```bash
+# どこでも: テストを変更した過去の変更（merge commit・通常 commit の両方）から仕様 YAML の雛形を出す
+uv run localbench-own-tasks candidates ~/PrivateDev/paperapp --limit 20 > /tmp/own-tasks.yaml
+
+# 雛形の instruction と test_command（必要に応じて docker_base・setup）を記入したあと、
+# リポジトリ外の出力先へ Harbor 形式の課題ディレクトリを生成する（上書きは --force）
+uv run localbench-own-tasks generate /tmp/own-tasks.yaml --out ~/.local/share/localbench/own-tasks
+```
+
+</details>
+
+<details><summary>ツール呼び出し失敗率の定義</summary>
+
+試行ごとの軌跡（`agent/trajectory.json`、ATIF 形式）から集計し、コーディングエージェントの表の「ツール呼び出し失敗率」に出す。出力本文からの推測は行わない。根拠の詳細は [docs/design.md](docs/design.md) にある。
+
+- **分母（`tool_calls`）**：`source == "agent"` のステップにある `tool_calls` の総数。
+- **分子（`tool_errors`）**：そのうち対応する結果があり、ハーネスの軌跡変換処理が失敗の印を書いた件数。
+- **結果の欠け（`tool_results_missing`）**：対応する結果が無い呼び出し。分子には入れず別に数える。
+- **軌跡の欠損（`tool_trajectory_missing`）**：`agent/trajectory.json` が無い試行は数えず、件数を残す。
+- **表の表示**：判定可能で呼び出しが1件以上あれば `x.x%`、判定不可のハーネス（`tool_error_rule == "unsupported"`）は「判定不可」、未計測または呼び出し0件は「—」を出す。
+- **比較の範囲（注意）**：失敗の意味はハーネスごとに違う。Claude Code・Codex・pi はシェルのコマンドが0以外で終わった場合（修正前のテストの失敗など、普段の作業でも起こるもの）も失敗と記録し、opencode・DeepSeek Harness はツール自体の実行エラーだけを記録する。そのためこの値はハーネス間の比較には使わず、同じハーネスの中でモデルや推論サーバ設定を比べるときだけ使う（2026-12-20）。
+
+| ハーネス ID | 判定 | 判定に使う軌跡の欄（Harbor v0.30.0 / 独自エージェント） |
+|---|---|---|
+| `claude-code` | 可 | 結果の `extra.tool_result_is_error`、呼び出しの `extra.tool_use_is_error`・`extra.status`、孤立結果ステップの `extra.tool_result_is_error`・`extra.status`（`claude_code.py`） |
+| `codex` | 可 | ステップの `extra.tool_call_details.<call_id>.status`・`metadata.exit_code`、単一呼び出しステップの `extra.status`・`extra.tool_metadata.exit_code`（`codex.py`）。プレーンテキスト出力で `metadata` も失敗 `status` も付かない場合は検出対象外 |
+| `deepseek-harness` | 可 | 結果の `extra.status`（`error` / `failed`）と `extra.error`（`deepseek_harness.py`） |
+| `opencode` | 可 | 結果の `extra.error`（`opencode.py`） |
+| `pi` | 可 | 結果の `extra.is_error`（`pi.py`） |
+| `antigravity-sdk` | 不可 | `AntigravitySdkLocal`（`harbor_agents.py`）の軌跡に失敗の印が無い |
+| `hermes-agent` | 不可 | `HermesLocal` が継承する `hermes.py` の軌跡変換に失敗の印が無い |
+| `mini-swe-agent` | 不可 | `mini_swe_agent.py` の軌跡変換に失敗の印が無い |
+
+</details>
