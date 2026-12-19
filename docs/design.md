@@ -82,6 +82,9 @@ opencode、pi、DeepSeek Harness、mini-SWE-agent、Hermes Agent、Claude Code�
 - Codex は `config.toml` の `[model_providers.<名前>]` に llama-server を登録する。Codex は Responses API（`/v1/responses`）を使う。
 - Antigravity は公式 CLI にローカル接続の設定が無いので、公式 SDK の `LocalOpenAIAgentConfig` で測る。
 - emma の llama.cpp ビルドのソースには3つのエンドポイントがある（2026-12-19 確認）。各ハーネスで実際に通るかは、最初の計測で確かめる。
+- 本番のコードベンチは Harbor を使い、課題の Docker コンテナ内から `http://host.docker.internal:<ポート>/v1` の `llama-server` へ接続する。Harbor は LocalBench の依存に入れず隔離した venv で動かし、`PYTHONPATH=src` を通して `src/localbench/codebench/harbor_agents.py` の独自エージェントを読み込む。
+  - `-a localbench.codebench.harbor_agents:AntigravitySdkLocal`：Harbor 標準の `antigravity-sdk` は Gemini API 専用で `LocalOpenAIAgentConfig` を使わないため、`BaseInstalledAgent` を継承して uv script を `/installed-agent/run_agent.py` へ配置し、OpenAI chat completions でローカル接続する（版は `--ak version=...`、既定 `0.1.24`）。
+  - `-a localbench.codebench.harbor_agents:HermesLocal`：Harbor 標準の `hermes` は `config.yaml` に文脈長を書かず、Hermes Agent は 64,000 未満のモデルを起動時に拒否する（`llama-server` の報告値を自動で読めない場合がある）。標準の `Hermes` を継承し、`config.yaml` の `model.context_length`（`--ak context_length=...`、既定 `81920`）を足す。
 
 ## 一覧表（README）
 
