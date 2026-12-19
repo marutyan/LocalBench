@@ -52,8 +52,25 @@ def _check_server_fits_weights(cfg: DictConfig) -> None:
         raise ValueError(f"推論サーバ設定 {cfg.server.id} は {list(allowed)} 向けで、{cfg.weights.id} には使えない")
 
 
+def missing_weights_files(weights_cfg: DictConfig) -> list[Path]:
+    """weights.path（先頭ファイル）と同じディレクトリにあるはずの files のうち、存在しないものを返す。"""
+    directory = Path(weights_cfg.path).parent
+    return [directory / name for name in weights_cfg.files if not (directory / name).exists()]
+
+
+def _require_weights_files(weights_cfg: DictConfig) -> None:
+    # 重みが無いまま本番を止めて計測を始めないよう、計測の前に止める。失敗の記録も残さない
+    missing = missing_weights_files(weights_cfg)
+    if missing:
+        raise SystemExit(
+            "重みのファイルが無い: "
+            + ", ".join(str(p) for p in missing)
+            + f"\n先に `localbench-models pull {weights_cfg.id}` か"
+            + f" `localbench-models import {weights_cfg.id} <既存ファイルのパス>` を実行する。"
+        )
+
+
 def run(cfg: DictConfig) -> RunRecord:
-    _check_server_fits_weights(cfg)
     now = datetime.now().astimezone()
     output_dir = Path(HydraConfig.get().runtime.output_dir)
     record = RunRecord(
@@ -99,6 +116,9 @@ def run(cfg: DictConfig) -> RunRecord:
 def main(cfg: DictConfig) -> None:
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, _raise_on_signal)
+    # 設定の誤りは本番サービスを止める前に、失敗の記録を残さずに止める
+    _check_server_fits_weights(cfg)
+    _require_weights_files(cfg.weights)
     record = run(cfg)
     if record.status != "ok":
         raise SystemExit(1)

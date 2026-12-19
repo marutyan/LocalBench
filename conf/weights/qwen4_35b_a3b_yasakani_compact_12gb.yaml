@@ -9,6 +9,4 @@ quant: YASAKANI 12GB v2
 size_gb: 11.6
 sha256: null
 location: local
-# YASAKANI はファイルではなくモデルのディレクトリを受け取る
-path: /home/emma/PrivateDev/models/yasakani/qwen4-35b-a3b-compact-12gb
 tags: []

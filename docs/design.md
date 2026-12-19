@@ -23,7 +23,17 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
 
 - SSD の速さが効くのは主に重みの読み込み時間である。生成速度が SSD の速さで決まるのは、重みが RAM に収まらない場合だけである。
 - 一軍の重みは `/mnt/models` に置き、二軍以降は Google Drive（rclone のリモート `gdrive`、`root_folder_id` は共有フォルダ）に置く。
+- 重みの置き場は `localbench-models` で管理する（下の「重みの置き場」）。
 - 計測中は本番サービス（`conf/host/emma.yaml` の `production_services`）を止め、終わったら止めた逆順で必ず戻す。計測に使う GPU に他の計算プロセスが残っていれば計測しない。
+
+## 重みの置き場
+
+- 配置規則は、ローカルが `<host.models_root>/<weights.id>/<files の各ファイル>`、Drive が `<host.gdrive_remote>:<weights.id>/<files の各ファイル>`。計測に渡す `weights.path` は `conf/config.yaml` の補間でこの規則から導き、各重みのファイルには書かない（`conf/weights/*.yaml` は README の表生成で host 無しに単独で読まれるため）。
+- `localbench-models` のサブコマンドは `status`、`pull`、`push`、`import`、`evict`。設定は計測と同じく Hydra で `conf/` から合成し、`--host` で host を選ぶ（既定 emma）。
+- sha256 は `conf/weights/` の `sha256` と照合する。分割ファイルでは先頭ファイルの値とみなし、null なら「未確認」と表示する。取得とコピーは `.partial` に書き、照合が済んでから本来の名前へ変える。
+- `push` は送信後に `rclone hashsum sha256` で Drive 側の値を取り、ローカルと一致するか確かめる。`evict` は Drive 側に同じ sha256 のファイルを確かめられたときだけ消す。
+- `import` は既存の場所（本番サービスが使っているパス）からコピーするだけで、元のファイルは消さない。
+- `location`（README の「置き場」の列）は今のところ手で書く。
 
 ## 構成の軸
 

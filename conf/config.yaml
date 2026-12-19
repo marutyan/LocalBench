@@ -8,6 +8,12 @@ defaults:
   - bench: speed
   - _self_
 
+# 重みファイルの場所は配置規則 <models_root>/<重み ID>/<files の先頭> から導く（分割ファイルは先頭を渡す）。
+# conf/weights/*.yaml は README の表生成で host 無しに単独で読まれるので、host を参照する補間はここに置く。
+# 元の場所のまま測るときは weights.path=<パス> で上書きする。
+weights:
+  path: ${host.models_root}/${weights.id}/${weights.files[0]}
+
 # 結果JSONの置き場（リポジトリにコミットする正本）
 results_dir: results
 
