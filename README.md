@@ -151,7 +151,7 @@ PYTHONPATH=src harbor run -t <課題> \
 
 | # | モデル | 量子化 | サイズ | 置き場 | 推論サーバ | 総合 | code | paperapp | paperbot | prefill tok/s | decode tok/s | 最初のトークン (s) | 公称 LCB v6 | 公称 GPQA◇ | 公称 HLE | 公称 SWE-bench Pro | 公称 MMLU-Pro |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | [Gemma 4 26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it)（配布元不明） | MXFP4 | 14.0 GB | ローカル | [llama.cpp MXFP4・16並列・KV q4_0](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_np16.yaml)（本番） | — | — | 97.2 | 100.0 | 8175.7 | 179.4 | 0.53 | 77.1 | 82.3 | 8.7 | — | 82.6 |
+| 1 | [Gemma 4 26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it)（配布元不明） | MXFP4 | 14.0 GB | ローカル | [llama.cpp MXFP4・16並列・KV q4_0](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_np16.yaml)（本番） | — | — | 93.0 | 100.0 | 8175.7 | 179.4 | 0.53 | 77.1 | 82.3 | 8.7 | — | 82.6 |
 | 2 | [Gemma 4 26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it)（配布元不明） | MXFP4 | 14.0 GB | ローカル | [llama.cpp MXFP4・コード向け1並列・文脈80K](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1.yaml)（候補） | — | — | — | — | 7581.9 | 166.8 | 0.57 | 77.1 | 82.3 | 8.7 | — | 82.6 |
 | 3 | [Gemma 4 26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it)（配布元不明） | MXFP4 | 14.0 GB | ローカル | [llama.cpp MXFP4・GPU1(RTX 8000)・16並列・KV q4_0](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_gpu1_np16.yaml)（候補） | — | — | — | — | 2910.6 | 72.9 | 1.47 | 77.1 | 82.3 | 8.7 | — | 82.6 |
 

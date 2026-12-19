@@ -67,9 +67,10 @@ def _fmt(value: Any, digits: int = 1) -> str:
     return str(value)
 
 
-def _score(row: ConfigRow, bench: str) -> float | None:
+def _score(row: ConfigRow, bench: str, key: str = "score") -> float | None:
+    # key は metrics の中の採点の値の名前。paperapp は推論サーバの差が出る llm_score を使う（conf/report.yaml）
     record = row.latest.get(bench)
-    return record.metrics.get("score") if record else None
+    return record.metrics.get(key) if record else None
 
 
 def _harness_pass_rates(row: ConfigRow, harness_id: str, code_bench_ids: Sequence[str]) -> list[float | None]:
@@ -89,13 +90,22 @@ def code_score(row: ConfigRow, code_bench_ids: Sequence[str]) -> float | None:
     return best
 
 
-def _column_score(row: ConfigRow, column: str, code_bench_ids: Sequence[str]) -> float | None:
-    return code_score(row, code_bench_ids) if column == "code" else _score(row, column)
+def _column_score(
+    row: ConfigRow, column: str, code_bench_ids: Sequence[str], score_keys: Mapping[str, str] | None = None
+) -> float | None:
+    if column == "code":
+        return code_score(row, code_bench_ids)
+    return _score(row, column, (score_keys or {}).get(column, "score"))
 
 
-def composite_score(row: ConfigRow, weights: Mapping[str, float], code_bench_ids: Sequence[str] = ()) -> float | None:
+def composite_score(
+    row: ConfigRow,
+    weights: Mapping[str, float],
+    code_bench_ids: Sequence[str] = (),
+    score_keys: Mapping[str, str] | None = None,
+) -> float | None:
     """採点の重み付き平均。1つでも欠けていれば、比較を誤らせないよう None を返す。"""
-    scores = {column: _column_score(row, column, code_bench_ids) for column in weights}
+    scores = {column: _column_score(row, column, code_bench_ids, score_keys) for column in weights}
     if any(v is None for v in scores.values()):
         return None
     total = sum(weights.values())
@@ -141,10 +151,11 @@ def leaderboard(
     head = report_cfg["headline_speed"]
     pub_cols = report_cfg["published_columns"]
     code_ids = [b["id"] for b in report_cfg.get("code_benches", [])]
+    score_keys = report_cfg.get("score_keys") or {}
     entries = []
     for row in rows:
         point = _speed_point(row, head["input_tokens"], head["concurrency"]) or {}
-        entries.append((composite_score(row, report_cfg["composite_weights"], code_ids), point, row))
+        entries.append((composite_score(row, report_cfg["composite_weights"], code_ids, score_keys), point, row))
     entries.sort(key=lambda e: (e[0] is None, -(e[0] or 0), -(e[1].get("decode_tps") or 0)))
 
     header = (
@@ -166,7 +177,7 @@ def leaderboard(
             _LOCATION_LABEL.get(info.location, info.location) if info else _NA,
             _server_cell(servers.get(row.server_id), row.server_id),
             _fmt(composite),
-            *[_fmt(_column_score(row, c, code_ids)) for c in _SCORE_COLUMNS],
+            *[_fmt(_column_score(row, c, code_ids, score_keys)) for c in _SCORE_COLUMNS],
             _fmt(point.get("prefill_tps")),
             _fmt(point.get("decode_tps")),
             _fmt(point.get("ttft_s"), 2),

@@ -6,6 +6,11 @@ composite_weights:
   paperapp: 1
   paperbot: 1
 
+# 主表の採点の列で使う metrics のキー（既定は score）。paperapp の score の大半（460項目中288項目）は
+# 和訳担当の PLaMo の採点で推論サーバを変えても動かないので、LLM が出す直訳と注釈の172項目だけの llm_score を使う
+score_keys:
+  paperapp: llm_score
+
 # コーディングエージェントの表に出すコードベンチ。キーは conf/bench/*.yaml の id。
 # 総合の「code」は、全ベンチがそろったハーネスのうち合格率の平均が最も高いものの値を使う
 code_benches:

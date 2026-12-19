@@ -154,3 +154,9 @@ def test_every_server_targets_existing_weights():
 def test_config_details_handles_rows_with_only_harness_records():
     rows = tables.group_by_config([_code("h1", "harness-smoke", 1, total=1)])
     assert "| `a` | `srv` |" in tables.config_details(rows)
+
+
+def test_score_keys_select_metric_per_column():
+    rows = tables.group_by_config([_record("a", "paperapp", {"score": 97.2, "llm_score": 93.0})])
+    assert tables._column_score(rows[0], "paperapp", [], {"paperapp": "llm_score"}) == 93.0
+    assert tables._column_score(rows[0], "paperapp", []) == 97.2

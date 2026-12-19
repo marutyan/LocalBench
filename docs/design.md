@@ -61,7 +61,7 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
 - 入力は paperapp の `evals/accuracy-set-v1/cases.json`（自作の匿名の英文46文、460項目）。生成は paperapp の `scripts/generate_accuracy_outputs.py`、採点は `scripts/score_accuracy.py score` を、paperapp の `server/.venv` の Python でそのまま呼ぶ。本番と同じ関数で、1文ずつ順に和訳と注釈を作る。
 - 注釈と直訳は計測中の推論サーバが、和訳は本番の PLaMo（`paperapp-plamo-translate`、:8081、GPU1）が作る。PLaMo を止めないよう、ベンチの設定の `keep_services` に挙げたサービスは `ProductionPause` が止めない。止めずに残すサービスの GPU は `conf/host/emma.yaml` の `production_service_gpus` に書き、推論サーバ設定の GPU と重なる場合は本番を止める前に失敗させる。計測の直前に PLaMo の `/health` が 200 を返すまで待つ（直前の計測が本番を戻した直後は読み込み中で 503 を返すため。上限は `translation.ready_timeout_s`）。
 - 記録する値：`score`（得点 / 満点 × 100）、`points`、`max_points`、`error_rate`（1 − 得点 / 満点）、`critical_failures`、`json_failures`（再試行を使い切っても注釈が JSON や schema に合わなかった文の数）、`annotation_retries`、`translation_missing`、`s_per_sentence`（和訳と注釈を合わせた1文あたりの時間）、`llm_s_per_sentence`（推論サーバへの要求だけの時間）、`by_target`、落ちた項目の ID の一覧。生成結果と採点結果の全体は計測の出力ディレクトリ（`outputs/`）に残り、results/ には文や出力の本文を入れない。
-- **限界**：460項目のうち288項目は PLaMo の和訳の採点で、推論サーバの設定では変わらない。推論サーバ同士の差は残りの172項目（直訳と注釈）に出るので、その部分だけの値を `llm_score` として併せて記録する。主表の「paperapp」の列は `score` を使う。
+- **限界**：460項目のうち288項目は PLaMo の和訳の採点で、推論サーバの設定では変わらない。推論サーバ同士の差は残りの172項目（直訳と注釈）に出るので、その部分だけの値を `llm_score` として併せて記録する。主表の「paperapp」の列と総合には `llm_score` を使う（2026-12-20 決定。`conf/report.yaml` の `score_keys`）。
 - 2026-12-20 に本番と同じ設定（MXFP4・16並列）で 447/460（critical 4、`llm_score` 93.0）を得た。paperapp の 2026-12-07 の報告書の同じ設定の値（447/460、critical 4）と一致する。
 
 ### paperbot ベンチ（`bench=paperbot_dryrun`）
@@ -71,6 +71,7 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
 - 投稿させないための仕組み：paperbot の commit 済みの木（`ref`、既定 `HEAD`）を一時ディレクトリへ書き出して動かすので、作業中の変更、`state/posted.sqlite`、`.env` を使わない。書き出した場所から親へ `.env` が無いことを確かめる（paperbot は python-dotenv で親へさかのぼって `.env` を読むため）。子プロセスへは PATH などの最小限の環境変数と LLM の接続先だけを渡す。駆動部（`paperbot_driver.py`）は `paperbot.slack_post`、`paperbot.state`、`paperbot.main` の import を拒む。
 - 接続方式は本番の daily-papers ワークフローの既定と同じ `llamacpp_server`（`/tokenize` で入力長を数え、`chat_template_kwargs` で思考を止める）。評価スクリプトの `--backend` は `llama_cpp` と `freetoken` しか受け付けず、`llama_cpp` は llama-server に無い `/extras/tokenize/count` を呼ぶので、スクリプトの `run()` を駆動部から直接呼ぶ。
 - **再現性の限界**：入力は固定で、論文の収集、PDF、Semantic Scholar などの外部の論文 API は使わない（固定の論文は PDF の URL、arXiv ID、DOI を持たないため）。そのため日によって入力は変わらない。一方、paperbot の生成は temperature 0.2 で seed を送らないので、同じ構成でも結果は回ごとに揺れうる。本番の流れのうち、論文の収集と選別、関連研究の実在確認（`relwork_verify`）、Slack への送信は測っていない。
+- この測り方は 2026-12-20 に利用者の承認を得た。
 - 2026-12-20 に本番と同じ設定（MXFP4・16並列）で 20/20（全件1回目で schema に合格、1本あたり 1.56 秒）を得た。
 
 ### コードベンチ（コーディングエージェント）
