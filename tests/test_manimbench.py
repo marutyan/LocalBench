@@ -224,6 +224,53 @@ def test_claude_invocation_streams_json_without_web_tools(tmp_path):
     assert inv.command[inv.command.index("--disallowedTools") + 1] == "WebSearch,WebFetch"
     assert inv.env["CLAUDE_CONFIG_DIR"] == str(tmp_path / "home/.claude")
     assert inv.env["CLAUDE_CODE_MAX_CONTEXT_TOKENS"] == "81920"
+    assert inv.env["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] == "8192"
+
+
+def test_claude_invocation_sets_max_output_tokens(tmp_path):
+    inv = runner.claude_invocation(
+        Path("/h/claude"),
+        Path("/h"),
+        tmp_path / "home",
+        tmp_path / "video",
+        "http://127.0.0.1:5",
+        "本文",
+        81920,
+        max_output_tokens=16384,
+    )
+    assert inv.env["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] == "16384"
+
+
+def test_resolve_max_output_tokens_uses_bench_value_or_fallback():
+    assert runner.resolve_max_output_tokens({"max_output_tokens": 16384}) == 16384
+    assert runner.resolve_max_output_tokens({}) == 8192
+    assert runner.resolve_max_output_tokens({"max_output_tokens": None}) == 8192
+
+
+def test_build_plan_reads_max_output_tokens_from_bench(tmp_path):
+    common = [
+        "weights=gemma4_26b_a4b_it_mxfp4",
+        "server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1",
+        f"bench.bundle_dir={tmp_path / 'bundle'}",
+        f"bench.drive_config={tmp_path / 'drive.json'}",
+        f"host.rclone_bin={tmp_path / 'rclone'}",
+    ]
+
+    def fake_server(cfg, path, log_path):
+        return _FakeServer()
+
+    default_plan = runner.build_plan(common, None, skip_llm=None, server_factory=fake_server)
+    assert default_plan.claude_env["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] == "16384"
+
+    unset_plan = runner.build_plan(
+        [*common, "bench.max_output_tokens=null"], None, skip_llm=None, server_factory=fake_server
+    )
+    assert unset_plan.claude_env["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] == "8192"
+
+    custom_plan = runner.build_plan(
+        [*common, "bench.max_output_tokens=24576"], None, skip_llm=None, server_factory=fake_server
+    )
+    assert custom_plan.claude_env["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] == "24576"
 
 
 def test_run_claude_stops_at_time_limit(tmp_path):

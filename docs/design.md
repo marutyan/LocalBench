@@ -181,6 +181,7 @@ opencode、pi、DeepSeek Harness、mini-SWE-agent、Hermes Agent、Claude Code�
 - 実画像は、ライセンスを確かめた写真を課題一式に1〜2枚だけ用意して渡す。
 - LLM の工程は、見た目の確認（試し描きと一覧画像の確認）までとする。音声合成、1080p・30fps の仕上げの描画、結合、品質確認、Drive への保存は実行役が行う。同じ台本と場面のコードを TTS ごとに描き直すので、TTS だけを比べられる。
 - LLM の工程の時間の上限は 8 時間とし、超えたら止めて incomplete として記録する。時間切れの成果物からは動画を作らない（`--skip-llm` で明示すれば作れる）。
+- LLM の1回の応答の出力上限は、ベンチ設定の `max_output_tokens`（既定 16384。設定に無ければコードベンチと同じ 8192）から `CLAUDE_CODE_MAX_OUTPUT_TOKENS` で渡す。台本の `cues.json` を1回で書き切れるようにするため。
 - モデルが画像を読めない場合は、読めなかったことを報告に書いて先へ進める（失敗にしない）。
 
 課題一式（Skill を作り替えたもの、プロンプト、一次資料、Manim と TTS の環境）は emma の非公開の置き場（`~/.local/share/localbench/manimbench/`）に置き、このリポジトリには置き場のパスと `bundle.json` の sha256 だけを書く。

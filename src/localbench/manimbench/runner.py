@@ -185,19 +185,34 @@ def bench_env(env_dir: Path, materials_dir: Path, jp_font: str) -> dict[str, str
     }
 
 
+def resolve_max_output_tokens(bench: Mapping[str, Any]) -> int:
+    """ベンチ設定の max_output_tokens を返す。設定に無ければコードベンチと同じ既定値を使う。"""
+    value = bench.get("max_output_tokens")
+    return DEFAULT_MAX_OUTPUT_TOKENS if value is None else int(value)
+
+
 def claude_invocation(
-    bin_path: Path, prefix: Path, run_home: Path, video_dir: Path, base_url: str, prompt: str, window: int
+    bin_path: Path,
+    prefix: Path,
+    run_home: Path,
+    video_dir: Path,
+    base_url: str,
+    prompt: str,
+    window: int,
+    max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS,
 ) -> adapters.Invocation:
     """claude -p を stream-json で、権限の確認なしに動かすコマンドと、足す環境変数を作る。
 
     接続先と設定の置き場は接続確認の起動方法（adapters の claude-code）と同じ値を使い、
     認識しないモデル名に対する文脈長と出力上限はコードベンチ（Harbor）と同じ変数で渡す。
     """
-    ctx = adapters.RunContext(bin_path, prefix, run_home, video_dir, base_url, MODEL_ALIAS, prompt, window)
+    ctx = adapters.RunContext(
+        bin_path, prefix, run_home, video_dir, base_url, MODEL_ALIAS, prompt, window, max_output_tokens
+    )
     env = {
         **adapters.ADAPTERS[HARNESS_ID](ctx).env,
         "CLAUDE_CODE_MAX_CONTEXT_TOKENS": str(window),
-        "CLAUDE_CODE_MAX_OUTPUT_TOKENS": str(DEFAULT_MAX_OUTPUT_TOKENS),
+        "CLAUDE_CODE_MAX_OUTPUT_TOKENS": str(max_output_tokens),
     }
     command = [
         str(bin_path),
@@ -551,9 +566,10 @@ def build_plan(
     prompt = render_prompt(
         prompt_template, video_dir=paths.video, materials_dir=materials, skill_dir=paths.skill, env_dir=bundle.env_dir
     )
+    max_output_tokens = resolve_max_output_tokens(bench)
     assert layout.bin_path is not None
     invocation = claude_invocation(
-        layout.bin_path, layout.prefix, paths.home, paths.video, server.base_url, prompt, window
+        layout.bin_path, layout.prefix, paths.home, paths.video, server.base_url, prompt, window, max_output_tokens
     )
     claude_env = {
         **inst.sandbox_env(root, node_dir, home=paths.home, extra_path=paths.bin),
