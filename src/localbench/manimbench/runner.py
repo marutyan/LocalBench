@@ -65,6 +65,8 @@ DISALLOWED_TOOLS = ("WebSearch", "WebFetch")
 _KILL_GRACE_S = 30
 # prompt.md の中で実行役が埋める目印
 _PROMPT_KEYS = ("video_dir", "materials_dir", "skill_dir", "env_dir")
+# 作業場所へ写すときに除く Python のバイトコード（古いキャッシュを渡さず、bundle.json の sha256 と中身をそろえるため）
+_COPY_IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc")
 
 CommandRunner = Callable[..., subprocess.CompletedProcess]
 
@@ -238,10 +240,13 @@ def make_read_only(root: Path) -> None:
 
 
 def prepare_workspace(bundle: Bundle, topic: str, paths: RunPaths) -> None:
-    """一時ホームへ Skill を写し、<動画>/materials へ一次資料を読み取り専用で写す。"""
-    shutil.copytree(bundle.skill_dir, paths.skill)
+    """一時ホームへ Skill を写し、<動画>/materials へ一次資料を読み取り専用で写す。
+
+    古いバイトコードを渡さず bundle.json の sha256 と中身をそろえるため、__pycache__ と *.pyc は写さない。
+    """
+    shutil.copytree(bundle.skill_dir, paths.skill, ignore=_COPY_IGNORE)
     paths.video.mkdir(parents=True)
-    shutil.copytree(bundle.materials(topic), paths.video / "materials")
+    shutil.copytree(bundle.materials(topic), paths.video / "materials", ignore=_COPY_IGNORE)
     make_read_only(paths.video / "materials")
 
 

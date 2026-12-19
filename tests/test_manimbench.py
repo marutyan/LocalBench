@@ -4,6 +4,7 @@
 """
 
 import json
+import stat
 import subprocess
 from pathlib import Path
 
@@ -304,6 +305,41 @@ def test_build_plan_reads_max_output_tokens_from_bench(tmp_path):
         [*common, "bench.max_output_tokens=24576"], None, skip_llm=None, server_factory=fake_server
     )
     assert custom_plan.claude_env["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] == "24576"
+
+
+def test_prepare_workspace_ignores_pycache_and_pyc(tmp_path):
+    bundle = runner.Bundle(tmp_path / "bundle")
+    explainer = bundle.skill_dir / "scripts" / "explainer"
+    (explainer / "__pycache__").mkdir(parents=True)
+    (explainer / "style.py").write_text("VALUE = 1\n")
+    (explainer / "orphan.pyc").write_bytes(b"pyc")
+    (explainer / "__pycache__" / "style.cpython-312.pyc").write_bytes(b"pyc")
+
+    materials_src = bundle.materials("vit")
+    (materials_src / "__pycache__").mkdir(parents=True)
+    (materials_src / "paper.pdf").write_bytes(b"%PDF")
+    (materials_src / "extra.pyc").write_bytes(b"pyc")
+    (materials_src / "__pycache__" / "cache.pyc").write_bytes(b"pyc")
+
+    paths = runner.RunPaths(tmp_path / "run")
+    runner.prepare_workspace(bundle, "vit", paths)
+    copied_materials = paths.video / "materials"
+    try:
+        assert (paths.skill / "scripts" / "explainer" / "style.py").is_file()
+        assert not (paths.skill / "scripts" / "explainer" / "__pycache__").exists()
+        assert not (paths.skill / "scripts" / "explainer" / "orphan.pyc").exists()
+        assert list(paths.skill.rglob("__pycache__")) == []
+        assert list(paths.skill.rglob("*.pyc")) == []
+
+        assert (copied_materials / "paper.pdf").is_file()
+        assert not (copied_materials / "__pycache__").exists()
+        assert not (copied_materials / "extra.pyc").exists()
+        assert list(copied_materials.rglob("__pycache__")) == []
+        assert list(copied_materials.rglob("*.pyc")) == []
+    finally:
+        # tmp_path の後片付けで読み取り専用の materials を消せるよう書き込み権限を戻す
+        for path in [copied_materials, *sorted(copied_materials.rglob("*"))]:
+            path.chmod(path.stat().st_mode | stat.S_IWUSR)
 
 
 def test_run_claude_stops_at_time_limit(tmp_path):
