@@ -1,13 +1,14 @@
 """ManimBench の1回の実行。
 
 排他ロック → 本番停止 → llama-server 起動 → 作業場所の用意 → claude-code に解説動画の工程（手順7の見た目の確認まで）を
-通しで行わせる → llama-server 停止 → LLM の成果物の検査 → TTS ごとに音声合成・仕上げの描画・結合 → 本番復帰 →
-Drive への転送 → 記録の保存、の順に進める。--skip-llm では前の実行の <動画> を使い、TTS 以降だけを行う。
+Docker コンテナの中で通しで行わせる → llama-server 停止 → LLM の成果物の検査 → TTS ごとに音声合成・仕上げの描画
+（Docker コンテナの中）・結合 → 本番復帰 → Drive への転送 → 記録の保存、の順に進める。
+--skip-llm では前の実行の <動画> を使い、TTS 以降だけを行う。
 
 作業場所は課題一式の置き場の runs/<短い実行ID>/ に作る（記録の environment.run_dir）:
-  home/      claude-code の一時ホーム（CLAUDE_CONFIG_DIR=home/.claude、Skill は home/.claude/skills/explainer-video）
+  home/      コンテナ内の一時ホーム（CLAUDE_CONFIG_DIR=home/.claude、Skill は home/.claude/skills/explainer-video）
   video/     Skill の <動画>。materials/ に一次資料の読み取り専用の写しを置く
-  bin/       モデルに見せるコマンド（uv だけ）
+  bin/       モデルと描画コンテナに見せるコマンド（uv だけ）
   logs/      claude の stream-json（claude.jsonl）、llama-server、検査、TTS、描画、結合、転送のログ
   tts/<TTS ID>/video/  video/ の写し。その TTS の音声、仕上げの描画、build/final.mp4 を作る
 """
@@ -20,6 +21,8 @@ import hashlib
 import json
 import logging
 import os
+import re
+import shlex
 import shutil
 import signal
 import stat
@@ -61,8 +64,16 @@ HARNESS_ID = "claude-code"
 MODEL_ALIAS = "local"
 # モデルに Web を使わせないため、Claude Code から外すツール（一次資料は手元の論文 PDF とページの画像だけ）
 DISALLOWED_TOOLS = ("WebSearch", "WebFetch")
-# 時間切れで claude を止めるとき、SIGTERM の後に SIGKILL を送るまで待つ秒数
+# 時間切れでプロセスグループを止めるとき、SIGTERM の後に SIGKILL を送るまで待つ秒数
 _KILL_GRACE_S = 30
+# docker kill が返るのを待つ上限（秒）。応答が無くてもホスト側の docker run を止められるようにする
+_DOCKER_KILL_TIMEOUT_S = 30
+# Docker コンテナ隔離の既定値（ベンチ設定に無い場合の補完。本番の値は conf/bench/manim_vit.yaml に置く）
+DEFAULT_SANDBOX_IMAGE = "ubuntu:24.04"
+DEFAULT_SANDBOX_RO_MOUNTS = ("/usr", "/etc")
+DEFAULT_SANDBOX_TMPFS_MOUNTS = ("~",)
+# コンテナ名に使える文字以外を置き換えるためのパターン
+_CONTAINER_NAME_UNSAFE_RE = re.compile(r"[^a-zA-Z0-9_.-]")
 # prompt.md の中で実行役が埋める目印
 _PROMPT_KEYS = ("video_dir", "materials_dir", "skill_dir", "env_dir")
 # 作業場所へ写すときに除く Python のバイトコード（古いキャッシュを渡さず、bundle.json の sha256 と中身をそろえるため）
@@ -250,26 +261,251 @@ def prepare_workspace(bundle: Bundle, topic: str, paths: RunPaths) -> None:
     make_read_only(paths.video / "materials")
 
 
-def run_claude(
-    invocation: adapters.Invocation,
-    env: Mapping[str, str],
-    cwd: Path,
-    logs_dir: Path,
-    time_limit_s: float,
-    popen: Callable[..., subprocess.Popen] = subprocess.Popen,
-) -> dict[str, Any]:
-    """claude を動かし、stream-json を logs/claude.jsonl へ書く。時間の上限を超えたらプロセスのまとまりごと止める。
+# LLM の工程と仕上げの描画を隔離する Docker コンテナの共通設定
+@dataclass(frozen=True)
+class SandboxConfig:
+    image: str
+    ro_mounts: tuple[Path, ...]
+    tmpfs_mounts: tuple[Path, ...]
+    docker_bin: str = "docker"
 
-    claude は補助Agentやシェル（描画の manim など）を子プロセスとして起こすので、別のセッションで起動し、
-    止めるときはセッション全体へシグナルを送る。シグナルで実行役が止まる場合も、finally で同じように止める。
+
+def resolve_sandbox_config(bench: Mapping[str, Any]) -> SandboxConfig:
+    """ベンチ設定から Docker コンテナの image とホスト側のマウント設定を読む。"""
+    image = str(bench.get("sandbox_image") or DEFAULT_SANDBOX_IMAGE)
+    raw_ro = bench.get("sandbox_ro_mounts")
+    ro = tuple(Path(str(p)).expanduser() for p in (DEFAULT_SANDBOX_RO_MOUNTS if raw_ro is None else raw_ro))
+    raw_tmpfs = bench.get("sandbox_tmpfs_mounts")
+    tmpfs = tuple(Path(str(p)).expanduser() for p in (DEFAULT_SANDBOX_TMPFS_MOUNTS if raw_tmpfs is None else raw_tmpfs))
+    return SandboxConfig(image=image, ro_mounts=ro, tmpfs_mounts=tmpfs)
+
+
+def _container_token(text: str) -> str:
+    return _CONTAINER_NAME_UNSAFE_RE.sub("-", text)
+
+
+def llm_container_name(short_id: str) -> str:
+    """LLM の工程を動かす Docker コンテナ名。時間切れや中断時の docker kill に使う。"""
+    return f"localbench-manim-{_container_token(short_id)}-llm"
+
+
+def render_container_name(short_id: str, tts_id: str) -> str:
+    """仕上げの描画を動かす Docker コンテナ名。中断時の docker kill に使う。"""
+    return f"localbench-manim-{_container_token(short_id)}-render-{_container_token(tts_id)}"
+
+
+def current_docker_user() -> str:
+    """ホストと同じ uid:gid。コンテナが作るファイルの所有者をホストのユーザーにそろえる。"""
+    return f"{os.getuid()}:{os.getgid()}"
+
+
+def read_venv_python_home(env_dir: Path) -> Path | None:
+    """env/.venv/pyvenv.cfg の `home = ...` から Python の bin ディレクトリを読む。無ければ None。"""
+    cfg = env_dir / ".venv" / "pyvenv.cfg"
+    if not cfg.is_file():
+        return None
+    for line in cfg.read_text(encoding="utf-8").splitlines():
+        key, sep, value = line.partition("=")
+        if sep and key.strip() == "home":
+            raw = value.strip()
+            return Path(raw) if raw else None
+    return None
+
+
+def _is_covered(path: Path, parents: Sequence[Path]) -> bool:
+    return any(path == parent or path.is_relative_to(parent) for parent in parents)
+
+
+def venv_python_mounts(env_dir: Path, covered_ro: Sequence[Path] = ()) -> list[Path]:
+    """env/.venv が参照する Python 実行環境のディレクトリを返す（既に ro マウントに含まれる場所は除く）。
+
+    uv 管理の Python は `<python_dir>/bin` が pyvenv.cfg の home に入り、`<python_dir>` 自体が
+    バージョン固定ディレクトリへのシンボリックリンクのことがあるため、実体も合わせて返す。
+    """
+    py_home = read_venv_python_home(env_dir)
+    if py_home is None:
+        return []
+    py_root = py_home.parent if py_home.name == "bin" else py_home
+    candidates = [py_root]
+    try:
+        if py_root.is_symlink():
+            candidates.append(py_root.resolve())
+    except OSError:
+        pass
+    mounts: list[Path] = []
+    for path in candidates:
+        if _is_covered(path, covered_ro) or path in mounts:
+            continue
+        mounts.append(path)
+    return mounts
+
+
+def docker_run_command(
+    sandbox: SandboxConfig,
+    *,
+    container_name: str,
+    user: str,
+    network: str,
+    workdir: Path,
+    rw_mounts: Sequence[Path],
+    ro_mounts: Sequence[Path],
+    env: Mapping[str, str],
+    inner_command: Sequence[str],
+) -> list[str]:
+    """ホストと同じパス構成で隔離実行する `docker run` コマンドを組み立てる。"""
+    command = [
+        sandbox.docker_bin,
+        "run",
+        "--rm",
+        "--name",
+        container_name,
+        "--user",
+        user,
+        "--network",
+        network,
+        "-w",
+        str(workdir),
+    ]
+    base_ro = list(sandbox.ro_mounts)
+    for path in base_ro:
+        command += ["-v", f"{path}:{path}:ro"]
+    for path in sandbox.tmpfs_mounts:
+        command += ["--tmpfs", str(path)]
+    seen_rw: list[Path] = []
+    for path in rw_mounts:
+        if path not in seen_rw:
+            seen_rw.append(path)
+            command += ["-v", f"{path}:{path}"]
+    seen_ro: list[Path] = list(base_ro)
+    for path in ro_mounts:
+        if _is_covered(path, seen_ro):
+            continue
+        seen_ro.append(path)
+        command += ["-v", f"{path}:{path}:ro"]
+    for key, value in env.items():
+        command += ["-e", f"{key}={value}"]
+    command.append(sandbox.image)
+    command.extend(inner_command)
+    return command
+
+
+def llm_docker_command(
+    sandbox: SandboxConfig,
+    *,
+    container_name: str,
+    user: str,
+    paths: RunPaths,
+    bundle: Bundle,
+    harness_prefix: Path,
+    node_dir: Path,
+    uv_bin: Path,
+    env: Mapping[str, str],
+    inner_command: Sequence[str],
+) -> list[str]:
+    """LLM の工程（claude）を Docker コンテナの中で動かすコマンドを組み立てる。
+
+    drive.json、課題一式の tts/ や skill/、実ホームのその他はマウントしない。
+    """
+    ro_mounts = [
+        bundle.env_dir,
+        *venv_python_mounts(bundle.env_dir, sandbox.ro_mounts),
+        harness_prefix,
+        node_dir,
+        uv_bin,
+    ]
+    return docker_run_command(
+        sandbox,
+        container_name=container_name,
+        user=user,
+        network="host",
+        workdir=paths.video,
+        rw_mounts=[paths.root],
+        ro_mounts=ro_mounts,
+        env=env,
+        inner_command=inner_command,
+    )
+
+
+def render_container_env(paths: RunPaths, env_dir: Path, materials_dir: Path, jp_font: str) -> dict[str, str]:
+    """仕上げの描画コンテナへ -e で渡す環境変数。ホストの環境変数や実ホームは渡さない。"""
+    return {
+        **inst.sandbox_env(paths.root, None, home=paths.home, extra_path=paths.bin),
+        **bench_env(env_dir, materials_dir, jp_font),
+    }
+
+
+def render_docker_command(
+    sandbox: SandboxConfig,
+    *,
+    container_name: str,
+    user: str,
+    paths: RunPaths,
+    work: Path,
+    bundle: Bundle,
+    uv_bin: Path,
+    render_jobs: int,
+    jp_font: str,
+) -> list[str]:
+    """仕上げの描画（render_scenes.py）を Docker コンテナの中で動かすコマンドを組み立てる。
+
+    モデルが書いた場面のコードを実行するためネットワークを切り、必要な読み取り専用パスだけを見せる。
+    """
+    ro_mounts = [
+        bundle.env_dir,
+        *venv_python_mounts(bundle.env_dir, sandbox.ro_mounts),
+        bundle.skill_dir,
+        uv_bin,
+    ]
+    inner_command = [
+        "python3",
+        str(bundle.skill_dir / "scripts" / "build" / "render_scenes.py"),
+        str(work),
+        "--jobs",
+        str(render_jobs),
+    ]
+    env = render_container_env(paths, bundle.env_dir, work / "materials", jp_font)
+    return docker_run_command(
+        sandbox,
+        container_name=container_name,
+        user=user,
+        network="none",
+        workdir=work,
+        rw_mounts=[paths.root],
+        ro_mounts=ro_mounts,
+        env=env,
+        inner_command=inner_command,
+    )
+
+
+def run_in_container(
+    command: Sequence[str],
+    *,
+    container_name: str | None,
+    stdout_path: Path,
+    stderr_path: Path | None = None,
+    time_limit_s: float | None = None,
+    cwd: Path | None = None,
+    env: Mapping[str, str] | None = None,
+    docker_bin: str = "docker",
+    popen: Callable[..., subprocess.Popen] = subprocess.Popen,
+    run_cmd: CommandRunner = subprocess.run,
+    grace_s: float = _KILL_GRACE_S,
+) -> tuple[int | None, bool, float]:
+    """コマンドを別セッションで動かし、時間切れや例外では docker kill とプロセスグループ停止を行う。
+
+    stderr_path が None のときは標準エラーを stdout_path へまとめて書く。
+    戻り値は (終了コード または 時間切れ時 None, 時間切れか, 経過秒)。
     """
     started = time.monotonic()
     timed_out = False
-    with (logs_dir / "claude.jsonl").open("w") as out, (logs_dir / "claude.stderr.txt").open("w") as err:
+    completed_normally = False
+    with contextlib.ExitStack() as stack:
+        out = stack.enter_context(stdout_path.open("w"))
+        err = stack.enter_context(stderr_path.open("w")) if stderr_path is not None else subprocess.STDOUT
         process = popen(
-            invocation.command,
+            list(command),
             cwd=cwd,
-            env=dict(env),
+            env=None if env is None else dict(env),
             stdin=subprocess.DEVNULL,
             stdout=out,
             stderr=err,
@@ -277,29 +513,120 @@ def run_claude(
         )
         try:
             process.wait(timeout=time_limit_s)
+            completed_normally = True
         except subprocess.TimeoutExpired:
             timed_out = True
-            log.warning("LLM の工程が上限 %s 秒を超えたので止める", time_limit_s)
+            log.warning("%s の実行が上限 %s 秒を超えたので止める", container_name or command[0], time_limit_s)
         finally:
-            _stop_process_group(process)
-    return {
-        "exit_code": None if timed_out else process.returncode,
-        "timed_out": timed_out,
-        "elapsed_s": round(time.monotonic() - started, 1),
-    }
+            if not completed_normally and container_name:
+                _kill_container(container_name, docker_bin=docker_bin, run_cmd=run_cmd)
+            _stop_process_group(process, grace_s=grace_s)
+    return (None if timed_out else process.returncode), timed_out, round(time.monotonic() - started, 1)
 
 
-def _stop_process_group(process: subprocess.Popen) -> None:
-    # 本体が終わっていても、残った子プロセス（manim など）を止めるためにセッション全体へ送る
-    for sig, wait_s in ((signal.SIGTERM, _KILL_GRACE_S), (signal.SIGKILL, None)):
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(process.pid, sig)
-        try:
-            process.wait(timeout=wait_s)
-            if sig == signal.SIGTERM:
-                return
-        except subprocess.TimeoutExpired:
-            continue
+def _kill_container(
+    container_name: str, *, docker_bin: str = "docker", run_cmd: CommandRunner = subprocess.run
+) -> None:
+    """時間切れや例外で止めた Docker コンテナを終了させる。既に止まっていても失敗にしない。"""
+    try:
+        run_cmd(
+            [docker_bin, "kill", container_name],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            stdin=subprocess.DEVNULL,
+            timeout=_DOCKER_KILL_TIMEOUT_S,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        log.warning("docker kill %s に失敗した: %s", container_name, exc)
+
+
+def run_claude(
+    command: Sequence[str],
+    logs_dir: Path,
+    time_limit_s: float,
+    *,
+    container_name: str | None = None,
+    docker_bin: str = "docker",
+    cwd: Path | None = None,
+    env: Mapping[str, str] | None = None,
+    popen: Callable[..., subprocess.Popen] = subprocess.Popen,
+    run_cmd: CommandRunner = subprocess.run,
+    grace_s: float = _KILL_GRACE_S,
+) -> dict[str, Any]:
+    """claude（Docker コンテナ内）を動かし、stream-json を logs/claude.jsonl へ書く。
+
+    時間の上限を超えた場合や例外・シグナルで中断した場合は、docker kill とホスト側のプロセスグループ停止を行う。
+    """
+    exit_code, timed_out, elapsed_s = run_in_container(
+        command,
+        container_name=container_name,
+        stdout_path=logs_dir / "claude.jsonl",
+        stderr_path=logs_dir / "claude.stderr.txt",
+        time_limit_s=time_limit_s,
+        cwd=cwd,
+        env=env,
+        docker_bin=docker_bin,
+        popen=popen,
+        run_cmd=run_cmd,
+        grace_s=grace_s,
+    )
+    return {"exit_code": exit_code, "timed_out": timed_out, "elapsed_s": elapsed_s}
+
+
+def _pgid_alive(pgid: int) -> bool:
+    """プロセスグループ pgid に生きているプロセスが1つ以上あるか。"""
+    if pgid <= 0 or pgid == os.getpgrp():
+        return False
+    try:
+        os.killpg(pgid, 0)
+        return True
+    except (ProcessLookupError, PermissionError):
+        return False
+
+
+def _signal_group(process: subprocess.Popen, sig: signal.Signals) -> None:
+    pgid = process.pid
+    if pgid > 0 and pgid != os.getpgrp():
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(pgid, sig)
+        return
+    # 別セッションで動いていない偽プロセスなどの場合は対象プロセスだけへ送る
+    if process.poll() is None:
+        if sig == signal.SIGTERM:
+            process.terminate()
+        else:
+            process.kill()
+
+
+def _stop_process_group(
+    process: subprocess.Popen,
+    *,
+    grace_s: float = _KILL_GRACE_S,
+    poll_interval_s: float = 0.05,
+) -> None:
+    """プロセスグループへ SIGTERM を送り、親と子プロセスがすべて終わるまで猶予を待ってから SIGKILL を送る。
+
+    親が先に終わってもグループ内に残った子プロセスがいれば、猶予の後にグループ全体へ SIGKILL を送る。
+    """
+    pgid = process.pid
+    if process.poll() is not None and not _pgid_alive(pgid):
+        return
+    _signal_group(process, signal.SIGTERM)
+    deadline = time.monotonic() + grace_s
+    while True:
+        if process.poll() is None:
+            remaining = deadline - time.monotonic()
+            if remaining > 0:
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    process.wait(timeout=min(remaining, poll_interval_s))
+        if process.poll() is not None and not _pgid_alive(pgid):
+            return
+        if time.monotonic() >= deadline:
+            break
+        time.sleep(min(poll_interval_s, max(0.0, deadline - time.monotonic())))
+    _signal_group(process, signal.SIGKILL)
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        process.wait(timeout=5)
 
 
 def fetch_metrics(base_url: str) -> dict[str, float]:
@@ -311,17 +638,33 @@ def fetch_metrics(base_url: str) -> dict[str, float]:
 
 def run_llm_stage(
     server: InferenceServer,
-    invocation: adapters.Invocation,
-    env: Mapping[str, str],
+    command: Sequence[str],
     paths: RunPaths,
     time_limit_s: float,
     *,
+    container_name: str | None = None,
+    docker_bin: str = "docker",
+    cwd: Path | None = None,
+    env: Mapping[str, str] | None = None,
     fetch: Callable[[str], dict[str, float]] = fetch_metrics,
     popen: Callable[..., subprocess.Popen] = subprocess.Popen,
+    run_cmd: CommandRunner = subprocess.run,
+    grace_s: float = _KILL_GRACE_S,
 ) -> dict[str, Any]:
     """LLM の工程を1回動かし、経過時間、llama-server の /metrics の前後差、stream-json の集計を返す。"""
     before = fetch(server.base_url)
-    outcome = run_claude(invocation, env, paths.video, paths.logs, time_limit_s, popen=popen)
+    outcome = run_claude(
+        command,
+        paths.logs,
+        time_limit_s,
+        container_name=container_name,
+        docker_bin=docker_bin,
+        cwd=cwd,
+        env=env,
+        popen=popen,
+        run_cmd=run_cmd,
+        grace_s=grace_s,
+    )
     try:
         server_tokens: dict[str, Any] | None = usage.server_token_usage(before, fetch(server.base_url))
     except httpx.HTTPError as exc:
@@ -391,10 +734,16 @@ def run_tts_stage(
     base_env: Mapping[str, str],
     uv_bin: Path,
     render_jobs: int,
+    sandbox: SandboxConfig,
+    short_id: str,
+    docker_user: str,
+    jp_font: str,
     run_cmd: CommandRunner = subprocess.run,
+    popen: Callable[..., subprocess.Popen] = subprocess.Popen,
     gpu_check: Callable[[str], None] = bench_cli._check_gpus_free,
+    grace_s: float = _KILL_GRACE_S,
 ) -> dict[str, Any]:
-    """1つの TTS で、<動画> の写しに音声を作り、1080p30 で描き、1本につないで品質を確かめる。
+    """1つの TTS で、<動画> の写しに音声を作り、1080p30 で描き（Docker 内）、1本につないで品質を確かめる。
 
     写しの render.env は消し、課題一式の Skill のスクリプトで作り直させる（PYTHONPATH を元の Skill へ向けるため）。
     """
@@ -417,8 +766,27 @@ def run_tts_stage(
         entry["reason"] = f"音声合成が終了コード {code} で終わった"
         return entry
 
-    command = ["python3", str(scripts / "render_scenes.py"), str(work), "--jobs", str(render_jobs)]
-    code, elapsed, _ = _run_logged(run_cmd, command, env, paths.logs / f"render-{tts_id}.log")
+    container_name = render_container_name(short_id, tts_id)
+    render_cmd = render_docker_command(
+        sandbox,
+        container_name=container_name,
+        user=docker_user,
+        paths=paths,
+        work=work,
+        bundle=bundle,
+        uv_bin=uv_bin,
+        render_jobs=render_jobs,
+        jp_font=jp_font,
+    )
+    code, _, elapsed = run_in_container(
+        render_cmd,
+        container_name=container_name,
+        stdout_path=paths.logs / f"render-{tts_id}.log",
+        docker_bin=sandbox.docker_bin,
+        popen=popen,
+        run_cmd=run_cmd,
+        grace_s=grace_s,
+    )
     entry["render"] = {"exit_code": code, "elapsed_s": elapsed}
 
     command = [str(uv_bin), "run", "--project", str(bundle.env_dir), "python", str(scripts / "build_video.py")]
@@ -499,17 +867,23 @@ def load_source_record(results_dir: Path, bench_id: str, run_id: str) -> RunReco
 @dataclass
 class Plan:
     cfg: Any
+    short_id: str
     run_id: str
     now: datetime
     bundle: Bundle
     paths: RunPaths
     topic: str
+    jp_font: str
     tts: list[dict[str, Any]]
     harness: dict[str, Any]
     harness_layout: inst.HarnessLayout
     node_dir: Path
     uv_bin: Path
     rclone_bin: Path
+    sandbox: SandboxConfig
+    docker_user: str
+    llm_container_name: str
+    llm_docker_command: list[str]
     server: InferenceServer
     window: int
     invocation: adapters.Invocation
@@ -565,8 +939,9 @@ def build_plan(
     window = harness_check.context_window(server_cfg["args"])
 
     topic = str(bench.topic)
+    jp_font = str(bench.jp_font)
     materials = paths.video / "materials"
-    env_values = bench_env(bundle.env_dir, materials, str(bench.jp_font))
+    env_values = bench_env(bundle.env_dir, materials, jp_font)
     prompt_template = bundle.prompt.read_text() if bundle.prompt.is_file() else "（prompt.md が無い）"
     prompt = render_prompt(
         prompt_template, video_dir=paths.video, materials_dir=materials, skill_dir=paths.skill, env_dir=bundle.env_dir
@@ -581,10 +956,25 @@ def build_plan(
         **invocation.env,
         **env_values,
     }
-    # 実行役の工程（検査、音声合成、描画、結合）は、TTS のモデルのキャッシュなどを使うため本物のホームのまま動かす
+    # 実行役のホスト工程（検査、音声合成、結合）は、TTS のモデルのキャッシュなどを使うため本物のホームのまま動かす
     runner_env = {**os.environ, **env_values, "PATH": f"{paths.bin}:{os.environ.get('PATH', '')}"}
 
     uv_bin = Path(bench.uv_bin).expanduser()
+    sandbox = resolve_sandbox_config(bench)
+    docker_user = current_docker_user()
+    container_name = llm_container_name(short_id)
+    llm_cmd = llm_docker_command(
+        sandbox,
+        container_name=container_name,
+        user=docker_user,
+        paths=paths,
+        bundle=bundle,
+        harness_prefix=layout.prefix,
+        node_dir=node_dir,
+        uv_bin=uv_bin,
+        env=claude_env,
+        inner_command=invocation.command,
+    )
     rclone_bin = Path(cfg.host.rclone_bin).expanduser()
     drive_config = Path(bench.drive_config).expanduser()
     folder_id = drive.read_folder_id(drive_config)
@@ -598,17 +988,23 @@ def build_plan(
     )
     return Plan(
         cfg=cfg,
+        short_id=short_id,
         run_id=run_id,
         now=started,
         bundle=bundle,
         paths=paths,
         topic=topic,
+        jp_font=jp_font,
         tts=tts,
         harness=harness,
         harness_layout=layout,
         node_dir=node_dir,
         uv_bin=uv_bin,
         rclone_bin=rclone_bin,
+        sandbox=sandbox,
+        docker_user=docker_user,
+        llm_container_name=container_name,
+        llm_docker_command=llm_cmd,
         server=server,
         window=window,
         invocation=invocation,
@@ -626,8 +1022,20 @@ def format_dry_run(plan: Plan) -> str:
     """dry-run で表示する、起動するコマンド、作業場所、TTS ごとの手順、Drive への転送の判断。フォルダ ID は出さない。"""
     cfg = plan.cfg
     missing = missing_bundle_parts(plan.bundle, plan.topic, [t["id"] for t in plan.tts], need_llm=not plan.skip_llm)
-    command = list(plan.invocation.command)
-    command[2] = f"<prompt.md を埋めた本文 {len(command[2])} 文字>"
+    masked_inner = list(plan.invocation.command)
+    masked_inner[2] = f"<prompt.md を埋めた本文 {len(masked_inner[2])} 文字>"
+    llm_display_cmd = llm_docker_command(
+        plan.sandbox,
+        container_name=plan.llm_container_name,
+        user=plan.docker_user,
+        paths=plan.paths,
+        bundle=plan.bundle,
+        harness_prefix=plan.harness_layout.prefix,
+        node_dir=plan.node_dir,
+        uv_bin=plan.uv_bin,
+        env=plan.claude_env,
+        inner_command=masked_inner,
+    )
     lines = [
         f"run_id: {plan.run_id}",
         f"作業場所: {plan.paths.root}",
@@ -642,18 +1050,27 @@ def format_dry_run(plan: Plan) -> str:
             " ".join(plan.server.command()),
             "",
             f"=== {HARNESS_ID} {plan.harness_layout.version}"
-            f"（cwd {plan.paths.video}、上限 {cfg.bench.llm_time_limit_s} 秒）===",
-            " ".join(command),
-            "env（足すもの）:",
-            *[f"  {k}={v}" for k, v in plan.claude_env.items()],
+            f"（Docker {plan.sandbox.image}、cwd {plan.paths.video}、上限 {cfg.bench.llm_time_limit_s} 秒）===",
+            shlex.join(llm_display_cmd),
         ]
     for tts in plan.tts:
         work = plan.paths.tts_video(tts["id"])
+        render_cmd = render_docker_command(
+            plan.sandbox,
+            container_name=render_container_name(plan.short_id, tts["id"]),
+            user=plan.docker_user,
+            paths=plan.paths,
+            work=work,
+            bundle=plan.bundle,
+            uv_bin=plan.uv_bin,
+            render_jobs=int(cfg.bench.render_jobs),
+            jp_font=plan.jp_font,
+        )
         lines += [
             "",
             f"=== TTS {tts['id']}（GPU {tts['cuda_visible_devices']}）===",
             f"CUDA_VISIBLE_DEVICES={tts['cuda_visible_devices']} bash {plan.bundle.synthesize(tts['id'])} {work}",
-            f"python3 {plan.bundle.skill_dir}/scripts/build/render_scenes.py {work} --jobs {cfg.bench.render_jobs}",
+            shlex.join(render_cmd),
             f"{plan.uv_bin} run --project {plan.bundle.env_dir} python "
             f"{plan.bundle.skill_dir}/scripts/build/build_video.py build {work}",
             f"Drive: {drive.video_file_name(cfg.weights.id, tts['id'])} "
@@ -667,7 +1084,7 @@ def format_dry_run(plan: Plan) -> str:
 
 
 def _preflight(plan: Plan) -> None:
-    """本番を止める前に、重み、ハーネス、課題一式、課題一式の版を確かめる。足りなければ記録を残さずに止める。"""
+    """本番を止める前に、重み、ハーネス、課題一式、版、uv、docker を確かめる。足りなければ記録を残さず止める。"""
     cfg = plan.cfg
     if not plan.skip_llm:
         bench_cli._require_weights_files(cfg.weights)
@@ -682,6 +1099,8 @@ def _preflight(plan: Plan) -> None:
         raise SystemExit(f"課題一式の bundle.json の sha256 が設定と違う: 設定 {expected}、実際 {actual}")
     if not plan.uv_bin.exists():
         raise SystemExit(f"uv が無い: {plan.uv_bin}")
+    if shutil.which(plan.sandbox.docker_bin) is None:
+        raise SystemExit(f"docker が無い: {plan.sandbox.docker_bin}")
 
 
 def _run_context(plan: Plan, environment: dict[str, Any]) -> RunContext:
@@ -721,6 +1140,7 @@ def run_manimbench(plan: Plan) -> RunRecord:
         "harness_version": plan.harness_layout.version,
         "bundle_json_sha256": sha256_file(plan.bundle.bundle_json),
         "bundle_version": json.loads(plan.bundle.bundle_json.read_text()).get("version"),
+        "sandbox_image": plan.sandbox.image,
         "run_dir": str(plan.paths.root),
     }
     ctx = _run_context(plan, environment)
@@ -731,7 +1151,9 @@ def run_manimbench(plan: Plan) -> RunRecord:
     pause = ProductionPause(cfg.host.production_services) if cfg.pause_production else contextlib.nullcontext()
     try:
         plan.paths.logs.mkdir(parents=True)
-        # モデルと実行役の工程（render_scenes.py は uv を名前で呼ぶ）に見せる uv。PATH の先頭に置く
+        # --skip-llm でも描画コンテナの HOME として使えるよう一時ホームを先に作る
+        plan.paths.home.mkdir(parents=True, exist_ok=True)
+        # モデルと描画コンテナ（render_scenes.py は uv を名前で呼ぶ）に見せる uv。PATH の先頭に置く
         plan.paths.bin.mkdir()
         (plan.paths.bin / "uv").symlink_to(plan.uv_bin)
         with lock.exclusive(cfg.host.lock_file), pause:
@@ -752,6 +1174,10 @@ def run_manimbench(plan: Plan) -> RunRecord:
                     base_env=plan.runner_env,
                     uv_bin=plan.uv_bin,
                     render_jobs=int(cfg.bench.render_jobs),
+                    sandbox=plan.sandbox,
+                    short_id=plan.short_id,
+                    docker_user=plan.docker_user,
+                    jp_font=plan.jp_font,
                     run_cmd=subprocess.run,
                 )
         _upload_all(plan, tts_entries)
@@ -787,7 +1213,12 @@ def _llm_stage(plan: Plan) -> tuple[dict[str, Any], dict[str, Any]]:
     try:
         plan.server.start()
         llm = run_llm_stage(
-            plan.server, plan.invocation, plan.claude_env, plan.paths, float(cfg.bench.llm_time_limit_s)
+            plan.server,
+            plan.llm_docker_command,
+            plan.paths,
+            float(cfg.bench.llm_time_limit_s),
+            container_name=plan.llm_container_name,
+            docker_bin=plan.sandbox.docker_bin,
         )
     finally:
         plan.server.stop()

@@ -4,11 +4,14 @@
 """
 
 import json
+import os
 import stat
 import subprocess
+import time
 from pathlib import Path
 
-from localbench.harness import adapters
+import pytest
+
 from localbench.manimbench import drive, outputs, runner, usage
 
 METRICS_BEFORE = """# HELP llamacpp:prompt_tokens_total Number of prompt tokens processed, excluding cached tokens
@@ -343,17 +346,349 @@ def test_prepare_workspace_ignores_pycache_and_pyc(tmp_path):
 
 
 def test_run_claude_stops_at_time_limit(tmp_path):
-    inv = adapters.Invocation(["sleep", "30"], {})
-    outcome = runner.run_claude(inv, {"PATH": "/usr/bin:/bin"}, tmp_path, tmp_path, time_limit_s=0.5)
+    outcome = runner.run_claude(
+        ["sleep", "30"],
+        tmp_path,
+        time_limit_s=0.5,
+        cwd=tmp_path,
+        env={"PATH": "/usr/bin:/bin"},
+        grace_s=0.2,
+    )
     assert outcome["timed_out"] is True and outcome["exit_code"] is None
     assert outcome["elapsed_s"] < 10
 
 
 def test_run_claude_records_exit_code(tmp_path):
-    inv = adapters.Invocation(["sh", "-c", 'echo \'{"type":"system"}\'; exit 3'], {})
-    outcome = runner.run_claude(inv, {"PATH": "/usr/bin:/bin"}, tmp_path, tmp_path, time_limit_s=10)
+    outcome = runner.run_claude(
+        ["sh", "-c", 'echo \'{"type":"system"}\'; exit 3'],
+        tmp_path,
+        time_limit_s=10,
+        cwd=tmp_path,
+        env={"PATH": "/usr/bin:/bin"},
+    )
     assert (outcome["timed_out"], outcome["exit_code"]) == (False, 3)
     assert (tmp_path / "claude.jsonl").read_text() == '{"type":"system"}\n'
+
+
+class _FakeProcess:
+    def __init__(self, returncode: int = 0, *, timeout: bool = False, interrupt: bool = False):
+        self.pid = -1
+        self.returncode = None if (timeout or interrupt) else returncode
+        self._timeout = timeout
+        self._interrupt = interrupt
+        self.terminated = False
+        self.killed = False
+
+    def poll(self):
+        return self.returncode
+
+    def wait(self, timeout=None):
+        if self._interrupt:
+            self._interrupt = False
+            raise KeyboardInterrupt()
+        if self._timeout:
+            self._timeout = False
+            raise subprocess.TimeoutExpired(["docker"], timeout or 1)
+        if self.returncode is None:
+            raise subprocess.TimeoutExpired(["docker"], timeout or 1)
+        return self.returncode
+
+    def terminate(self):
+        self.terminated = True
+
+    def kill(self):
+        self.killed = True
+        self.returncode = -9
+
+
+def test_run_claude_kills_docker_container_and_client_on_timeout(tmp_path):
+    kills = []
+    proc = _FakeProcess(timeout=True)
+
+    def fake_popen(command, **kwargs):
+        return proc
+
+    def fake_run(command, **kwargs):
+        kills.append(command)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    outcome = runner.run_claude(
+        ["docker", "run", "ubuntu:24.04", "claude"],
+        tmp_path,
+        time_limit_s=1.0,
+        container_name="localbench-manim-run42-llm",
+        popen=fake_popen,
+        run_cmd=fake_run,
+        grace_s=0.05,
+    )
+    assert outcome["timed_out"] is True and outcome["exit_code"] is None
+    assert kills == [["docker", "kill", "localbench-manim-run42-llm"]]
+    assert proc.terminated is True and proc.killed is True
+
+
+def test_run_claude_kills_docker_container_on_exception(tmp_path):
+    kills = []
+    proc = _FakeProcess(interrupt=True)
+
+    def fake_popen(command, **kwargs):
+        return proc
+
+    def fake_run(command, **kwargs):
+        kills.append(command)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    with pytest.raises(KeyboardInterrupt):
+        runner.run_claude(
+            ["docker", "run", "ubuntu:24.04", "claude"],
+            tmp_path,
+            time_limit_s=10.0,
+            container_name="localbench-manim-run42-llm",
+            popen=fake_popen,
+            run_cmd=fake_run,
+            grace_s=0.05,
+        )
+    assert kills == [["docker", "kill", "localbench-manim-run42-llm"]]
+    assert proc.terminated is True and proc.killed is True
+
+
+def test_run_claude_does_not_docker_kill_on_normal_exit(tmp_path):
+    kills = []
+    proc = _FakeProcess(returncode=0)
+
+    def fake_popen(command, **kwargs):
+        return proc
+
+    def fake_run(command, **kwargs):
+        kills.append(command)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    outcome = runner.run_claude(
+        ["docker", "run", "ubuntu:24.04", "claude"],
+        tmp_path,
+        time_limit_s=10.0,
+        container_name="localbench-manim-run42-llm",
+        popen=fake_popen,
+        run_cmd=fake_run,
+        grace_s=0.05,
+    )
+    assert outcome["timed_out"] is False and outcome["exit_code"] == 0
+    assert kills == []
+
+
+def test_stop_process_group_sigkills_surviving_child_even_after_parent_exits(tmp_path):
+    """親が SIGTERM で先に終了しても、SIGTERM を無視する子プロセスが猶予後に SIGKILL されることを確かめる。"""
+    pid_file = tmp_path / "child.pid"
+    script = (
+        f"sh -c 'trap \"\" TERM; echo $$ > {pid_file}; sleep 30' &\n"
+        f"while [ ! -s {pid_file} ]; do sleep 0.02; done\n"
+        "trap 'exit 0' TERM\n"
+        "sleep 30 &\n"
+        "wait $!\n"
+    )
+    proc = subprocess.Popen(
+        ["sh", "-c", script],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    deadline = time.monotonic() + 5.0
+    while not pid_file.is_file() or not pid_file.read_text().strip():
+        assert time.monotonic() < deadline, "子プロセスが PID を書かなかった"
+        time.sleep(0.02)
+    child_pid = int(pid_file.read_text().strip())
+    # 子プロセスが生きていることを確認してから停止する
+    os.kill(child_pid, 0)
+
+    runner._stop_process_group(proc, grace_s=0.3, poll_interval_s=0.02)
+    assert proc.poll() is not None
+    # SIGKILL の反映を少し待ってから、子プロセスが存在しないことを確認する
+    dead = False
+    for _ in range(50):
+        try:
+            os.kill(child_pid, 0)
+        except ProcessLookupError:
+            dead = True
+            break
+        time.sleep(0.02)
+    assert dead is True
+
+
+def test_venv_python_mounts_reads_pyvenv_cfg_and_skips_covered_paths(tmp_path):
+    env_dir = tmp_path / "env"
+    (env_dir / ".venv").mkdir(parents=True)
+    # 存在しないパスでも home から Python のルートディレクトリを求める
+    (env_dir / ".venv/pyvenv.cfg").write_text(
+        "home = /home/emma/.local/share/uv/python/cpython-3.12.13-linux-x86_64-gnu/bin\nversion_info = 3.12\n"
+    )
+    assert runner.venv_python_mounts(env_dir, [Path("/usr"), Path("/etc")]) == [
+        Path("/home/emma/.local/share/uv/python/cpython-3.12.13-linux-x86_64-gnu")
+    ]
+
+    # シンボリックリンクの場合はリンク自身と実体の両方を返す
+    uv_py = tmp_path / "uv/python"
+    real_py = uv_py / "cpython-3.12.13-linux-x86_64-gnu"
+    (real_py / "bin").mkdir(parents=True)
+    link_py = uv_py / "cpython-3.12-linux-x86_64-gnu"
+    link_py.symlink_to(real_py)
+    (env_dir / ".venv/pyvenv.cfg").write_text(f"home = {link_py}/bin\n")
+    assert runner.venv_python_mounts(env_dir, [Path("/usr"), Path("/etc")]) == [link_py, real_py.resolve()]
+
+    # /usr/bin は既に /usr の ro マウントに含まれるので追加しない
+    (env_dir / ".venv/pyvenv.cfg").write_text("home = /usr/bin\n")
+    assert runner.venv_python_mounts(env_dir, [Path("/usr"), Path("/etc")]) == []
+
+
+def test_docker_commands_isolate_llm_and_render_without_leaking_host_paths(tmp_path):
+    real_home = tmp_path / "home/emma"
+    bundle = runner.Bundle(real_home / ".local/share/localbench/manimbench")
+    (bundle.env_dir / ".venv").mkdir(parents=True)
+    py_root = real_home / ".local/share/uv/python/cpython-3.12.13-linux-x86_64-gnu"
+    (bundle.env_dir / ".venv/pyvenv.cfg").write_text(f"home = {py_root}/bin\n")
+    paths = runner.RunPaths(bundle.root / "runs/run42")
+    harness_prefix = real_home / ".local/share/localbench/harnesses/claude-code/2.1.353"
+    node_dir = real_home / ".local/share/localbench/harnesses/_runtimes/node-v24.24.0-linux-x64"
+    uv_bin = real_home / ".local/bin/uv"
+    sandbox = runner.SandboxConfig(
+        image="ubuntu:24.04",
+        ro_mounts=(Path("/usr"), Path("/etc")),
+        tmpfs_mounts=(real_home,),
+    )
+
+    llm_env = {
+        "HOME": str(paths.home),
+        "CLAUDE_CONFIG_DIR": str(paths.home / ".claude"),
+        "ANTHROPIC_BASE_URL": "http://127.0.0.1:9",
+    }
+    llm_cmd = runner.llm_docker_command(
+        sandbox,
+        container_name="localbench-manim-run42-llm",
+        user="1000:1000",
+        paths=paths,
+        bundle=bundle,
+        harness_prefix=harness_prefix,
+        node_dir=node_dir,
+        uv_bin=uv_bin,
+        env=llm_env,
+        inner_command=[str(harness_prefix / "node_modules/.bin/claude"), "-p", "本文"],
+    )
+    assert llm_cmd[:11] == [
+        "docker",
+        "run",
+        "--rm",
+        "--name",
+        "localbench-manim-run42-llm",
+        "--user",
+        "1000:1000",
+        "--network",
+        "host",
+        "-w",
+        str(paths.video),
+    ]
+    mounts = [llm_cmd[i + 1] for i, tok in enumerate(llm_cmd) if tok == "-v"]
+    tmpfs = [llm_cmd[i + 1] for i, tok in enumerate(llm_cmd) if tok == "--tmpfs"]
+    env_args = [llm_cmd[i + 1] for i, tok in enumerate(llm_cmd) if tok == "-e"]
+    assert tmpfs == [str(real_home)]
+    assert mounts == [
+        "/usr:/usr:ro",
+        "/etc:/etc:ro",
+        f"{paths.root}:{paths.root}",
+        f"{bundle.env_dir}:{bundle.env_dir}:ro",
+        f"{py_root}:{py_root}:ro",
+        f"{harness_prefix}:{harness_prefix}:ro",
+        f"{node_dir}:{node_dir}:ro",
+        f"{uv_bin}:{uv_bin}:ro",
+    ]
+    assert f"HOME={paths.home}" in env_args
+    assert f"CLAUDE_CONFIG_DIR={paths.home / '.claude'}" in env_args
+    assert "ANTHROPIC_BASE_URL=http://127.0.0.1:9" in env_args
+    assert llm_cmd[-4:] == ["ubuntu:24.04", str(harness_prefix / "node_modules/.bin/claude"), "-p", "本文"]
+    # drive.json、tts/、bundle の skill/、実ホーム本体や実 ~/.claude は -v マウントに入らない
+    assert not any("drive.json" in m for m in mounts)
+    assert not any("/tts" in m for m in mounts)
+    assert not any(str(bundle.skill_dir) in m for m in mounts)
+    assert not any(m.startswith(f"{real_home}:") for m in mounts)
+    assert not any(str(real_home / ".claude") in m for m in mounts)
+
+    work = paths.tts_video("irodori-v4.1-small")
+    render_cmd = runner.render_docker_command(
+        sandbox,
+        container_name="localbench-manim-run42-render-irodori-v4.1-small",
+        user="1000:1000",
+        paths=paths,
+        work=work,
+        bundle=bundle,
+        uv_bin=uv_bin,
+        render_jobs=8,
+        jp_font="Noto Sans CJK JP",
+    )
+    assert render_cmd[:11] == [
+        "docker",
+        "run",
+        "--rm",
+        "--name",
+        "localbench-manim-run42-render-irodori-v4.1-small",
+        "--user",
+        "1000:1000",
+        "--network",
+        "none",
+        "-w",
+        str(work),
+    ]
+    render_mounts = [render_cmd[i + 1] for i, tok in enumerate(render_cmd) if tok == "-v"]
+    render_tmpfs = [render_cmd[i + 1] for i, tok in enumerate(render_cmd) if tok == "--tmpfs"]
+    render_envs = [render_cmd[i + 1] for i, tok in enumerate(render_cmd) if tok == "-e"]
+    assert render_tmpfs == [str(real_home)]
+    assert render_mounts == [
+        "/usr:/usr:ro",
+        "/etc:/etc:ro",
+        f"{paths.root}:{paths.root}",
+        f"{bundle.env_dir}:{bundle.env_dir}:ro",
+        f"{py_root}:{py_root}:ro",
+        f"{bundle.skill_dir}:{bundle.skill_dir}:ro",
+        f"{uv_bin}:{uv_bin}:ro",
+    ]
+    assert f"HOME={paths.home}" in render_envs
+    assert f"MANIMBENCH_ENV={bundle.env_dir}" in render_envs
+    assert f"MANIMBENCH_MATERIALS={work / 'materials'}" in render_envs
+    assert "EXPLAINER_JP_FONT=Noto Sans CJK JP" in render_envs
+    assert render_cmd[-6:] == [
+        "ubuntu:24.04",
+        "python3",
+        str(bundle.skill_dir / "scripts/build/render_scenes.py"),
+        str(work),
+        "--jobs",
+        "8",
+    ]
+    assert not any("drive.json" in m for m in render_mounts)
+    assert not any("/tts" in m for m in render_mounts)
+    assert not any(str(harness_prefix) in m for m in render_mounts)
+    assert not any(m.startswith(f"{real_home}:") for m in render_mounts)
+
+
+def test_dry_run_prints_full_docker_commands_without_secret_folder_id(tmp_path):
+    bundle_dir = tmp_path / "bundle"
+    (bundle_dir / "env/.venv").mkdir(parents=True)
+    py_root = tmp_path / "uv-python/cpython-3.12"
+    (bundle_dir / "env/.venv/pyvenv.cfg").write_text(f"home = {py_root}/bin\n")
+    drive_cfg = tmp_path / "drive.json"
+    drive_cfg.write_text('{"folder_id": "SECRET-FOLDER-ID"}')
+    overrides = [
+        "weights=gemma4_26b_a4b_it_mxfp4",
+        "server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1",
+        f"bench.bundle_dir={bundle_dir}",
+        f"bench.drive_config={drive_cfg}",
+        f"host.rclone_bin={tmp_path / 'rclone'}",
+    ]
+    plan = runner.build_plan(overrides, None, skip_llm=None, server_factory=lambda *_: _FakeServer())
+    text = runner.format_dry_run(plan)
+    assert f"docker run --rm --name {plan.llm_container_name}" in text
+    assert f"docker run --rm --name localbench-manim-{plan.short_id}-render-irodori-v4.1-small" in text
+    assert "--user " in text
+    assert "-v /usr:/usr:ro -v /etc:/etc:ro" in text
+    assert f"-v {py_root}:{py_root}:ro" in text
+    assert "ubuntu:24.04" in text
+    assert "SECRET-FOLDER-ID" not in text
 
 
 def _tts_setup(tmp_path):
@@ -362,10 +697,11 @@ def _tts_setup(tmp_path):
     (source / "render.env").write_text("PYTHONPATH=/home/copy\n")
     paths = runner.RunPaths(tmp_path / "run1")
     paths.logs.mkdir(parents=True)
+    paths.home.mkdir(parents=True)
     return source, paths, runner.Bundle(tmp_path / "bundle")
 
 
-def _tts_kwargs(source, paths, bundle, run_cmd, gpus):
+def _tts_kwargs(source, paths, bundle, run_cmd, gpus, popen=None):
     return {
         "source_video": source,
         "paths": paths,
@@ -373,17 +709,27 @@ def _tts_kwargs(source, paths, bundle, run_cmd, gpus):
         "base_env": {"PATH": "/usr/bin"},
         "uv_bin": Path("/u/uv"),
         "render_jobs": 4,
+        "sandbox": runner.SandboxConfig(
+            image="ubuntu:24.04",
+            ro_mounts=(Path("/usr"), Path("/etc")),
+            tmpfs_mounts=(Path("/home/emma"),),
+        ),
+        "short_id": "run1",
+        "docker_user": "1000:1000",
+        "jp_font": "Noto Sans CJK JP",
         "run_cmd": run_cmd,
+        "popen": popen or (lambda command, **kwargs: _FakeProcess(returncode=0)),
         "gpu_check": gpus.append,
+        "grace_s": 0.05,
     }
 
 
 def test_run_tts_stage_makes_video_in_copy(tmp_path):
     source, paths, bundle = _tts_setup(tmp_path)
-    calls, gpus = [], []
+    calls, popen_calls, gpus = [], [], []
     work = paths.tts_video("tts-a")
 
-    def fake_run(command, env, **kwargs):
+    def fake_run(command, env=None, **kwargs):
         calls.append((command, env))
         if command[0] == "bash":
             return subprocess.CompletedProcess(command, 0, 'log\n{"tts_id": "tts-a", "n_cues": 4}\n', "")
@@ -395,8 +741,12 @@ def test_run_tts_stage_makes_video_in_copy(tmp_path):
             (work / "build/qa.json").write_text(json.dumps(qa))
         return subprocess.CompletedProcess(command, 0, "", "")
 
+    def fake_popen(command, **kwargs):
+        popen_calls.append(command)
+        return _FakeProcess(returncode=0)
+
     tts = {"id": "tts-a", "cuda_visible_devices": "1"}
-    entry = runner.run_tts_stage(tts, **_tts_kwargs(source, paths, bundle, fake_run, gpus))
+    entry = runner.run_tts_stage(tts, **_tts_kwargs(source, paths, bundle, fake_run, gpus, popen=fake_popen))
     assert entry["status"] == "ok"
     assert entry["synth"]["summary"] == {"tts_id": "tts-a", "n_cues": 4}
     assert entry["qa"] == {"passed": False, "failed_checks": ["av_diff"], "duration_s": 754.2}
@@ -406,7 +756,16 @@ def test_run_tts_stage_makes_video_in_copy(tmp_path):
     assert synth_command == ["bash", str(tmp_path / "bundle/tts/tts-a/synthesize.sh"), str(work)]
     assert synth_env["CUDA_VISIBLE_DEVICES"] == "1"
     assert synth_env["MANIMBENCH_MATERIALS"] == str(work / "materials")
-    assert calls[1][0][-3:] == [str(work), "--jobs", "4"]
+    assert len(popen_calls) == 1
+    assert popen_calls[0][:6] == ["docker", "run", "--rm", "--name", "localbench-manim-run1-render-tts-a", "--user"]
+    assert popen_calls[0][-6:] == [
+        "ubuntu:24.04",
+        "python3",
+        str(bundle.skill_dir / "scripts/build/render_scenes.py"),
+        str(work),
+        "--jobs",
+        "4",
+    ]
     # 写しの render.env は消し、元の video/ は変えない
     assert not (work / "render.env").exists()
     assert (source / "render.env").exists() and not (source / "build").exists()
@@ -416,7 +775,7 @@ def test_run_tts_stage_stops_when_synthesis_fails(tmp_path):
     source, paths, bundle = _tts_setup(tmp_path)
     calls = []
 
-    def fake_run(command, env, **kwargs):
+    def fake_run(command, env=None, **kwargs):
         calls.append(command)
         return subprocess.CompletedProcess(command, 2, "", "err")
 
@@ -425,6 +784,24 @@ def test_run_tts_stage_stops_when_synthesis_fails(tmp_path):
     )
     assert entry["status"] == "failed" and "終了コード 2" in entry["reason"]
     assert len(calls) == 1
+
+
+def test_run_tts_stage_kills_render_container_on_interrupt(tmp_path):
+    source, paths, bundle = _tts_setup(tmp_path)
+    calls = []
+    proc = _FakeProcess(interrupt=True)
+
+    def fake_run(command, env=None, **kwargs):
+        calls.append(command)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    with pytest.raises(KeyboardInterrupt):
+        runner.run_tts_stage(
+            {"id": "tts-a", "cuda_visible_devices": "0"},
+            **_tts_kwargs(source, paths, bundle, fake_run, [], popen=lambda *a, **kw: proc),
+        )
+    assert ["docker", "kill", "localbench-manim-run1-render-tts-a"] in calls
+    assert proc.terminated is True and proc.killed is True
 
 
 def _ctx():
@@ -485,20 +862,23 @@ def test_renderable_reason():
 class _FakeServer:
     base_url = "http://127.0.0.1:1"
 
+    def command(self):
+        return ["llama-server", "--port", "1"]
+
 
 def test_run_llm_stage_combines_time_tokens_and_stream(tmp_path):
     paths = runner.RunPaths(tmp_path)
     paths.video.mkdir()
     paths.logs.mkdir()
     line = _assistant(_tool("t1", "Agent")).replace("'", "")
-    inv = adapters.Invocation(["sh", "-c", f"echo '{line}'"], {})
     pages = iter([METRICS_BEFORE, METRICS_AFTER])
     llm = runner.run_llm_stage(
         _FakeServer(),
-        inv,
-        {"PATH": "/usr/bin:/bin"},
+        ["sh", "-c", f"echo '{line}'"],
         paths,
         10,
+        cwd=paths.video,
+        env={"PATH": "/usr/bin:/bin"},
         fetch=lambda url: usage.parse_prometheus_counters(next(pages)),
     )
     assert llm["completed"] is True and llm["exit_code"] == 0
