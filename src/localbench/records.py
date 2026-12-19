@@ -32,6 +32,8 @@ class RunRecord:
     # Hydra が確定させた設定の全体（再実行用の控え）
     config: dict[str, Any] = field(default_factory=dict)
     error: str | None = None
+    # コードベンチで使ったハーネス（conf/harness/ の id）。速度ベンチなどでは None
+    harness_id: str | None = None
 
 
 def save_record(record: RunRecord, results_dir: Path) -> Path:

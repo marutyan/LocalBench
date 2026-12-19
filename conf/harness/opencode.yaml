@@ -1,0 +1,10 @@
+# OpenAI 互換の接続先を指定できるオープンソースのコーディングエージェント。
+id: opencode
+name: opencode
+homepage: https://opencode.ai
+api: openai-chat
+connect: 設定ファイルの provider に OpenAI 互換の baseURL を書く（要確認）
+install: 要確認
+headless_command: null
+status: not_installed
+notes: null

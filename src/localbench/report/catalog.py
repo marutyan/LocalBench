@@ -108,3 +108,34 @@ def load_servers(conf_dir: Path) -> list[ServerInfo]:
             )
         )
     return servers
+
+
+# README に出すハーネスの情報。conf/harness/*.yaml の1ファイルに対応する
+@dataclass(frozen=True)
+class HarnessInfo:
+    id: str
+    name: str
+    homepage: str
+    api: str
+    connect: str
+    status: str
+    rel_path: str
+
+
+def load_harnesses(conf_dir: Path) -> list[HarnessInfo]:
+    """conf/harness/*.yaml をすべて読む。"""
+    harnesses = []
+    for path in sorted((conf_dir / "harness").glob("*.yaml")):
+        data = OmegaConf.to_container(OmegaConf.load(path), resolve=True)
+        harnesses.append(
+            HarnessInfo(
+                id=data["id"],
+                name=data["name"],
+                homepage=data["homepage"],
+                api=data["api"],
+                connect=data["connect"],
+                status=data["status"],
+                rel_path=str(path.relative_to(conf_dir.parent)),
+            )
+        )
+    return harnesses

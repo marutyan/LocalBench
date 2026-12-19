@@ -1,0 +1,8 @@
+# 自分のリポジトリ（paperapp、paperbot）で過去に merge した変更から作る課題（未実装）。
+# paperapp は private なので、課題の中身はこのリポジトリに置かず、emma 上で実行時に作る。
+id: code-own-tasks
+kind: code
+suite: own-tasks
+n_tasks: 20
+task_ids: null
+timeout_min_per_task: 30

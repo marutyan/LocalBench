@@ -12,7 +12,7 @@ from omegaconf import OmegaConf
 
 from localbench.records import load_records
 from localbench.report import tables
-from localbench.report.catalog import load_base_models, load_servers, load_weights
+from localbench.report.catalog import load_base_models, load_harnesses, load_servers, load_weights
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 # README の中で自動生成する範囲。この2行の間は手で編集しない
@@ -28,6 +28,8 @@ def render(repo_root: Path) -> str:
     weights = load_weights(conf_dir)
     weights_by_id = {w.id: w for w in weights}
     servers = load_servers(conf_dir)
+    servers_by_id = {s.id: s for s in servers}
+    harnesses = load_harnesses(conf_dir)
     rows = tables.group_by_config(load_records(repo_root / "results"))
     head = report_cfg["headline_speed"]
     sections = [
@@ -36,9 +38,22 @@ def render(repo_root: Path) -> str:
         f"速度の列は入力 {head['input_tokens']} トークン・同時実行 {head['concurrency']} の中央値。"
         "公称の列は量子化前の元モデルについて配布元が発表した値で、ここで測った値ではない。",
         "",
-        tables.leaderboard(rows, weights_by_id, {s.id: s for s in servers}, base_models, report_cfg)
+        tables.leaderboard(rows, weights_by_id, servers_by_id, base_models, report_cfg)
         if rows
         else "まだ計測していない。",
+        "",
+        "### コーディングエージェント",
+        "",
+        "ハーネスにローカルの LLM を積み、コードの課題を解かせた成績。1行が「重み × 推論サーバ設定 × ハーネス」。"
+        "合格率は課題のテストの合否で決める。まだ測っていない構成は空欄。",
+        "",
+        tables.coding_table(rows, weights_by_id, servers_by_id, {h.id: h for h in harnesses}, report_cfg)
+        if rows
+        else "まだ計測していない。",
+        "",
+        "評価するハーネス:",
+        "",
+        tables.harness_table(harnesses),
         "",
         "### 推論サーバ設定",
         "",

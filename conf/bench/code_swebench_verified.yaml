@@ -1,0 +1,8 @@
+# SWE-bench Verified の一部をハーネスに解かせ、テストの合否で採点する（未実装）。
+id: code-swebench-verified
+kind: code
+suite: swebench-verified
+# 問題の選び方は実装時に決め、選んだ問題の ID をここに固定する
+n_tasks: 20
+task_ids: null
+timeout_min_per_task: 30

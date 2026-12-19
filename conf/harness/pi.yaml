@@ -1,0 +1,11 @@
+# Mario Zechner 作の小さなコーディングエージェント。道具は read / write / edit / bash の4つだけ。
+id: pi
+name: pi
+homepage: https://github.com/earendil-works/pi
+api: openai-chat
+connect: ~/.pi/agent/models.json にローカルの接続先を登録する
+# 旧パッケージ @mariozechner/pi-coding-agent は非推奨。現在は @earendil-works の名前で配布されている（正確なパッケージ名は要確認）
+install: 要確認
+headless_command: null
+status: not_installed
+notes: 推論モデルへ developer ロールを送るため、対応しないサーバでは compat 設定が要ることがある。

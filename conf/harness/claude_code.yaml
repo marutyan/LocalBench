@@ -1,0 +1,14 @@
+# Claude Code をローカルの llama-server へつなぐ。llama.cpp は Anthropic Messages API（/v1/messages）を持つ。
+id: claude-code
+name: Claude Code
+homepage: https://docs.anthropic.com/en/docs/claude-code
+# 推論サーバへつなぐ API の形: anthropic-messages / openai-responses / openai-chat
+api: anthropic-messages
+# ローカルの接続先の渡し方（調べて分かった範囲）
+connect: 環境変数 ANTHROPIC_BASE_URL に llama-server の URL（/v1 を付けない）、ANTHROPIC_AUTH_TOKEN に空でない任意の値
+install: npm install -g @anthropic-ai/claude-code
+# 対話画面なしで1課題を実行するコマンド。確かめてから書く
+headless_command: null
+# not_installed: emma に未導入 / installed: 導入済み / connected: ローカル接続を確認済み / measured: 計測済み
+status: not_installed
+notes: 接続先はプロセス全体で1つ。Claude/Codex の「実行部隊」として使う場合は、別プロセスとして起動する。

@@ -6,6 +6,13 @@ composite_weights:
   paperapp: 1
   paperbot: 1
 
+# コーディングエージェントの表に出すコードベンチ。キーは conf/bench/*.yaml の id。
+# 総合の「code」は、全ベンチがそろったハーネスのうち合格率の平均が最も高いものの値を使う
+code_benches:
+  - {id: code-swebench-verified, label: "SWE-bench Verified"}
+  - {id: code-terminal-bench, label: "Terminal-Bench"}
+  - {id: code-own-tasks, label: "自前課題"}
+
 # 主表に出す速度の代表条件（Artificial Analysis の見出しの値に相当）
 headline_speed:
   input_tokens: 4096

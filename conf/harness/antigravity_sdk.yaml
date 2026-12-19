@@ -1,0 +1,10 @@
+# Antigravity の公式 SDK でローカルの推論サーバを使う。公式 CLI（agy）にはローカル接続の設定が無い。
+id: antigravity-sdk
+name: Antigravity SDK
+homepage: https://antigravity.google/docs/sdk/local-models/
+api: openai-chat
+connect: LocalOpenAIAgentConfig(base_url=..., model=...)
+install: pip install google-antigravity
+headless_command: null
+status: not_installed
+notes: CLI をローカルへつなぐ非公式の gateway もあるが、認証の周りに割り込むため使わない。

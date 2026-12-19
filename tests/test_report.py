@@ -17,7 +17,7 @@ REPORT_CFG = {
 }
 
 
-def _record(weights_id, bench, metrics, created_at="2026-12-19T00:00:00+09:00", status="ok"):
+def _record(weights_id, bench, metrics, created_at="2026-12-19T00:00:00+09:00", status="ok", harness=None):
     return RunRecord(
         run_id=f"{weights_id}-{bench}-{created_at}",
         created_at=created_at,
@@ -30,6 +30,7 @@ def _record(weights_id, bench, metrics, created_at="2026-12-19T00:00:00+09:00", 
         host_id="emma",
         production_paused=True,
         metrics=metrics,
+        harness_id=harness,
     )
 
 
@@ -66,12 +67,46 @@ def test_group_keeps_latest_ok_record_per_bench():
     assert rows[0].latest["speed"].metrics["points"][0]["decode_tps"] == 20.0
 
 
+CODE_IDS = ["code-a", "code-b"]
+
+
+def _code(harness, bench, passed, total=20):
+    return _record("a", bench, {"pass_rate": passed / total, "passed": passed, "total": total}, harness=harness)
+
+
+def test_code_score_uses_best_harness_with_all_code_benches():
+    rows = tables.group_by_config(
+        [
+            _code("h1", "code-a", 10),
+            _code("h1", "code-b", 14),  # 平均 60%
+            _code("h2", "code-a", 20),  # code-b が無いので比較に使わない
+        ]
+    )
+    assert tables.code_score(rows[0], CODE_IDS) == pytest.approx(60)
+
+
 def test_composite_requires_all_scores():
-    full = [_record("a", b, {"score": s}) for b, s in [("code", 60), ("paperapp", 90), ("paperbot", 30)]]
+    full = [
+        _code("h1", "code-a", 12),
+        _code("h1", "code-b", 12),
+        _record("a", "paperapp", {"score": 90}),
+        _record("a", "paperbot", {"score": 30}),
+    ]
     row = tables.group_by_config(full)[0]
-    assert tables.composite_score(row, REPORT_CFG["composite_weights"]) == pytest.approx(60)
-    partial = tables.group_by_config(full[:2])[0]
-    assert tables.composite_score(partial, REPORT_CFG["composite_weights"]) is None
+    assert tables.composite_score(row, REPORT_CFG["composite_weights"], CODE_IDS) == pytest.approx(60)
+    partial = tables.group_by_config(full[:3])[0]
+    assert tables.composite_score(partial, REPORT_CFG["composite_weights"], CODE_IDS) is None
+
+
+def test_coding_table_shows_unmeasured_configs_as_blank_and_one_row_per_harness():
+    cfg = {**REPORT_CFG, "code_benches": [{"id": "code-a", "label": "A"}, {"id": "code-b", "label": "B"}]}
+    unmeasured = tables.group_by_config([_record("x", "speed", _speed(50.0))])
+    text = tables.coding_table(unmeasured, {}, {}, {}, cfg)
+    assert text.splitlines()[2].startswith("| `x` |") and "| — | — | — |" in text
+    measured = tables.group_by_config([_code("h1", "code-a", 10), _code("h2", "code-a", 5)])
+    lines = tables.coding_table(measured, {}, {}, {}, cfg).splitlines()
+    assert len(lines) == 4
+    assert "50% (10/20)" in lines[2] and "25% (5/20)" in lines[3]
 
 
 def test_leaderboard_orders_by_decode_when_no_composite_and_shows_published():

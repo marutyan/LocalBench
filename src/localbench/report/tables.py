@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from localbench.records import RunRecord
-from localbench.report.catalog import ServerInfo, WeightsInfo
+from localbench.report.catalog import HarnessInfo, ServerInfo, WeightsInfo
 
 _NA = "—"
 _LOCATION_LABEL = {"local": "ローカル", "gdrive": "GDrive"}
@@ -20,8 +20,15 @@ _STATUS_LABEL = {
     "rejected": "不採用",
     "baseline": "基準",
 }
-# 用途・コードの採点ベンチ。metrics["score"]（0〜100）を総合の材料にする
-_SCORE_BENCHES = ("code", "paperapp", "paperbot")
+# ハーネスの状態の表示名
+_HARNESS_STATUS_LABEL = {
+    "not_installed": "未導入",
+    "installed": "導入済み",
+    "connected": "接続確認済み",
+    "measured": "計測済み",
+}
+# 主表に並べる採点の列。code はコードベンチの合格率、それ以外は metrics["score"]（0〜100）
+_SCORE_COLUMNS = ("code", "paperapp", "paperbot")
 
 
 # 表の1行にあたる構成（重み × 推論サーバ設定）と、そのベンチごとの最新の成功記録
@@ -29,7 +36,10 @@ _SCORE_BENCHES = ("code", "paperapp", "paperbot")
 class ConfigRow:
     weights_id: str
     server_id: str
+    # ハーネスを使わないベンチ（速度、paperapp など）の、ベンチ id ごとの最新の記録
     latest: dict[str, RunRecord] = field(default_factory=dict)
+    # コードベンチの、(ハーネス id, ベンチ id) ごとの最新の記録
+    code: dict[tuple[str, str], RunRecord] = field(default_factory=dict)
 
 
 def group_by_config(records: Sequence[RunRecord]) -> list[ConfigRow]:
@@ -40,9 +50,12 @@ def group_by_config(records: Sequence[RunRecord]) -> list[ConfigRow]:
             continue
         key = (record.weights_id, record.server_id)
         row = rows.setdefault(key, ConfigRow(*key))
-        current = row.latest.get(record.bench_id)
+        store, slot = (
+            (row.code, (record.harness_id, record.bench_id)) if record.harness_id else (row.latest, record.bench_id)
+        )
+        current = store.get(slot)
         if current is None or record.created_at > current.created_at:
-            row.latest[record.bench_id] = record
+            store[slot] = record
     return list(rows.values())
 
 
@@ -59,9 +72,30 @@ def _score(row: ConfigRow, bench: str) -> float | None:
     return record.metrics.get("score") if record else None
 
 
-def composite_score(row: ConfigRow, weights: Mapping[str, float]) -> float | None:
-    """採点ベンチの重み付き平均。1つでも欠けていれば、比較を誤らせないよう None を返す。"""
-    scores = {bench: _score(row, bench) for bench in weights}
+def _harness_pass_rates(row: ConfigRow, harness_id: str, code_bench_ids: Sequence[str]) -> list[float | None]:
+    # 合格率は 0〜1。そのハーネスで未計測のベンチは None
+    records = [row.code.get((harness_id, b)) for b in code_bench_ids]
+    return [r.metrics.get("pass_rate") if r else None for r in records]
+
+
+def code_score(row: ConfigRow, code_bench_ids: Sequence[str]) -> float | None:
+    """全コードベンチがそろったハーネスのうち、合格率の平均（0〜100）が最も高いものの値を返す。"""
+    best = None
+    for harness_id in sorted({h for h, _ in row.code}):
+        rates = _harness_pass_rates(row, harness_id, code_bench_ids)
+        if code_bench_ids and all(r is not None for r in rates):
+            mean = 100 * sum(rates) / len(rates)
+            best = mean if best is None else max(best, mean)
+    return best
+
+
+def _column_score(row: ConfigRow, column: str, code_bench_ids: Sequence[str]) -> float | None:
+    return code_score(row, code_bench_ids) if column == "code" else _score(row, column)
+
+
+def composite_score(row: ConfigRow, weights: Mapping[str, float], code_bench_ids: Sequence[str] = ()) -> float | None:
+    """採点の重み付き平均。1つでも欠けていれば、比較を誤らせないよう None を返す。"""
+    scores = {column: _column_score(row, column, code_bench_ids) for column in weights}
     if any(v is None for v in scores.values()):
         return None
     total = sum(weights.values())
@@ -106,15 +140,16 @@ def leaderboard(
     """主表（総合ランキング）を作る。総合の降順、同点や総合なしは decode の速い順に並べる。"""
     head = report_cfg["headline_speed"]
     pub_cols = report_cfg["published_columns"]
+    code_ids = [b["id"] for b in report_cfg.get("code_benches", [])]
     entries = []
     for row in rows:
         point = _speed_point(row, head["input_tokens"], head["concurrency"]) or {}
-        entries.append((composite_score(row, report_cfg["composite_weights"]), point, row))
+        entries.append((composite_score(row, report_cfg["composite_weights"], code_ids), point, row))
     entries.sort(key=lambda e: (e[0] is None, -(e[0] or 0), -(e[1].get("decode_tps") or 0)))
 
     header = (
         ["#", "モデル", "量子化", "サイズ", "置き場", "推論サーバ", "総合"]
-        + list(_SCORE_BENCHES)
+        + list(_SCORE_COLUMNS)
         + ["prefill tok/s", "decode tok/s", "最初のトークン (s)"]
         + [f"公称 {c['label']}" for c in pub_cols]
     )
@@ -131,7 +166,7 @@ def leaderboard(
             _LOCATION_LABEL.get(info.location, info.location) if info else _NA,
             _server_cell(servers.get(row.server_id), row.server_id),
             _fmt(composite),
-            *[_fmt(_score(row, b)) for b in _SCORE_BENCHES],
+            *[_fmt(_column_score(row, c, code_ids)) for c in _SCORE_COLUMNS],
             _fmt(point.get("prefill_tps")),
             _fmt(point.get("decode_tps")),
             _fmt(point.get("ttft_s"), 2),
@@ -262,5 +297,81 @@ def servers_table(servers: Sequence[ServerInfo], weights: Mapping[str, WeightsIn
             f"| [{server.name}]({server.rel_path}) | {_STATUS_LABEL.get(server.status, server.status)} | "
             f"`{server.engine_id}` | {targets} | `{_args_summary(server.args)}` | {server.decided_on or _NA} | "
             f"{summary} {_report_link(server.report)} |"
+        )
+    return "\n".join(lines)
+
+
+def _pass_cell(record: RunRecord | None) -> str:
+    if record is None:
+        return _NA
+    m = record.metrics
+    return f"{100 * m['pass_rate']:.0f}% ({m['passed']}/{m['total']})"
+
+
+def _mean_metric(records: Sequence[RunRecord], key: str) -> float | None:
+    values = [r.metrics[key] for r in records if r.metrics.get(key) is not None]
+    return sum(values) / len(values) if values else None
+
+
+def coding_table(
+    rows: Sequence[ConfigRow],
+    weights: Mapping[str, WeightsInfo],
+    servers: Mapping[str, ServerInfo],
+    harnesses: Mapping[str, HarnessInfo],
+    report_cfg: Mapping[str, Any],
+) -> str:
+    """コーディングエージェントとしての成績。1行が「重み × 推論サーバ設定 × ハーネス」。
+
+    まだコードベンチを測っていない構成も1行出し、ハーネスと成績を空欄にする。
+    """
+    benches = report_cfg.get("code_benches", [])
+    head = report_cfg["headline_speed"]
+    header = [
+        "重み",
+        "量子化",
+        "推論サーバ",
+        "ハーネス",
+        *[f"{b['label']} 合格率" for b in benches],
+        "1課題の時間 (分)",
+        "ツール呼び出し失敗率",
+        "decode tok/s",
+    ]
+    lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+    for row in rows:
+        info = weights.get(row.weights_id)
+        point = _speed_point(row, head["input_tokens"], head["concurrency"]) or {}
+        prefix = [
+            f"`{row.weights_id}`",
+            info.quant if info else _NA,
+            _server_cell(servers.get(row.server_id), row.server_id),
+        ]
+        harness_ids = sorted({h for h, _ in row.code}) or [None]
+        for harness_id in harness_ids:
+            records = [row.code.get((harness_id, b["id"])) for b in benches] if harness_id else []
+            measured = [r for r in records if r is not None]
+            harness = harnesses.get(harness_id) if harness_id else None
+            tool_errors = _mean_metric(measured, "tool_error_rate")
+            cells = [
+                *prefix,
+                f"[{harness.name}]({harness.rel_path})" if harness else (f"`{harness_id}`" if harness_id else _NA),
+                *([_pass_cell(r) for r in records] if harness_id else [_NA] * len(benches)),
+                _fmt(_mean_metric(measured, "time_per_task_min")),
+                f"{100 * tool_errors:.1f}%" if tool_errors is not None else _NA,
+                _fmt(point.get("decode_tps")),
+            ]
+            lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
+def harness_table(harnesses: Sequence[HarnessInfo]) -> str:
+    """評価するハーネスの一覧と、ローカルの推論サーバへのつなぎ方。"""
+    lines = [
+        "| ハーネス | 接続する API | ローカルへのつなぎ方 | 状態 | 設定 |",
+        "|---|---|---|---|---|",
+    ]
+    for h in harnesses:
+        lines.append(
+            f"| [{h.name}]({h.homepage}) | `{h.api}` | {h.connect} | "
+            f"{_HARNESS_STATUS_LABEL.get(h.status, h.status)} | [設定]({h.rel_path}) |"
         )
     return "\n".join(lines)

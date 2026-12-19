@@ -1,0 +1,7 @@
+# Terminal-Bench の一部をハーネスに解かせ、検証スクリプトの合否で採点する（未実装。版は実装時に決める）。
+id: code-terminal-bench
+kind: code
+suite: terminal-bench
+n_tasks: 20
+task_ids: null
+timeout_min_per_task: 30

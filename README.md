@@ -69,6 +69,26 @@ uv run localbench-models evict gemma4-26b-a4b-it-ud-iq4_xs --yes
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | [Gemma 4 26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it)（配布元不明） | MXFP4 | 14.0 GB | ローカル | [llama.cpp MXFP4・16並列・KV q4_0](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_np16.yaml)（本番） | — | — | — | — | 8175.7 | 179.4 | 0.53 | 77.1 | 82.3 | 8.7 | — | 82.6 |
 
+### コーディングエージェント
+
+ハーネスにローカルの LLM を積み、コードの課題を解かせた成績。1行が「重み × 推論サーバ設定 × ハーネス」。合格率は課題のテストの合否で決める。まだ測っていない構成は空欄。
+
+| 重み | 量子化 | 推論サーバ | ハーネス | SWE-bench Verified 合格率 | Terminal-Bench 合格率 | 自前課題 合格率 | 1課題の時間 (分) | ツール呼び出し失敗率 | decode tok/s |
+|---|---|---|---|---|---|---|---|---|---|
+| `gemma4-26b-a4b-it-mxfp4` | MXFP4 | [llama.cpp MXFP4・16並列・KV q4_0](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_np16.yaml)（本番） | — | — | — | — | — | — | 179.4 |
+
+評価するハーネス:
+
+| ハーネス | 接続する API | ローカルへのつなぎ方 | 状態 | 設定 |
+|---|---|---|---|---|
+| [Antigravity SDK](https://antigravity.google/docs/sdk/local-models/) | `openai-chat` | LocalOpenAIAgentConfig(base_url=..., model=...) | 未導入 | [設定](conf/harness/antigravity_sdk.yaml) |
+| [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | `anthropic-messages` | 環境変数 ANTHROPIC_BASE_URL に llama-server の URL（/v1 を付けない）、ANTHROPIC_AUTH_TOKEN に空でない任意の値 | 未導入 | [設定](conf/harness/claude_code.yaml) |
+| [Codex CLI](https://developers.openai.com/codex) | `openai-responses` | config.toml の [model_providers.<名前>] に base_url を書き、プロファイルで選ぶ（--oss の標準は Ollama と LM Studio だけ） | 未導入 | [設定](conf/harness/codex.yaml) |
+| [DeepSeek Harness](https://thenewstack.io/deepseek-harness-open-source-plugins/) | `openai-chat` | 要確認（ローカルの OpenAI 互換の接続先で動かせるか未確認） | 未導入 | [設定](conf/harness/deepseek_harness.yaml) |
+| [mini-SWE-agent](https://github.com/SWE-agent/mini-swe-agent) | `openai-chat` | 要確認 | 未導入 | [設定](conf/harness/mini_swe_agent.yaml) |
+| [opencode](https://opencode.ai) | `openai-chat` | 設定ファイルの provider に OpenAI 互換の baseURL を書く（要確認） | 未導入 | [設定](conf/harness/opencode.yaml) |
+| [pi](https://github.com/earendil-works/pi) | `openai-chat` | ~/.pi/agent/models.json にローカルの接続先を登録する | 未導入 | [設定](conf/harness/pi.yaml) |
+
 ### 推論サーバ設定
 
 モデルごとに調整した推論サーバの起動設定。設定名から conf/server/ の設定ファイルへ飛べる。試して不採用になった手法も、経緯を残すために載せている。
