@@ -11,3 +11,5 @@ kwargs:
   max_tokens: "{max_output}"
 env:
   OPENAI_API_KEY: sk-local
+  # 利用統計を止める（空でない値で無効になる）
+  DSH_TELEMETRY_DISABLED: "1"

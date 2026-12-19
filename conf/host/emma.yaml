@@ -32,6 +32,9 @@ lock_file: ~/.local/share/localbench/run.lock
 harbor_home: ~/.local/share/localbench/harbor/home
 # Harbor のジョブ出力先（harbor_home の外に分け、結果の保存と整理を簡単にする）
 harbor_jobs_dir: ~/.local/share/localbench/harbor/jobs
+# 本計測の前に課題名を照合するため、digest で固定したデータセットの課題定義を取得しておく場所
+# （<ここ>/<名前>@sha256-<digest>/<名前>/<課題>/task.toml。harbor datasets download --export の形式）
+harbor_datasets_dir: ~/.local/share/localbench/harbor/datasets
 # Docker の認証設定（イメージ取得の認証だけ元の場所を使う）
 docker_config: /home/emma/.docker
 # 課題コンテナから llama-server へ届く Docker bridge のアドレス（0.0.0.0 は tailscale へ開くため使わない）

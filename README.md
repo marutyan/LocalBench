@@ -59,9 +59,15 @@ uv run localbench-code run claude-code -o bench=code_swebench_verified \
   -o server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1 --limit 1 --dry-run
 
 # emma で: Harbor でコードベンチを実行する（本番サービスを止め、172.17.0.1:18181 で推論サーバを立て、終わったら戻す）。
-# task_ids が未設定のベンチは --limit N が必須。各ジョブの結果は results/<ベンチ>/ へ自動で取り込まれる
+# 先に task_ids が固定したデータセットの課題名と一致するかを確かめ、一致しなければ始めない。
+# 各ジョブの結果は results/<ベンチ>/ へ自動で取り込まれる。--limit を付けた実行は試走（status: trial）、
+# Harbor の異常終了や予定した課題との不一致は未完了（status: incomplete）として残り、表には出ない
 uv run localbench-code run claude-code codex -o bench=code_swebench_verified \
-  -o server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1 --limit 1
+  -o server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1
+
+# emma で: 中断した実行を同じジョブディレクトリから続ける（実行 ID はジョブ名の先頭、例: 20261220T010203-a1b2c3）
+uv run localbench-code run claude-code -o bench=code_swebench_verified \
+  -o server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1 --resume <実行ID>
 
 # どこでも: results/ から下の一覧表を作り直す
 uv run localbench-report

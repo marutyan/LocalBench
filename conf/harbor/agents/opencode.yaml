@@ -20,3 +20,5 @@ kwargs:
               output: "{max_output}"
 env:
   OPENAI_API_KEY: sk-local
+  # 自動更新の確認を止める
+  OPENCODE_DISABLE_AUTOUPDATE: "1"

@@ -14,10 +14,11 @@ import shlex
 import signal
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from localbench.cli import _raise_on_signal
-from localbench.codebench.harbor_results import import_harbor_job
-from localbench.codebench.runner import HarborJobOutcome, run_codebench
+from localbench.codebench.harbor_results import STATUS_INCOMPLETE, import_harbor_job, load_harbor_job_config
+from localbench.codebench.runner import HarborJobContext, HarborJobOutcome, run_codebench
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -62,23 +63,48 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="本番停止や実行は行わず、組み立てたコマンドと環境変数を表示する",
     )
+    run_parser.add_argument(
+        "--resume",
+        metavar="RUN_ID",
+        default=None,
+        help="中断した実行の ID（ジョブ名の先頭）を指定し、同名のジョブディレクトリから続きを実行する",
+    )
     return parser
 
 
-def import_job_into_results(
-    job_dir: Path, weights_id: str, server_id: str, engine_id: str, bench_id: str, harness_id: str
-) -> None:
-    """Harbor のジョブ1つを集計し、LocalBench の記録として results/<ベンチ>/ へ保存する。"""
-    _, path = import_harbor_job(
-        job_dir,
+def import_job_into_results(context: HarborJobContext) -> str:
+    """Harbor のジョブ1つを集計し、実行条件とともに LocalBench の記録として results/<ベンチ>/ へ保存する。
+
+    記録の run_id には実行ごとに一意なジョブ名を使い、保存した記録の status（ok / trial / incomplete）を返す。
+    """
+    config: dict[str, Any] = {**context.config, "job_dir": str(context.job_dir)}
+    harbor_config = load_harbor_job_config(context.job_dir)
+    if harbor_config is not None:
+        config["harbor_config"] = harbor_config
+    record, path = import_harbor_job(
+        context.job_dir,
         _REPO_ROOT / "results",
-        weights_id=weights_id,
-        server_id=server_id,
-        engine_id=engine_id,
-        bench_id=bench_id,
-        harness_id=harness_id,
+        weights_id=context.weights_id,
+        server_id=context.server_id,
+        engine_id=context.engine_id,
+        bench_id=context.bench_id,
+        harness_id=context.harness_id,
+        expected_task_ids=context.expected_task_ids,
+        expected_n_tasks=context.expected_n_tasks,
+        limit=context.limit,
+        harbor_returncode=context.harbor_returncode,
+        base_model_id=context.base_model_id,
+        host_id=context.host_id,
+        production_paused=context.production_paused,
+        environment=context.environment,
+        config=config,
+        run_id=context.job_name,
     )
-    logging.getLogger(__name__).info("結果を取り込んだ: %s", path)
+    log = logging.getLogger(__name__)
+    log.info("結果を取り込んだ: %s (status=%s)", path, record.status)
+    if record.error:
+        log.warning("正式な結果にしない理由: %s", record.error)
+    return record.status
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -95,6 +121,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             args.override,
             limit=args.limit,
             dry_run=args.dry_run,
+            resume_run_id=args.resume,
             on_job_complete=import_job_into_results,
         )
     except ValueError as exc:
@@ -107,8 +134,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     failed = []
     for outcome in outcomes:
         status = "完了" if outcome.error is None else f"失敗 ({outcome.error})"
-        print(f"{outcome.plan.harness_id:<18} {outcome.plan.job_name} {status}")
-        if outcome.error is not None:
+        print(f"{outcome.plan.harness_id:<18} {outcome.plan.job_name} {status} 記録={outcome.record_status}")
+        # 試走（trial）は失敗にしないが、未完了・予定との不一致（incomplete）は本計測の失敗として扱う
+        if outcome.error is not None or outcome.record_status == STATUS_INCOMPLETE:
             failed.append(outcome.plan.harness_id)
     if failed:
         raise SystemExit(f"コードベンチに失敗したハーネス: {', '.join(failed)}")

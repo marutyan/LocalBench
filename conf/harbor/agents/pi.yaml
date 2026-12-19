@@ -12,3 +12,5 @@ kwargs:
   max_output_tokens: "{max_output}"
 env:
   OPENAI_API_KEY: sk-local
+  # 起動時の版の確認を止める（PI_OFFLINE は fd・ripgrep の取得も止めて動作が変わるので使わない）
+  PI_SKIP_VERSION_CHECK: "1"

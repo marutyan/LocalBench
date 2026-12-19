@@ -25,6 +25,11 @@ from localbench.records import RunRecord, save_record
 _TIMEOUT_SUFFIXES = ("TimeoutError", "TimeoutExpired", "TimeoutException")
 _TIMEOUT_EXACT_NAMES = frozenset({"Timeout"})
 
+# 取り込んだ記録の状態。表（report の group_by_config）は ok だけを使い、試走と未完了・不一致は記録だけ残す
+STATUS_OK = "ok"
+STATUS_TRIAL = "trial"
+STATUS_INCOMPLETE = "incomplete"
+
 # Harbor の AgentContext に記録されるトークン項目と、LocalBench の metrics キーの対応。
 # Harbor の仕様上、n_input_tokens はキャッシュ分のトークンを含む総入力数である。
 _TOKEN_FIELDS: tuple[tuple[str, str], ...] = (
@@ -363,6 +368,25 @@ def _extract_harbor_version(job_lock: Mapping[str, Any] | None) -> str | None:
     return None
 
 
+def _extract_job_finished(job_result: Mapping[str, Any] | None) -> bool:
+    """ジョブ直下の result.json に finished_at があれば完了とみなす。
+
+    Harbor は中断・例外で終わったジョブの result.json に finished_at を書かないため、未完了の判定に使う。
+    """
+    return job_result is not None and bool(job_result.get("finished_at"))
+
+
+def _extract_job_task_limit(job_config: Mapping[str, Any] | None) -> int | None:
+    """config.json の datasets[].n_tasks（harbor run の -l）を返す。指定が無ければ None。"""
+    if job_config is None:
+        return None
+    datasets = job_config.get("datasets")
+    if not isinstance(datasets, list):
+        return None
+    limits = [int(d["n_tasks"]) for d in datasets if isinstance(d, Mapping) and _is_int(d.get("n_tasks"))]
+    return min(limits) if limits else None
+
+
 def aggregate_trials(
     trials: Sequence[TrialSummary],
     *,
@@ -370,6 +394,8 @@ def aggregate_trials(
     job_name: str,
     harbor_version: str | None,
     harness_id: str,
+    job_finished: bool = True,
+    job_task_limit: int | None = None,
 ) -> dict[str, Any]:
     """試行ごとの要約から、LocalBench の RunRecord.metrics に格納する dict を計算する。"""
     if total_tasks <= 0:
@@ -438,6 +464,8 @@ def aggregate_trials(
         "per_task": per_task,
         "job_name": job_name,
         "harbor_version": harbor_version,
+        "job_finished": job_finished,
+        "job_task_limit": job_task_limit,
     }
 
 
@@ -480,7 +508,66 @@ def summarize_harbor_job(job_dir: Path, harness_id: str) -> dict[str, Any]:
         job_name=job_name,
         harbor_version=harbor_version,
         harness_id=harness_id,
+        job_finished=_extract_job_finished(job_result),
+        job_task_limit=_extract_job_task_limit(job_config),
     )
+
+
+def judge_job_status(
+    metrics: Mapping[str, Any],
+    *,
+    expected_task_ids: Sequence[str] | None,
+    expected_n_tasks: int | None,
+    limit: int | None = None,
+    harbor_returncode: int | None = None,
+) -> tuple[str, str | None]:
+    """集計済みのジョブが正式な結果として使えるかを判定し、(status, 理由) を返す。
+
+    試走（--limit 付き）は trial、Harbor の非ゼロ終了・未完了・予定した課題集合との不一致は incomplete とする。
+    個々の試行の例外や時間切れは分母に残す不合格であり、ここでは不一致として扱わない。
+    """
+    reasons: list[str] = []
+    job_limit = metrics.get("job_task_limit")
+    is_trial = limit is not None or job_limit is not None
+    if is_trial:
+        shown = limit if limit is not None else job_limit
+        reasons.append(f"--limit {shown} の試走")
+    if harbor_returncode is not None and harbor_returncode != 0:
+        reasons.append(f"harbor run が終了コード {harbor_returncode} で終わった")
+    if not metrics.get("job_finished"):
+        reasons.append("Harbor のジョブが完了していない（result.json に finished_at が無い）")
+
+    names = [str(t["task_name"]) for t in metrics.get("per_task", [])]
+    if not expected_task_ids:
+        reasons.append("ベンチ設定に task_ids が無く、予定した課題の集合を確かめられない")
+    else:
+        expected = [str(tid) for tid in expected_task_ids]
+        duplicated = sorted({n for n in names if names.count(n) > 1})
+        missing = sorted(set(expected) - set(names))
+        unexpected = sorted(set(names) - set(expected))
+        if duplicated:
+            reasons.append(f"同じ課題の試行が重複している: {', '.join(duplicated)}")
+        if missing:
+            reasons.append(f"予定した課題の試行が無い（{len(missing)} 件）: {', '.join(missing)}")
+        if unexpected:
+            reasons.append(f"予定に無い課題の試行がある: {', '.join(unexpected)}")
+        if expected_n_tasks is not None and len(expected) != expected_n_tasks:
+            reasons.append(f"ベンチ設定の task_ids が {len(expected)} 件で、n_tasks={expected_n_tasks} と合わない")
+    if expected_n_tasks is not None and metrics.get("total") != expected_n_tasks:
+        reasons.append(f"ジョブの課題数 {metrics.get('total')} が n_tasks={expected_n_tasks} と合わない")
+
+    if is_trial:
+        return STATUS_TRIAL, "; ".join(reasons)
+    if reasons:
+        return STATUS_INCOMPLETE, "; ".join(reasons)
+    return STATUS_OK, None
+
+
+def load_harbor_job_config(job_dir: Path) -> dict[str, Any] | None:
+    """記録の控えに含めるため、ジョブ直下の config.json があれば dict として読む。"""
+    if not job_dir.is_dir():
+        return None
+    return _read_optional_json_dict(job_dir / "config.json")
 
 
 def build_run_record(
@@ -541,19 +628,31 @@ def import_harbor_job(
     engine_id: str,
     bench_id: str,
     harness_id: str,
+    expected_task_ids: Sequence[str] | None,
+    expected_n_tasks: int | None,
+    limit: int | None = None,
+    harbor_returncode: int | None = None,
     base_model_id: str = "",
     host_id: str = "emma",
     production_paused: bool = True,
     environment: dict[str, Any] | None = None,
     engine_stats: dict[str, Any] | None = None,
     config: dict[str, Any] | None = None,
-    status: str = "ok",
-    error: str | None = None,
     run_id: str | None = None,
     created_at: str | None = None,
 ) -> tuple[RunRecord, Path]:
-    """Harbor のジョブディレクトリを集計し、RunRecord として results_dir へ保存して返す。"""
+    """Harbor のジョブディレクトリを集計し、正式な結果かを判定して RunRecord として results_dir へ保存する。
+
+    試走や未完了・不一致のジョブも記録は残すが、status を trial / incomplete にして表から外す。
+    """
     metrics = summarize_harbor_job(job_dir, harness_id=harness_id)
+    status, error = judge_job_status(
+        metrics,
+        expected_task_ids=expected_task_ids,
+        expected_n_tasks=expected_n_tasks,
+        limit=limit,
+        harbor_returncode=harbor_returncode,
+    )
     record = build_run_record(
         metrics,
         weights_id=weights_id,

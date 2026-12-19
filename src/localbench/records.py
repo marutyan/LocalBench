@@ -13,7 +13,8 @@ from typing import Any
 class RunRecord:
     run_id: str
     created_at: str
-    status: str  # "ok" または "failed"
+    # "ok"、"failed"、またはコードベンチの "trial"（試走）・"incomplete"（未完了・予定と不一致）。表は "ok" だけを使う
+    status: str
     weights_id: str
     base_model_id: str
     engine_id: str

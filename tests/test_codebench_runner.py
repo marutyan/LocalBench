@@ -113,7 +113,12 @@ def test_harbor_configs_match_design_constants():
                 "api_format": "anthropic_messages",
                 "api_key_name": "ANTHROPIC_AUTH_TOKEN",
                 "ak": ["version=2.1.353"],
-                "ae": ["ANTHROPIC_AUTH_TOKEN=sk-local"],
+                "ae": [
+                    "ANTHROPIC_AUTH_TOKEN=sk-local",
+                    "CLAUDE_CODE_MAX_CONTEXT_TOKENS=81920",
+                    "CLAUDE_CODE_MAX_OUTPUT_TOKENS=8192",
+                    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+                ],
             },
         ),
         (
@@ -124,7 +129,11 @@ def test_harbor_configs_match_design_constants():
                 "base_url": "http://host.docker.internal:18181/v1",
                 "api_format": "openai_responses",
                 "api_key_name": None,
-                "ak": ["version=0.179.0", 'config={"model_context_window":81920}'],
+                "ak": [
+                    "version=0.179.0",
+                    'config={"model_context_window":81920,"analytics":{"enabled":false},'
+                    '"check_for_update_on_startup":false}',
+                ],
                 "ae": ["OPENAI_API_KEY=sk-local"],
             },
         ),
@@ -141,7 +150,7 @@ def test_harbor_configs_match_design_constants():
                     'opencode_config={"provider":{"llama":{"models":{"local":'
                     '{"tool_call":true,"limit":{"context":81920,"output":8192}}}}}}',
                 ],
-                "ae": ["OPENAI_API_KEY=sk-local"],
+                "ae": ["OPENAI_API_KEY=sk-local", "OPENCODE_DISABLE_AUTOUPDATE=1"],
             },
         ),
         (
@@ -153,7 +162,7 @@ def test_harbor_configs_match_design_constants():
                 "api_format": "openai_chat_completions",
                 "api_key_name": None,
                 "ak": ["version=1.10.0", "context_window=81920", "max_output_tokens=8192"],
-                "ae": ["OPENAI_API_KEY=sk-local"],
+                "ae": ["OPENAI_API_KEY=sk-local", "PI_SKIP_VERSION_CHECK=1"],
             },
         ),
         (
@@ -165,7 +174,7 @@ def test_harbor_configs_match_design_constants():
                 "api_format": "openai_chat_completions",
                 "api_key_name": None,
                 "ak": ["version=0.3.0-rc.4", "context_window=81920", "max_tokens=8192"],
-                "ae": ["OPENAI_API_KEY=sk-local"],
+                "ae": ["OPENAI_API_KEY=sk-local", "DSH_TELEMETRY_DISABLED=1"],
             },
         ),
         (
@@ -176,8 +185,8 @@ def test_harbor_configs_match_design_constants():
                 "base_url": "http://host.docker.internal:18181/v1",
                 "api_format": "openai_chat_completions",
                 "api_key_name": "OPENAI_API_KEY",
-                "ak": ["version=3.1.0"],
-                "ae": ["OPENAI_API_KEY=sk-local"],
+                "ak": ["version=3.1.0", "max_tokens=8192", 'config={"model":{"context_window":81920}}'],
+                "ae": ["OPENAI_API_KEY=sk-local", "LITELLM_LOCAL_MODEL_COST_MAP=True"],
             },
         ),
         (
@@ -188,8 +197,8 @@ def test_harbor_configs_match_design_constants():
                 "base_url": "http://host.docker.internal:18181/v1",
                 "api_format": "openai_chat_completions",
                 "api_key_name": None,
-                "ak": ["context_length=81920"],
-                "ae": ["OPENAI_API_KEY=sk-local"],
+                "ak": ["version=v2026.7.20", "context_length=81920"],
+                "ae": ["OPENAI_API_KEY=sk-local", "HERMES_MAX_TOKENS=8192"],
             },
         ),
         (
@@ -314,7 +323,7 @@ def test_build_harbor_command_uses_non_unified_context_window():
         context_window=window,
         limit=1,
     )
-    assert 'config={"model_context_window":8192}' in _flag_values(codex_cmd, "--ak")
+    assert any(v.startswith('config={"model_context_window":8192,') for v in _flag_values(codex_cmd, "--ak"))
 
 
 def test_build_harbor_command_rejects_missing_task_ids_and_limit():
@@ -430,10 +439,46 @@ def test_build_code_server_config_copies_without_mutating_and_forbids_wildcard_b
         runner.build_code_server_config(original, "172.17.0.1", 0)
 
 
-def test_run_codebench_orchestrates_lifecycle_and_calls_importer(tmp_path: Path):
-    events: list[str] = []
-    imported: list[tuple[Path, str, str, str, str, str]] = []
+# 試験で固定する実行 ID（実行ごとに一意な ID の代わり）
+FIXED_RUN_ID = "20261220T010203-abc123"
+SWE_REF = "swe-bench/swe-bench-verified@sha256:b934b0cc3dc800fe945eaf9f1623329db97ee3133c706d20644524c7759fb341"
 
+
+def _write_dataset(datasets_root: Path, names: list[str]) -> Path:
+    """digest で固定した SWE-bench Verified を取得済みにした偽の課題定義を書き、課題の親ディレクトリを返す。"""
+    task_root = runner.dataset_export_dir(datasets_root, SWE_REF) / "swe-bench-verified"
+    for name in names:
+        task_dir = task_root / name.split("/")[-1]
+        task_dir.mkdir(parents=True)
+        (task_dir / "task.toml").write_text(f'version = "1.0"\n\n[task]\nname = "{name}"\n')
+    return task_root
+
+
+class _FakeServer:
+    """llama-server の起動と停止を events に記録する偽物。"""
+
+    def __init__(self, events: list[str], server_cfg: dict[str, Any]) -> None:
+        self.events = events
+        self.server_cfg = server_cfg
+        self.base_url = f"http://{server_cfg['engine']['host']}:{server_cfg['engine']['port']}"
+
+    def command(self) -> list[str]:
+        engine = self.server_cfg["engine"]
+        return [engine["binary"], "--host", engine["host"], "--port", str(engine["port"])]
+
+    def start(self) -> None:
+        engine = self.server_cfg["engine"]
+        self.events.append(f"server_start:{engine['host']}:{engine['port']}")
+
+    def stop(self) -> None:
+        self.events.append("server_stop")
+
+    def stats(self) -> dict[str, Any]:
+        return {}
+
+
+def _prepare_host(tmp_path: Path, *, dataset_names: list[str] | None = None) -> list[str]:
+    """重み・Harbor 本体・取得済みデータセットを tmp_path に用意し、run_codebench へ渡す上書きを返す。"""
     weights_dir = tmp_path / "models/gemma4-26b-a4b-it-mxfp4"
     weights_dir.mkdir(parents=True)
     weights_file = weights_dir / "gemma-4-26B-A4B-it-MXFP4.gguf"
@@ -444,30 +489,29 @@ def test_run_codebench_orchestrates_lifecycle_and_calls_importer(tmp_path: Path)
     harbor_bin.parent.mkdir(parents=True)
     harbor_bin.write_text("#!/bin/sh\n")
 
-    class FakeServer:
-        def __init__(self, server_cfg: dict[str, Any], model_path: str, log_path: Path) -> None:
-            self.server_cfg = server_cfg
-            self.model_path = model_path
-            self.log_path = log_path
-            self.base_url = f"http://{server_cfg['engine']['host']}:{server_cfg['engine']['port']}"
+    if dataset_names is None:
+        dataset_names = _load_yaml("bench/code_swebench_verified.yaml")["task_ids"]
+    _write_dataset(tmp_path / "harbor/datasets", dataset_names)
+    return [
+        "bench=code_swebench_verified",
+        "server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1",
+        f"weights.path={weights_file}",
+        f"host.harness_root={harness_root}",
+        f"host.harbor_home={tmp_path / 'harbor/home'}",
+        f"host.harbor_jobs_dir={tmp_path / 'harbor/jobs'}",
+        f"host.harbor_datasets_dir={tmp_path / 'harbor/datasets'}",
+        f"host.lock_file={tmp_path / 'run.lock'}",
+    ]
 
-        def command(self) -> list[str]:
-            return [
-                self.server_cfg["engine"]["binary"],
-                "--host",
-                self.server_cfg["engine"]["host"],
-                "--port",
-                str(self.server_cfg["engine"]["port"]),
-            ]
 
-        def start(self) -> None:
-            events.append(f"server_start:{self.server_cfg['engine']['host']}:{self.server_cfg['engine']['port']}")
+def _fake_commit(path: str | Path) -> str:
+    """git の commit を読む代わりに、パスの末尾から決まった値を返す。"""
+    return f"commit-of-{Path(path).name}"
 
-        def stop(self) -> None:
-            events.append("server_stop")
 
-        def stats(self) -> dict[str, Any]:
-            return {}
+def test_run_codebench_orchestrates_lifecycle_and_calls_importer(tmp_path: Path):
+    events: list[str] = []
+    imported: list[runner.HarborJobContext] = []
 
     @contextmanager
     def fake_pause(services):
@@ -484,35 +528,27 @@ def test_run_codebench_orchestrates_lifecycle_and_calls_importer(tmp_path: Path)
         events.append(f"harbor:{_flag_value(cmd, '-a')}")
         assert env["HARBOR_TELEMETRY"] == "off"
         assert env["PYTHONPATH"] == str(SRC)
-        return subprocess.CompletedProcess(cmd, 0)
+        return subprocess.CompletedProcess(cmd, 0 if "claude-code" in cmd else 2)
 
-    def fake_importer(
-        job_dir: Path, weights_id: str, server_id: str, engine_id: str, bench_id: str, harness_id: str
-    ) -> None:
-        events.append(f"import:{harness_id}")
-        imported.append((job_dir, weights_id, server_id, engine_id, bench_id, harness_id))
+    def fake_importer(context: runner.HarborJobContext) -> str:
+        events.append(f"import:{context.harness_id}")
+        imported.append(context)
+        return "ok"
 
     fixed_now = datetime(2026, 12, 20, 1, 2, 3, tzinfo=timezone(timedelta(hours=9)))
-    overrides = [
-        "bench=code_swebench_verified",
-        "server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1",
-        f"weights.path={weights_file}",
-        f"host.harness_root={harness_root}",
-        f"host.harbor_home={tmp_path / 'harbor/home'}",
-        f"host.harbor_jobs_dir={tmp_path / 'harbor/jobs'}",
-        f"host.lock_file={tmp_path / 'run.lock'}",
-    ]
     server_cmd, outcomes = runner.run_codebench(
         ["claude-code", "codex"],
-        overrides,
-        limit=1,
+        _prepare_host(tmp_path),
+        limit=None,
         dry_run=False,
         on_job_complete=fake_importer,
         run_cmd=fake_run_cmd,
-        server_factory=FakeServer,
+        server_factory=lambda cfg, model, log: _FakeServer(events, cfg),
         pause_factory=fake_pause,
         gpu_check=fake_gpu_check,
+        commit_reader=_fake_commit,
         now=fixed_now,
+        run_id=FIXED_RUN_ID,
     )
 
     assert "--host" in server_cmd and server_cmd[server_cmd.index("--host") + 1] == "172.17.0.1"
@@ -528,55 +564,69 @@ def test_run_codebench_orchestrates_lifecycle_and_calls_importer(tmp_path: Path)
         "server_stop",
         "pause_exit",
     ]
-    assert [o.returncode for o in outcomes] == [0, 0]
-    assert imported == [
-        (
-            tmp_path / "harbor/jobs/20261220T010203-claude-code-code-swebench-verified",
-            "gemma4-26b-a4b-it-mxfp4",
-            "gemma4-llamacpp-mxfp4-code-np1",
-            "llamacpp-20261207",
-            "code-swebench-verified",
-            "claude-code",
-        ),
-        (
-            tmp_path / "harbor/jobs/20261220T010203-codex-code-swebench-verified",
-            "gemma4-26b-a4b-it-mxfp4",
-            "gemma4-llamacpp-mxfp4-code-np1",
-            "llamacpp-20261207",
-            "code-swebench-verified",
-            "codex",
-        ),
-    ]
+    assert [o.returncode for o in outcomes] == [0, 2]
+    assert [o.record_status for o in outcomes] == ["ok", "ok"]
+    assert outcomes[1].error == "harbor run が終了コード 2 で終了した"
+
+    first, second = imported
+    assert first.job_name == (
+        "20261220T010203-abc123__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1"
+        "__claude-code__code-swebench-verified"
+    )
+    assert first.job_dir == tmp_path / "harbor/jobs" / first.job_name
+    assert (first.weights_id, first.base_model_id, first.server_id, first.engine_id) == (
+        "gemma4-26b-a4b-it-mxfp4",
+        "gemma4-26b-a4b-it",
+        "gemma4-llamacpp-mxfp4-code-np1",
+        "llamacpp-20261207",
+    )
+    assert (first.bench_id, first.harness_id, first.host_id) == ("code-swebench-verified", "claude-code", "emma")
+    assert first.production_paused is True
+    assert (first.harbor_returncode, second.harbor_returncode) == (0, 2)
+    assert first.limit is None
+    assert first.expected_n_tasks == 20
+    assert first.expected_task_ids is not None and len(first.expected_task_ids) == 20
+    assert first.config["server"]["id"] == "gemma4-llamacpp-mxfp4-code-np1"
+    assert first.config["pause_production"] is True
+    assert first.environment == {
+        "engine_commit": "commit-of-llamacpp-20261207",
+        "localbench_commit": f"commit-of-{REPO_ROOT.name}",
+        "harbor_version": "0.30.0",
+        "dataset_ref": SWE_REF,
+        "trial": False,
+        "limit": None,
+        "started_at": "2026-12-20T01:02:03+09:00",
+    }
+    assert second.job_name.endswith("__codex__code-swebench-verified")
+
+
+def test_run_codebench_without_pause_records_production_not_paused(tmp_path: Path):
+    imported: list[runner.HarborJobContext] = []
+
+    def must_not_pause(services):
+        raise AssertionError("pause_production=false なのに本番を止めようとした")
+
+    runner.run_codebench(
+        ["claude-code"],
+        [*_prepare_host(tmp_path), "pause_production=false"],
+        limit=1,
+        on_job_complete=lambda context: imported.append(context) or "trial",
+        run_cmd=lambda cmd, *, env, stdin: subprocess.CompletedProcess(cmd, 0),
+        server_factory=lambda cfg, model, log: _FakeServer([], cfg),
+        pause_factory=must_not_pause,
+        gpu_check=lambda _: None,
+        commit_reader=_fake_commit,
+        run_id=FIXED_RUN_ID,
+    )
+    assert imported[0].production_paused is False
+    assert imported[0].config["pause_production"] is False
+    assert imported[0].limit == 1
+    assert imported[0].environment["trial"] is True
+    assert imported[0].environment["limit"] == 1
 
 
 def test_run_codebench_restores_production_and_stops_server_on_failure(tmp_path: Path):
     events: list[str] = []
-
-    weights_dir = tmp_path / "models/gemma4-26b-a4b-it-mxfp4"
-    weights_dir.mkdir(parents=True)
-    weights_file = weights_dir / "gemma-4-26B-A4B-it-MXFP4.gguf"
-    weights_file.write_bytes(b"dummy")
-
-    harness_root = tmp_path / "harnesses"
-    harbor_bin = harness_root / "harbor/0.30.0/bin/harbor"
-    harbor_bin.parent.mkdir(parents=True)
-    harbor_bin.write_text("#!/bin/sh\n")
-
-    class FakeServer:
-        def __init__(self, server_cfg: dict[str, Any], model_path: str, log_path: Path) -> None:
-            self.base_url = "http://172.17.0.1:18181"
-
-        def command(self) -> list[str]:
-            return ["llama-server", "--host", "172.17.0.1", "--port", "18181"]
-
-        def start(self) -> None:
-            events.append("server_start")
-
-        def stop(self) -> None:
-            events.append("server_stop")
-
-        def stats(self) -> dict[str, Any]:
-            return {}
 
     @contextmanager
     def fake_pause(services):
@@ -590,28 +640,135 @@ def test_run_codebench_restores_production_and_stops_server_on_failure(tmp_path:
         events.append("harbor_boom")
         raise SystemExit("signal 15")
 
-    overrides = [
-        "bench=code_swebench_verified",
-        "server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1",
-        f"weights.path={weights_file}",
-        f"host.harness_root={harness_root}",
-        f"host.harbor_home={tmp_path / 'harbor/home'}",
-        f"host.harbor_jobs_dir={tmp_path / 'harbor/jobs'}",
-        f"host.lock_file={tmp_path / 'run.lock'}",
-    ]
     with pytest.raises(SystemExit, match="signal 15"):
         runner.run_codebench(
             ["claude-code"],
-            overrides,
+            _prepare_host(tmp_path),
             limit=1,
             dry_run=False,
             run_cmd=boom,
-            server_factory=FakeServer,
+            server_factory=lambda cfg, model, log: _FakeServer(events, cfg),
             pause_factory=fake_pause,
             gpu_check=lambda _: None,
+            commit_reader=_fake_commit,
         )
 
-    assert events == ["pause_enter", "server_start", "harbor_boom", "server_stop", "pause_exit"]
+    assert events == ["pause_enter", "server_start:172.17.0.1:18181", "harbor_boom", "server_stop", "pause_exit"]
+
+
+def test_run_ids_differ_within_the_same_second():
+    fixed_now = datetime(2026, 12, 20, 1, 2, 3, tzinfo=timezone(timedelta(hours=9)))
+    ids = {runner.new_run_id(fixed_now) for _ in range(20)}
+    assert len(ids) == 20
+    assert all(run_id.startswith("20261220T010203-") for run_id in ids)
+
+
+def test_existing_job_dir_fails_unless_resume_is_given(tmp_path: Path):
+    overrides = _prepare_host(tmp_path)
+    job_name = runner.build_job_name(
+        run_id=FIXED_RUN_ID,
+        weights_id="gemma4-26b-a4b-it-mxfp4",
+        server_id="gemma4-llamacpp-mxfp4-code-np1",
+        harness_id="claude-code",
+        bench_id="code-swebench-verified",
+    )
+    (tmp_path / "harbor/jobs" / job_name).mkdir(parents=True)
+
+    with pytest.raises(ValueError, match="同名のジョブディレクトリが既にある"):
+        runner.run_codebench(["claude-code"], overrides, dry_run=True, run_id=FIXED_RUN_ID)
+
+    _, outcomes = runner.run_codebench(["claude-code"], overrides, dry_run=True, resume_run_id=FIXED_RUN_ID)
+    assert outcomes[0].plan.job_name == job_name
+
+
+def test_mismatched_task_ids_stop_before_pausing_production(tmp_path: Path):
+    names = _load_yaml("bench/code_swebench_verified.yaml")["task_ids"]
+    # データセット側の1件の名前を変え、ベンチ設定の1件が一致しない状態を作る
+    overrides = _prepare_host(tmp_path, dataset_names=[*names[:-1], "swe-bench/sympy__sympy-99999"])
+    events: list[str] = []
+
+    @contextmanager
+    def fake_pause(services):
+        events.append("pause_enter")
+        yield
+
+    with pytest.raises(SystemExit, match="データセットに無い課題名: swe-bench/sympy__sympy-24213"):
+        runner.run_codebench(
+            ["claude-code"],
+            overrides,
+            run_cmd=lambda cmd, *, env, stdin: pytest.fail("harbor を呼んではいけない"),
+            server_factory=lambda cfg, model, log: _FakeServer(events, cfg),
+            pause_factory=fake_pause,
+            gpu_check=lambda _: None,
+            commit_reader=_fake_commit,
+            run_id=FIXED_RUN_ID,
+        )
+    assert events == []
+
+
+def test_find_task_id_problems_reports_count_duplicates_and_globs():
+    dataset = ["tb/a-1", "tb/a-2", "tb/b"]
+    assert runner.find_task_id_problems(["tb/a-1", "tb/b"], 2, dataset) == []
+    assert runner.find_task_id_problems(["tb/a-1", "tb/a-1"], 3, dataset) == [
+        "task_ids が 2 件で、n_tasks=3 と合わない",
+        "task_ids が重複している: tb/a-1",
+    ]
+    # 名前としては無いが fnmatch では2件に一致する指定も、データセットに無いものとして止める
+    assert runner.find_task_id_problems(["tb/a-*"], 1, dataset) == ["データセットに無い課題名: tb/a-*"]
+
+
+def test_dataset_is_downloaded_into_digest_named_dir_when_missing(tmp_path: Path):
+    datasets_root = tmp_path / "datasets"
+    datasets_root.mkdir()
+    calls: list[list[str]] = []
+
+    def fake_download(cmd: list[str], *, env: dict[str, str], stdin: Any) -> subprocess.CompletedProcess:
+        calls.append(cmd)
+        out = Path(cmd[cmd.index("-o") + 1]) / "swe-bench-verified" / "astropy__astropy-14096"
+        out.mkdir(parents=True)
+        (out / "task.toml").write_text('[task]\nname = "swe-bench/astropy__astropy-14096"\n')
+        return subprocess.CompletedProcess(cmd, 0)
+
+    bench = {
+        "id": "code-swebench-verified",
+        "harbor_dataset": SWE_REF,
+        "n_tasks": 1,
+        "task_ids": ["swe-bench/astropy__astropy-14096"],
+    }
+    runner.verify_bench_task_ids(
+        bench,
+        datasets_root=datasets_root,
+        harbor_bin=HARBOR_BIN,
+        env={"HOME": "/h"},
+        run_cmd=fake_download,
+        run_id=FIXED_RUN_ID,
+    )
+    target = datasets_root / (
+        "swe-bench-verified@sha256-b934b0cc3dc800fe945eaf9f1623329db97ee3133c706d20644524c7759fb341"
+    )
+    assert calls == [
+        [
+            str(HARBOR_BIN),
+            "datasets",
+            "download",
+            SWE_REF,
+            "-o",
+            f"{target}.partial-{FIXED_RUN_ID}",
+            "--export",
+        ]
+    ]
+    assert (target / "swe-bench-verified/astropy__astropy-14096/task.toml").is_file()
+    assert not Path(f"{target}.partial-{FIXED_RUN_ID}").exists()
+
+    # 2回目は取得済みなので Harbor を呼ばない
+    runner.verify_bench_task_ids(
+        bench,
+        datasets_root=datasets_root,
+        harbor_bin=HARBOR_BIN,
+        env={"HOME": "/h"},
+        run_cmd=lambda cmd, *, env, stdin: pytest.fail("再取得してはいけない"),
+        run_id="another",
+    )
 
 
 def test_dry_run_skips_pause_server_start_and_harbor_execution(capsys: pytest.CaptureFixture[str]):
