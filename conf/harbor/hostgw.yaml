@@ -1,0 +1,4 @@
+# 課題コンテナの中から host.docker.internal でホストの llama-server へ届くようにする Compose 上書き。
+services:
+  main:
+    extra_hosts: ["host.docker.internal:host-gateway"]

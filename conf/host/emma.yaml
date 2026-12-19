@@ -28,3 +28,13 @@ harness_root: ~/.local/share/localbench/harnesses
 node_version: 24.24.0
 # 計測を1つずつ順に動かすためのロックファイル。GPU と本番サービスの停止を、複数の担当で同時に使わないようにする
 lock_file: ~/.local/share/localbench/run.lock
+# Harbor 実行時に HOME と XDG_* を向ける隔離ディレクトリ（dotfiles や本物のホームを汚さない）
+harbor_home: ~/.local/share/localbench/harbor/home
+# Harbor のジョブ出力先（harbor_home の外に分け、結果の保存と整理を簡単にする）
+harbor_jobs_dir: ~/.local/share/localbench/harbor/jobs
+# Docker の認証設定（イメージ取得の認証だけ元の場所を使う）
+docker_config: /home/emma/.docker
+# 課題コンテナから llama-server へ届く Docker bridge のアドレス（0.0.0.0 は tailscale へ開くため使わない）
+docker_bridge_host: 172.17.0.1
+# コードベンチ実行時の llama-server の固定待ち受けポート（ufw の許可ルールと合わせる）
+code_server_port: 18181

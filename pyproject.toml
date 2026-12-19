@@ -16,6 +16,7 @@ localbench-models = "localbench.store.cli:main"
 localbench-tune = "localbench.tune.cli:main"
 localbench-own-tasks = "localbench.codebench.own_tasks:main"
 localbench-harbor-import = "localbench.codebench.cli:main"
+localbench-code = "localbench.codebench.run_cli:main"
 
 [build-system]
 requires = ["uv_build>=0.13.4,<0.14.0"]

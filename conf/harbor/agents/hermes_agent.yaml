@@ -1,0 +1,11 @@
+# Hermes Agent を LocalBench 独自の Harbor エージェント実装経由でローカルの llama-server へつなぐ設定。
+id: hermes-agent
+agent: localbench.codebench.harbor_agents:HermesLocal
+model: openai/local
+base_url_suffix: "/v1"
+api_format: openai_chat_completions
+api_key_name: null
+kwargs:
+  context_length: "{context_window}"
+env:
+  OPENAI_API_KEY: sk-local
