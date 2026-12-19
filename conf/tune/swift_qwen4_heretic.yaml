@@ -18,8 +18,8 @@ base:
     alias: local
     fit: "off"
 candidates:
-  - id: swift-qwen4-iq3s-b2-kvq8-dflash2
-    name: Swift-Qwen4 非検閲IQ3_S・2GPU(B2)・KV q8_0・DFlash2
+  - id: swift-qwen4-iq3s-b2-kvq8-mtp2
+    name: Swift-Qwen4 非検閲IQ3_S・2GPU(B2)・KV q8_0・MTP(n=2)
     role: coding_b2
     vram_budget_mib: {"0": 15900, "1": 29500}
     args:
@@ -29,9 +29,9 @@ candidates:
       cache-type-v: q8_0
       split-mode: layer
       tensor-split: "16,28"
-      spec-type: draft-dflash2
-      model-draft: /mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/dflash-Qwen4-35B-A3B-Q8_0.gguf
-      spec-draft-n-max: 15
+      spec-type: draft-mtp
+      model-draft: /mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/mtp-Qwen4-35B-A3B-Q8_0.gguf
+      spec-draft-n-max: 2
       n-gpu-layers-draft: 999
 
   - id: swift-qwen4-iq3s-b2-kvq8-nospec
@@ -46,8 +46,8 @@ candidates:
       split-mode: layer
       tensor-split: "16,28"
 
-  - id: swift-qwen4-iq3s-b1-gpu1-kvq8
-    name: Swift-Qwen4 非検閲IQ3_S・GPU1(B1)・KV q8_0
+  - id: swift-qwen4-iq3s-b1-gpu1-kvq8-mtp2
+    name: Swift-Qwen4 非検閲IQ3_S・GPU1(B1)・KV q8_0・MTP(n=2)
     role: coding_b1
     cuda_visible_devices: "1"
     vram_budget_mib: {"1": 45200}
@@ -56,6 +56,27 @@ candidates:
       ctx-size: 81920
       cache-type-k: q8_0
       cache-type-v: q8_0
+      spec-type: draft-mtp
+      model-draft: /mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/mtp-Qwen4-35B-A3B-Q8_0.gguf
+      spec-draft-n-max: 2
+      n-gpu-layers-draft: 999
+
+  - id: swift-qwen4-iq3s-unified-kvq8-mtp2-np4
+    name: Swift-Qwen4 非検閲IQ3_S・2GPU統合・4並列・KV q8_0・MTP(n=2)
+    role: unified
+    vram_budget_mib: {"0": 15900, "1": 45200}
+    args:
+      parallel: 4
+      kv-unified: true
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      split-mode: layer
+      tensor-split: "16,32"
+      spec-type: draft-mtp
+      model-draft: /mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/mtp-Qwen4-35B-A3B-Q8_0.gguf
+      spec-draft-n-max: 2
+      n-gpu-layers-draft: 999
 
   - id: swift-qwen4-iq3s-unified-kvq8-np4
     name: Swift-Qwen4 非検閲IQ3_S・2GPU統合・4並列・KV q8_0
