@@ -10,13 +10,21 @@ def test_build_command_flags_values_and_omissions():
         "/m.gguf",
         "127.0.0.1",
         18080,
-        {"n-gpu-layers": 999, "kv-unified": True, "mmap": False, "tensor-split": None},
+        {
+            "n-gpu-layers": 999,
+            "kv-unified": True,
+            "mmap": False,
+            "tensor-split": None,
+            "override-tensor": ["a=CPU", "b=CPU"],
+        },
     )
     assert cmd[:7] == ["/bin/llama-server", "--model", "/m.gguf", "--host", "127.0.0.1", "--port", "18080"]
     assert cmd[cmd.index("--n-gpu-layers") + 1] == "999"
     # true はフラグだけ、false と null は出さない
-    assert "--kv-unified" in cmd and cmd[-1] == "--kv-unified"
+    assert "--kv-unified" in cmd
     assert "--mmap" not in cmd and "--tensor-split" not in cmd
+    # リスト値は同じオプションを繰り返す
+    assert cmd[-4:] == ["--override-tensor", "a=CPU", "--override-tensor", "b=CPU"]
 
 
 def _plan(ctx: int, parallel: int, unified: bool):

@@ -1,0 +1,22 @@
+# 量子化前の元モデルと、配布元が発表した公称ベンチ値。公称値は量子化前の値であり、ここでの実測値ではない。
+id: muse-glimmer-1.5-30b
+name: Muse Glimmer 1.5 30B
+hf_repo: meta-models/Muse-Glimmer-1.5-30B
+# Vision encoder を含む dense 29.6B
+params_total_b: 29.6
+params_active_b: 29.6
+context_k: 1024
+license: apache-2.0
+published:
+  source: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+  checked_on: 2026-12-19
+  scores:
+    deepswe_1_1: 74.1
+    terminal_bench_4_1: 34.9
+    terminal_bench_science_0_1: 18.1
+    hle_diamond: 24.7
+  notes:
+    scores: "モデルカードの xhigh 設定の値"
+    deepswe_1_1: "mini_swe_agent_v2 ハーネス"
+    terminal_bench_4_1: "Artificial Analysis (AA) 条件"
+    hle_diamond: "HLE Diamond (AA)"
