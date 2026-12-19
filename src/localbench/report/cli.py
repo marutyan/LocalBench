@@ -32,8 +32,47 @@ def render(repo_root: Path) -> str:
     harnesses = load_harnesses(conf_dir)
     rows = tables.group_by_config(load_records(repo_root / "results"))
     head = report_cfg["headline_speed"]
+    has_code = tables.has_code_bench_results(rows, report_cfg)
+    coding_section: list[str]
+    if not rows:
+        coding_section = ["まだ計測していない。"]
+    elif has_code:
+        coding_section = [
+            "ハーネスにローカルの LLM を積み、コードの課題を解かせた成績。"
+            "1行が「重み × 推論サーバ設定 × ハーネス」。合格率は課題のテストの合否で決める。"
+            "まだ測っていない構成は空欄。",
+            "",
+            tables.coding_table(rows, weights_by_id, servers_by_id, {h.id: h for h in harnesses}, report_cfg),
+        ]
+    else:
+        coding_section = [
+            "本番コードベンチ（SWE-bench Verified / Terminal-Bench / 自前課題）はまだ未計測です。",
+            "",
+            f"<details><summary>未計測の構成一覧（{len(rows)} 構成）</summary>",
+            "",
+            tables.coding_table(rows, weights_by_id, servers_by_id, {h.id: h for h in harnesses}, report_cfg),
+            "",
+            "</details>",
+        ]
+
     sections = [
-        "### 総合ランキング",
+        "### モデル別の最良構成（要約）",
+        "",
+        f"重みごとに最良の 1 構成だけを抽出（速度は入力 {head['input_tokens']} トークン・同時実行 "
+        f"{head['concurrency']}、32k は 32768 トークン・同時実行 1、c4 は 4 並列合計の中央値）。"
+        "接続確認は同一構成の最小課題結果（`CC`=Claude Code、`CX`=Codex、`○`=合格、`×`=不合格）。",
+        "",
+        tables.model_summary_table(rows, weights_by_id, servers_by_id, base_models, report_cfg)
+        if rows
+        else "まだ計測していない。",
+        "",
+        "### コーディングエージェント（本番ベンチ）",
+        "",
+        *coding_section,
+        "",
+        "### 詳細一覧・カタログ",
+        "",
+        f"<details><summary>総合ランキング（全 {len(rows)} 構成・基準ハーネス / 公称値つき）</summary>",
         "",
         f"速度の列は入力 {head['input_tokens']} トークン・同時実行 {head['concurrency']} の中央値。"
         "公称の列は量子化前の元モデルについて配布元が発表した値で、ここで測った値ではない。",
@@ -42,41 +81,42 @@ def render(repo_root: Path) -> str:
         if rows
         else "まだ計測していない。",
         "",
-        "### コーディングエージェント",
+        "</details>",
         "",
-        "ハーネスにローカルの LLM を積み、コードの課題を解かせた成績。1行が「重み × 推論サーバ設定 × ハーネス」。"
-        "合格率は課題のテストの合否で決める。まだ測っていない構成は空欄。",
-        "",
-        tables.coding_table(rows, weights_by_id, servers_by_id, {h.id: h for h in harnesses}, report_cfg)
-        if rows
-        else "まだ計測していない。",
-        "",
-        "評価するハーネス:",
-        "",
-        tables.harness_table(harnesses),
-        "",
-        "### 推論サーバ設定",
+        f"<details><summary>推論サーバ設定の一覧（{len(servers)} 件・不採用含む）</summary>",
         "",
         "モデルごとに調整した推論サーバの起動設定。設定名から conf/server/ の設定ファイルへ飛べる。"
         "試して不採用になった手法も、経緯を残すために載せている。",
         "",
         tables.servers_table(servers, weights_by_id),
         "",
-        "### 重みの一覧",
+        "</details>",
+        "",
+        f"<details><summary>重みの一覧（{len(weights)} 件）</summary>",
         "",
         tables.weights_table(weights, base_models),
         "",
-        "### 公称ベンチ（元モデル）",
+        "</details>",
+        "",
+        f"<details><summary>公称ベンチ（元モデル・{len(base_models)} 件）</summary>",
         "",
         tables.published_table(base_models),
         "",
-        "<details><summary>速度の詳細</summary>",
+        "</details>",
+        "",
+        f"<details><summary>評価するハーネス一覧（{len(harnesses)} 件）</summary>",
+        "",
+        tables.harness_table(harnesses),
+        "",
+        "</details>",
+        "",
+        f"<details><summary>速度の詳細（全 {len(rows)} 構成・入力長 × 同時実行）</summary>",
         "",
         tables.speed_details(rows),
         "",
         "</details>",
         "",
-        "<details><summary>構成の詳細</summary>",
+        "<details><summary>構成の詳細（commit・VRAM・起動オプション）</summary>",
         "",
         tables.config_details(rows) if rows else "まだ計測していない。",
         "",

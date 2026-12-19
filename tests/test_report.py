@@ -280,3 +280,92 @@ def test_score_keys_select_metric_per_column():
     rows = tables.group_by_config([_record("a", "paperapp", {"score": 97.2, "llm_score": 93.0})])
     assert tables._column_score(rows[0], "paperapp", tables.ScoreContext(score_keys={"paperapp": "llm_score"})) == 93.0
     assert tables._column_score(rows[0], "paperapp", tables.ScoreContext()) == 97.2
+
+
+def _make_record(
+    weights_id,
+    server_id,
+    bench,
+    metrics,
+    created_at="2026-12-20T00:00:00+09:00",
+    harness=None,
+    vram=None,
+):
+    rec = _record(weights_id, bench, metrics, created_at=created_at, harness=harness)
+    rec.server_id = server_id
+    if vram is not None:
+        rec.engine_stats = {"gpu_memory_used_mib_after_load": vram}
+    return rec
+
+
+def test_has_code_bench_results():
+    cfg = {**REPORT_CFG, "code_benches": [{"id": "code-a", "label": "A"}]}
+    only_smoke = tables.group_by_config(
+        [_make_record("w", "s", "harness-smoke", {"passed": 1, "total": 1}, harness="codex")]
+    )
+    assert tables.has_code_bench_results(only_smoke, cfg) is False
+    with_code = tables.group_by_config(
+        [_make_record("w", "s", "code-a", {"pass_rate": 0.5, "passed": 1, "total": 2}, harness="codex")]
+    )
+    assert tables.has_code_bench_results(with_code, cfg) is True
+
+
+def test_model_summary_table_picks_best_per_weight_and_does_not_mix_configs():
+    def speed_metrics(dec4, dec32=None, c4=None):
+        points = [
+            {
+                "input_tokens": 4096,
+                "concurrency": 1,
+                "status": "ok",
+                "prefill_tps": 1000.0,
+                "decode_tps": dec4,
+                "ttft_s": 1.0,
+                "aggregate_output_tps": dec4,
+            }
+        ]
+        if dec32 is not None:
+            points.append(
+                {
+                    "input_tokens": 32768,
+                    "concurrency": 1,
+                    "status": "ok",
+                    "prefill_tps": 900.0,
+                    "decode_tps": dec32,
+                    "ttft_s": 2.0,
+                    "aggregate_output_tps": dec32,
+                }
+            )
+        if c4 is not None:
+            points.append(
+                {
+                    "input_tokens": 4096,
+                    "concurrency": 4,
+                    "status": "ok",
+                    "prefill_tps": 500.0,
+                    "decode_tps": c4 / 4,
+                    "ttft_s": 3.0,
+                    "aggregate_output_tps": c4,
+                }
+            )
+        return {"points": points}
+
+    records = [
+        # 重み w1 の遅い構成（接続確認に合格しているが選ばれない）
+        _make_record("w1", "srv-slow", "speed", speed_metrics(50.0, dec32=40.0, c4=80.0), vram={"0": 5000}),
+        _make_record("w1", "srv-slow", "harness-smoke", {"passed": 1, "total": 1}, harness="claude-code"),
+        # 重み w1 の最良構成（接続確認なし → 別構成の CC ○ を混ぜない）
+        _make_record("w1", "srv-fast", "speed", speed_metrics(150.0, dec32=140.0), vram={"0": 8000, "1": 16000}),
+        # 重み w2（CC ○ / CX ×、c4 あり）
+        _make_record("w2", "srv-w2", "speed", speed_metrics(100.0, dec32=95.0, c4=110.0), vram={"0": 6000, "1": 12000}),
+        _make_record("w2", "srv-w2", "harness-smoke", {"passed": 1, "total": 1}, harness="claude-code"),
+        _make_record("w2", "srv-w2", "harness-smoke", {"passed": 0, "total": 1}, harness="codex"),
+    ]
+    rows = tables.group_by_config(records)
+    text = tables.model_summary_table(rows, {}, {}, {}, REPORT_CFG)
+    lines = text.splitlines()
+    # ヘッダ + 区切り + w1 最良 + w2 = 4行
+    assert len(lines) == 4
+    assert "`srv-fast`" in lines[2] and "150.0" in lines[2] and "140.0" in lines[2]
+    assert "G0:8000, G1:16000" in lines[2]
+    assert lines[2].endswith("| — |")  # srv-slow の接続確認を混ぜない
+    assert "`srv-w2`" in lines[3] and "110.0" in lines[3] and "CC ○ / CX ×" in lines[3]

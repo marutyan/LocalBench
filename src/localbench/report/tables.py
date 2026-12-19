@@ -461,3 +461,97 @@ def harness_table(harnesses: Sequence[HarnessInfo]) -> str:
             f"{_HARNESS_STATUS_LABEL.get(h.status, h.status)} | [設定]({h.rel_path}) |"
         )
     return "\n".join(lines)
+
+
+# 要約表の接続確認列で使うハーネス名の短縮表記
+_SMOKE_SHORT_NAME = {"claude-code": "CC", "codex": "CX"}
+
+
+def has_code_bench_results(rows: Sequence[ConfigRow], report_cfg: Mapping[str, Any]) -> bool:
+    """conf/report.yaml の code_benches のいずれかに成功記録が1件以上あるかを返す。"""
+    bench_ids = {b["id"] for b in report_cfg.get("code_benches", [])}
+    return any(bench_id in bench_ids for row in rows for _, bench_id in row.code)
+
+
+def _format_vram(row: ConfigRow) -> str:
+    # 速度計測の読み込み直後VRAMを優先し、無ければ同一構成の別記録を使う
+    record = row.latest.get("speed") or next(iter([*row.latest.values(), *row.code.values()]), None)
+    if record is None:
+        return _NA
+    raw = record.engine_stats.get("gpu_memory_used_mib_after_load") or {}
+    if not raw:
+        return _NA
+    return ", ".join(f"G{k}:{v}" for k, v in raw.items())
+
+
+def _smoke_cell(row: ConfigRow) -> str:
+    """同一構成の harness-smoke 記録だけを短縮表示する。別構成の結果は混ぜない。"""
+    smoke = sorted((h, r) for (h, b), r in row.code.items() if b == "harness-smoke")
+    if not smoke:
+        return _NA
+    passed_list = [
+        (h, bool(r.metrics.get("total")) and r.metrics.get("passed") == r.metrics.get("total")) for h, r in smoke
+    ]
+    if len(passed_list) <= 2:
+        return " / ".join(f"{_SMOKE_SHORT_NAME.get(h, h)} {'○' if ok else '×'}" for h, ok in passed_list)
+    passed_cnt = sum(1 for _, ok in passed_list if ok)
+    return f"合格 {passed_cnt}/{len(passed_list)}"
+
+
+def model_summary_table(
+    rows: Sequence[ConfigRow],
+    weights: Mapping[str, WeightsInfo],
+    servers: Mapping[str, ServerInfo],
+    base_models: Mapping[str, Mapping[str, Any]],
+    report_cfg: Mapping[str, Any],
+) -> str:
+    """重みごとに最良の1構成だけを選び、主要指標を10列で並べる要約表を作る。
+
+    選定と並び順は主表と同じく総合スコア降順、総合が未算出なら見出し速度の decode 降順を使う。
+    """
+    head = report_cfg["headline_speed"]
+    ctx = ScoreContext.from_report_cfg(report_cfg)
+
+    best_by_weight: dict[str, tuple[tuple[bool, float, float], dict[str, Any], ConfigRow]] = {}
+    for row in rows:
+        point = _speed_point(row, head["input_tokens"], head["concurrency"]) or {}
+        composite = composite_score(row, report_cfg["composite_weights"], ctx)
+        sort_key = (composite is None, -(composite or 0.0), -(point.get("decode_tps") or 0.0))
+        current = best_by_weight.get(row.weights_id)
+        if current is None or sort_key < current[0]:
+            best_by_weight[row.weights_id] = (sort_key, point, row)
+
+    entries = sorted(best_by_weight.values(), key=lambda e: e[0])
+    header = [
+        "#",
+        "モデル",
+        "量子化",
+        "最良構成",
+        "4k prefill",
+        "4k decode",
+        "32k decode",
+        "4k/c4 合計",
+        "VRAM (MiB)",
+        "接続確認",
+    ]
+    align = ["---", "---", "---", "---", "---:", "---:", "---:", "---:", "---", "---"]
+    lines = ["| " + " | ".join(header) + " |", "|" + "|".join(align) + "|"]
+    for rank, (_, point_4k, row) in enumerate(entries, start=1):
+        info = weights.get(row.weights_id)
+        base = base_models.get(info.base_model_id) if info else None
+        point_32k = _speed_point(row, 32768, 1) or {}
+        point_c4 = _speed_point(row, head["input_tokens"], 4) or {}
+        cells = [
+            str(rank),
+            _model_cell(info, base, row.weights_id),
+            info.quant if info else _NA,
+            _server_cell(servers.get(row.server_id), row.server_id),
+            _fmt(point_4k.get("prefill_tps")),
+            _fmt(point_4k.get("decode_tps")),
+            _fmt(point_32k.get("decode_tps")),
+            _fmt(point_c4.get("aggregate_output_tps")),
+            _format_vram(row),
+            _smoke_cell(row),
+        ]
+        lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines)
