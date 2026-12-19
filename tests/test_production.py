@@ -105,3 +105,45 @@ def test_kept_service_gpu_must_not_overlap_the_server():
     # GPU の分からないサービスは、重ならないと確かめられないので止める
     with pytest.raises(ValueError):
         _check_kept_services_gpus(_kept_cfg("0", ["unknown"]))
+
+
+def test_exception_during_stopping_restores_already_stopped_services():
+    # 1つ目を止めた後、2つ目の状態確認の途中で割り込まれた（SystemExit）場合も、止めた分を戻す
+    fake = FakeSystemctl(active={"runner", "llm"})
+    original = fake.__call__
+
+    def interrupting(cmd, **kwargs):
+        if cmd[2] == "is-active" and cmd[-1] == "llm":
+            raise SystemExit("signal 15")
+        return original(cmd, **kwargs)
+
+    with pytest.raises(SystemExit), ProductionPause(["runner", "llm"], run=interrupting):
+        pass
+    assert fake.active == {"runner", "llm"}
+
+
+def test_sigterm_during_stop_is_deferred_until_services_are_restored():
+    import os
+    import signal
+
+    def raise_exit(signum, frame):
+        raise SystemExit(f"signal {signum}")
+
+    previous = signal.signal(signal.SIGTERM, raise_exit)
+    try:
+        fake = FakeSystemctl(active={"runner", "llm"})
+        original = fake.__call__
+
+        def signalling(cmd, **kwargs):
+            result = original(cmd, **kwargs)
+            if cmd[2] == "stop" and cmd[-1] == "runner":
+                # 停止の最中に本物の SIGTERM を自分へ送る。保留され、停止の区間を抜けたところで届く
+                os.kill(os.getpid(), signal.SIGTERM)
+            return result
+
+        with pytest.raises(SystemExit), ProductionPause(["runner", "llm"], run=signalling):
+            pass
+        assert fake.active == {"runner", "llm"}
+        assert ("stop", "llm") in fake.calls
+    finally:
+        signal.signal(signal.SIGTERM, previous)
