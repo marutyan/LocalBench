@@ -25,10 +25,14 @@ jp_font: Noto Sans CJK JP
 uv_bin: ~/.local/bin/uv
 # LLM の工程と仕上げの描画を隔離する Docker コンテナの image（emma で動作確認済み）
 sandbox_image: ubuntu:24.04
-# コンテナへ読み取り専用で重ねるホストのディレクトリ（ffmpeg、latex、フォント、共有ライブラリを使う）
+# コンテナへ読み取り専用で重ねるホストのディレクトリ（ffmpeg、latex、フォント、共有ライブラリを使う）。
+# /var/lib/texmf は LaTeX の書式ファイルの置き場で、無いと MathTex が描けない（emma で確認）。
+# /var/cache/fontconfig はフォントの一覧のキャッシュで、無いと描画のたびに作り直す
 sandbox_ro_mounts:
   - /usr
   - /etc
+  - /var/lib/texmf
+  - /var/cache/fontconfig
 # コンテナ内で空の tmpfs で隠すディレクトリ（本物のホームと ~/.claude を見せない）
 sandbox_tmpfs_mounts:
   - "~"
