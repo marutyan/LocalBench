@@ -13,6 +13,7 @@ localbench = "localbench.cli:main"
 localbench-report = "localbench.report.cli:main"
 localbench-harness = "localbench.harness.cli:main"
 localbench-models = "localbench.store.cli:main"
+localbench-harbor-import = "localbench.codebench.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.13.4,<0.14.0"]
