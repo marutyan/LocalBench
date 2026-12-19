@@ -53,3 +53,50 @@ def test_sandbox_env_never_points_at_the_real_home_or_dotfiles():
         assert not any(value.startswith(d) for d in DOTFILES), key
         if value.startswith("/home/emma"):
             assert value.startswith(str(ROOT)), key
+
+
+def test_harbor_tool_installs_into_isolated_venv_without_uv_tool_install():
+    harbor = OmegaConf.to_container(OmegaConf.load(CONF / "tool/harbor.yaml"), resolve=True)
+    where = inst.layout(ROOT, harbor)
+    assert where.prefix == Path("/home/emma/.local/share/localbench/harnesses/harbor/0.30.0")
+    assert where.bin_path == Path("/home/emma/.local/share/localbench/harnesses/harbor/0.30.0/bin/harbor")
+    commands = inst.install_commands(ROOT, harbor, "/usr/bin/uv")
+    assert commands == [
+        ["/usr/bin/uv", "venv", "--python", "3.12", "/home/emma/.local/share/localbench/harnesses/harbor/0.30.0"],
+        [
+            "/usr/bin/uv",
+            "pip",
+            "install",
+            "--python",
+            "/home/emma/.local/share/localbench/harnesses/harbor/0.30.0/bin/python",
+            "harbor==0.30.0",
+        ],
+    ]
+    # ~/.local/bin へ書き込む uv tool install は使わない
+    assert all("tool" not in cmd for cmd in commands)
+
+
+def test_harness_cli_loads_both_harnesses_and_tools():
+    from localbench.harness.cli import load_installables
+
+    ids = [item["id"] for item in load_installables(CONF)]
+    assert "harbor" in ids
+    assert "claude-code" in ids
+    assert len(ids) == 9
+
+
+def test_probe_disables_harbor_telemetry(monkeypatch):
+    import subprocess
+
+    from localbench.harness import cli as harness_cli
+
+    seen_env = {}
+
+    def fake_run(cmd, *, env, capture_output, text, timeout):
+        seen_env.update(env)
+        return subprocess.CompletedProcess(cmd, 0, stdout="0.30.0\n", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    version = harness_cli._probe(Path("/x/bin/harbor"), {"HOME": "/x/_home"})
+    assert version == "0.30.0"
+    assert seen_env["HARBOR_TELEMETRY"] == "off"
