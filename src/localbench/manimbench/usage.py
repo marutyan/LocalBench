@@ -6,12 +6,15 @@
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from typing import Any
 
 # 補助Agentを起動するツールの名前。Claude Code 2.1 系は Agent、それより前の版は Task と呼ぶ
 SUBAGENT_TOOL_NAMES = frozenset({"Agent", "Task"})
+# Bash ツールから外部へ通信した疑いを数えるための目印（curl・wget は単語境界、URL はスキーム）
+_NETWORK_COMMAND_RE = re.compile(r"\b(?:curl|wget)\b|https?://", re.IGNORECASE)
 # 記録に残す stream-json の result の項目（使用量、ターン数、終わり方）
 _RESULT_KEYS = ("subtype", "is_error", "num_turns", "duration_ms", "duration_api_ms", "usage", "modelUsage")
 
@@ -62,14 +65,27 @@ def server_token_usage(before: Mapping[str, float], after: Mapping[str, float]) 
     }
 
 
+def _is_network_bash(block: Mapping[str, Any]) -> bool:
+    """Bash ツールの command に curl・wget・http://・https:// のいずれかが含まれるか判定する。"""
+    if block.get("name") != "Bash":
+        return False
+    tool_input = block.get("input")
+    if not isinstance(tool_input, Mapping):
+        return False
+    command = tool_input.get("command")
+    return isinstance(command, str) and bool(_NETWORK_COMMAND_RE.search(command))
+
+
 def summarize_stream_json(lines: Iterable[str]) -> dict[str, Any]:
     """claude -p --output-format stream-json の出力を集計する。
 
     ツール呼び出しは tool_use の id で重複を除いて数える（1つの応答の各部分が別の行で出るため）。
     補助Agentの中の呼び出しも、親の会話と同じ出力に出るので合わせて数える。
+    Bash 呼び出しのうち通信コマンド（curl・wget・http://・https://）を含む件数を network_commands に数える。
     result が無い（時間切れで止めたなど）場合は result と num_turns を None にする。
     """
     tool_names: dict[str, str] = {}
+    network_tool_ids: set[str] = set()
     result: dict[str, Any] | None = None
     n_events = 0
     n_invalid = 0
@@ -90,7 +106,10 @@ def summarize_stream_json(lines: Iterable[str]) -> dict[str, Any]:
             continue
         for block in (event.get("message") or {}).get("content") or []:
             if isinstance(block, dict) and block.get("type") == "tool_use":
-                tool_names[str(block.get("id"))] = str(block.get("name"))
+                tool_id = str(block.get("id"))
+                tool_names[tool_id] = str(block.get("name"))
+                if _is_network_bash(block):
+                    network_tool_ids.add(tool_id)
     by_name = Counter(tool_names.values())
     return {
         "result": result,
@@ -98,6 +117,7 @@ def summarize_stream_json(lines: Iterable[str]) -> dict[str, Any]:
         "tool_calls": len(tool_names),
         "tool_calls_by_name": dict(sorted(by_name.items())),
         "subagent_launches": sum(by_name[name] for name in SUBAGENT_TOOL_NAMES),
+        "network_commands": len(network_tool_ids),
         "events": n_events,
         "invalid_lines": n_invalid,
     }

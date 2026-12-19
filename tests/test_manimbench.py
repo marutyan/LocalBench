@@ -53,8 +53,8 @@ def _assistant(*blocks, parent=None):
     return json.dumps({"type": "assistant", "parent_tool_use_id": parent, "message": {"content": list(blocks)}})
 
 
-def _tool(tool_id, name):
-    return {"type": "tool_use", "id": tool_id, "name": name, "input": {}}
+def _tool(tool_id, name, tool_input=None):
+    return {"type": "tool_use", "id": tool_id, "name": name, "input": {} if tool_input is None else tool_input}
 
 
 def test_summarize_stream_json_counts_tools_and_subagents():
@@ -85,15 +85,48 @@ def test_summarize_stream_json_counts_tools_and_subagents():
     assert summary["tool_calls"] == 5
     assert summary["tool_calls_by_name"] == {"Agent": 2, "Bash": 1, "Read": 1, "Task": 1}
     assert summary["subagent_launches"] == 3
+    assert summary["network_commands"] == 0
     assert summary["num_turns"] == 42
     assert summary["result"]["usage"] == {"input_tokens": 11, "output_tokens": 22}
     assert "result" not in summary["result"]
     assert summary["invalid_lines"] == 1
 
 
+def test_summarize_stream_json_counts_network_bash_commands():
+    lines = [
+        _assistant(_tool("b1", "Bash", {"command": "curl -s example.com"})),
+        _assistant(_tool("b2", "Bash", {"command": "wget example.com/a.pdf"})),
+        _assistant(_tool("b3", "Bash", {"command": "python3 -c \"urllib.request.urlopen('http://example.com')\""})),
+        _assistant(_tool("b4", "Bash", {"command": "python3 -c \"requests.get('https://arxiv.org/abs/2010.11929')\""})),
+        # 1回の呼び出しに複数の目印があっても1件、同じ id が別の行に出ても重複しない
+        _assistant(_tool("b5", "Bash", {"command": "curl https://example.com"})),
+        _assistant(_tool("b5", "Bash", {"command": "curl https://example.com"})),
+        # 補助Agentの中の Bash 呼び出しも数える
+        _assistant(_tool("a1", "Agent")),
+        _assistant(_tool("b6", "Bash", {"command": "/usr/bin/wget -q example.org"}), parent="a1"),
+        # 大文字のスキームも数える
+        _assistant(_tool("b7", "Bash", {"command": "echo HTTPS://EXAMPLE.COM"})),
+        # 同じ id の後の行で command が埋まった場合も数える
+        _assistant(_tool("b8", "Bash", {})),
+        _assistant(_tool("b8", "Bash", {"command": "curl example.net"})),
+        # 通信でない Bash 呼び出し（curl を含む単語 curly も除外）と Bash 以外のツールは数えない
+        _assistant(_tool("b9", "Bash", {"command": "manim -ql scenes/s01_curly_brace.py"})),
+        _assistant(_tool("b10", "Bash", {"command": "ls -la"})),
+        _assistant(_tool("b11", "Bash", {})),
+        _assistant(
+            _tool("w1", "Write", {"file_path": "script/cues.json", "content": "https://arxiv.org/abs/2010.11929"})
+        ),
+        _assistant(_tool("r1", "Read", {"file_path": "curl_notes.md"})),
+    ]
+    summary = usage.summarize_stream_json(lines)
+    assert summary["network_commands"] == 8
+    assert summary["tool_calls"] == 14
+
+
 def test_summarize_stream_json_without_result_after_timeout():
     summary = usage.summarize_stream_json([_assistant(_tool("t1", "Write"))])
     assert summary["result"] is None and summary["num_turns"] is None and summary["tool_calls"] == 1
+    assert summary["network_commands"] == 0
 
 
 def test_video_file_name_joins_weights_and_tts():

@@ -176,7 +176,7 @@ opencode、pi、DeepSeek Harness、mini-SWE-agent、Hermes Agent、Claude Code�
 
 既定値（ベンチを統括する担当が決め、`conf/bench/manim_vit.yaml` に置く）:
 
-- 一次資料は手元に置いた ViT の論文 PDF とページの画像だけにする。Claude Code の WebSearch と WebFetch は外し、プロンプトでも Web を使わないよう指示する。
+- 一次資料は手元に置いた ViT の論文 PDF とページの画像だけにする。Claude Code の WebSearch と WebFetch は外し、プロンプトでも Web を使わないよう指示する。Bash からの通信は止めないため、`curl`、`wget`、`http://`、`https://` を含む Bash 呼び出しの数を記録の `network_commands` に残す（README の表には載せない）。
 - 構成案はユーザーの承認を待たず、指示役のモデルが自分で決めて `outline.md` に残す。
 - 実画像は、ライセンスを確かめた写真を課題一式に1〜2枚だけ用意して渡す。
 - LLM の工程は、見た目の確認（試し描きと一覧画像の確認）までとする。音声合成、1080p・30fps の仕上げの描画、結合、品質確認、Drive への保存は実行役が行う。同じ台本と場面のコードを TTS ごとに描き直すので、TTS だけを比べられる。
