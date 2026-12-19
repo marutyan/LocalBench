@@ -1,0 +1,15 @@
+# Nous Research の Hermes Agent。使いながら Skill を作って自分を改善するエージェント。
+id: hermes-agent
+name: Hermes Agent
+homepage: https://github.com/NousResearch/hermes-agent
+api: openai-chat
+connect: 要確認
+install:
+  kind: pip
+  package: hermes-agent
+  version: 0.19.0
+  # コマンド名は導入後に確かめる
+  bin: null
+headless_command: null
+status: not_installed
+notes: Python 3.11 以上 3.14 未満が要る。

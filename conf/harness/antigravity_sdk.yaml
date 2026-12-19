@@ -4,7 +4,12 @@ name: Antigravity SDK
 homepage: https://antigravity.google/docs/sdk/local-models/
 api: openai-chat
 connect: LocalOpenAIAgentConfig(base_url=..., model=...)
-install: pip install google-antigravity
+install:
+  kind: pip
+  package: google-antigravity
+  version: 0.1.24
+  # ライブラリなのでコマンドは無い
+  bin: null
 headless_command: null
 status: not_installed
 notes: CLI をローカルへつなぐ非公式の gateway もあるが、認証の周りに割り込むため使わない。

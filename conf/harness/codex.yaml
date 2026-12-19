@@ -4,7 +4,11 @@ name: Codex CLI
 homepage: https://developers.openai.com/codex
 api: openai-responses
 connect: config.toml の [model_providers.<名前>] に base_url を書き、プロファイルで選ぶ（--oss の標準は Ollama と LM Studio だけ）
-install: npm install -g @openai/codex
+install:
+  kind: npm
+  package: "@openai/codex"
+  version: 0.179.0
+  bin: codex
 headless_command: null
 status: not_installed
 notes: 文脈は 64k 以上が推奨されている（Ollama の案内）。

@@ -3,9 +3,13 @@ id: pi
 name: pi
 homepage: https://github.com/earendil-works/pi
 api: openai-chat
+# 旧パッケージ @mariozechner/pi-coding-agent は非推奨で、現在は @earendil-works の名前で配布されている
 connect: ~/.pi/agent/models.json にローカルの接続先を登録する
-# 旧パッケージ @mariozechner/pi-coding-agent は非推奨。現在は @earendil-works の名前で配布されている（正確なパッケージ名は要確認）
-install: 要確認
+install:
+  kind: npm
+  package: "@earendil-works/pi-coding-agent"
+  version: 1.10.0
+  bin: pi
 headless_command: null
 status: not_installed
 notes: 推論モデルへ developer ロールを送るため、対応しないサーバでは compat 設定が要ることがある。

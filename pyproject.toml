@@ -11,6 +11,7 @@ dependencies = [
 [project.scripts]
 localbench = "localbench.cli:main"
 localbench-report = "localbench.report.cli:main"
+localbench-harness = "localbench.harness.cli:main"
 localbench-models = "localbench.store.cli:main"
 
 [build-system]

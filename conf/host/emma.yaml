@@ -17,3 +17,7 @@ production_services:
   - paperapp-translation-worker
   - gemma4-llm
   - paperapp-plamo-translate
+# ハーネスの導入先。dotfiles の管理対象（~/.claude、~/.codex、~/.gemini、~/.agents、~/.local/share/ai-harness）と重ならない場所にする
+harness_root: ~/.local/share/localbench/harnesses
+# npm のハーネスを動かす LocalBench 専用の Node.js（fnm や dotfiles 側の Node は使わない）
+node_version: 24.24.0

@@ -4,7 +4,11 @@ name: mini-SWE-agent
 homepage: https://github.com/SWE-agent/mini-swe-agent
 api: openai-chat
 connect: 要確認
-install: pip install mini-swe-agent
+install:
+  kind: pip
+  package: mini-swe-agent
+  version: 3.1.0
+  bin: mini
 headless_command: null
 status: not_installed
 notes: Qwen3.8-Flash-Next の公称値（SWE-bench Multilingual、DeepSWE）はこのハーネスでも測られている。
