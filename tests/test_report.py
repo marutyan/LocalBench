@@ -109,6 +109,68 @@ def test_coding_table_shows_unmeasured_configs_as_blank_and_one_row_per_harness(
     assert "50% (10/20)" in lines[2] and "25% (5/20)" in lines[3]
 
 
+def test_coding_table_distinguishes_tool_error_rate_unsupported_and_unmeasured():
+    cfg = {**REPORT_CFG, "code_benches": [{"id": "code-a", "label": "A"}]}
+    records = [
+        _record(
+            "a",
+            "code-a",
+            {
+                "pass_rate": 0.5,
+                "passed": 10,
+                "total": 20,
+                "tool_error_rate": 0.125,
+                "tool_error_rule": "claude-code",
+            },
+            harness="h-rate",
+        ),
+        _record(
+            "a",
+            "code-a",
+            {
+                "pass_rate": 0.5,
+                "passed": 10,
+                "total": 20,
+                "tool_error_rate": 0.0,
+                "tool_error_rule": "pi",
+            },
+            harness="h-zero",
+        ),
+        _record(
+            "a",
+            "code-a",
+            {
+                "pass_rate": 0.5,
+                "passed": 10,
+                "total": 20,
+                "tool_error_rate": None,
+                "tool_error_rule": "codex",
+            },
+            harness="h-no-calls",
+        ),
+        _record(
+            "a",
+            "code-a",
+            {
+                "pass_rate": 0.5,
+                "passed": 10,
+                "total": 20,
+                "tool_error_rate": None,
+                "tool_error_rule": "unsupported",
+            },
+            harness="h-unsupported",
+        ),
+        _record("b", "speed", _speed(50.0)),
+    ]
+    lines = tables.coding_table(tables.group_by_config(records), {}, {}, {}, cfg).splitlines()
+    by_harness = {line.split("|")[4].strip(): line for line in lines[2:]}
+    assert "| 50% (10/20) | — | 12.5% | — |" in by_harness["`h-rate`"]
+    assert "| 50% (10/20) | — | 0.0% | — |" in by_harness["`h-zero`"]
+    assert "| 50% (10/20) | — | — | — |" in by_harness["`h-no-calls`"]
+    assert "| 50% (10/20) | — | 判定不可 | — |" in by_harness["`h-unsupported`"]
+    assert "| — | — | — | 50.0 |" in by_harness["—"]
+
+
 def test_leaderboard_orders_by_decode_when_no_composite_and_shows_published():
     weights = {w.id: w for w in load_weights(CONF)}
     bases = load_base_models(CONF)

@@ -140,6 +140,28 @@ PYTHONPATH=src harbor run -t <課題> \
   --ak context_length=81920
 ```
 
+#### ツール呼び出し失敗率の定義
+
+試行ごとの軌跡（`agent/trajectory.json`、ATIF 形式）から集計し、下の一覧表の「ツール呼び出し失敗率」に出す。出力本文からの推測は行わない。
+
+- **分母（`tool_calls`）**：`source == "agent"` のステップにある `tool_calls` の総数。
+- **分子（`tool_errors`）**：そのうち対応する結果があり、ハーネスの軌跡変換処理が失敗の印を書いた件数。
+- **結果の欠け（`tool_results_missing`）**：対応する結果が無い呼び出し。分子には入れず別に数える。
+- **軌跡の欠損（`tool_trajectory_missing`）**：`agent/trajectory.json` が無い試行は数えず、件数を残す。
+- **表の表示**：判定可能で呼び出しが1件以上あれば `x.x%`、判定不可のハーネス（`tool_error_rule == "unsupported"`）は「判定不可」、未計測または呼び出し0件は「—」を出す。
+- **比較の範囲（注意）**：失敗の意味はハーネスごとに違う。Claude Code・Codex・pi はシェルのコマンドが0以外で終わった場合（修正前のテストの失敗など、普段の作業でも起こるもの）も失敗と記録し、opencode・DeepSeek Harness はツール自体の実行エラーだけを記録する。そのためこの値はハーネス間の比較には使わず、同じハーネスの中でモデルや推論サーバ設定を比べるときだけ使う（2026-12-20）。
+
+| ハーネス ID | 判定 | 判定に使う軌跡の欄（Harbor v0.30.0 / 独自エージェント） |
+|---|---|---|
+| `claude-code` | 可 | 結果の `extra.tool_result_is_error`、呼び出しの `extra.tool_use_is_error`・`extra.status`、孤立結果ステップの `extra.tool_result_is_error`・`extra.status`（`claude_code.py`） |
+| `codex` | 可 | ステップの `extra.tool_call_details.<call_id>.status`・`metadata.exit_code`、単一呼び出しステップの `extra.status`・`extra.tool_metadata.exit_code`（`codex.py`）。プレーンテキスト出力で `metadata` も失敗 `status` も付かない場合は検出対象外 |
+| `deepseek-harness` | 可 | 結果の `extra.status`（`error` / `failed`）と `extra.error`（`deepseek_harness.py`） |
+| `opencode` | 可 | 結果の `extra.error`（`opencode.py`） |
+| `pi` | 可 | 結果の `extra.is_error`（`pi.py`） |
+| `antigravity-sdk` | 不可 | `AntigravitySdkLocal`（`harbor_agents.py`）の軌跡に失敗の印が無い |
+| `hermes-agent` | 不可 | `HermesLocal` が継承する `hermes.py` の軌跡変換に失敗の印が無い |
+| `mini-swe-agent` | 不可 | `mini_swe_agent.py` の軌跡変換に失敗の印が無い |
+
 ## 一覧表
 
 以下は `uv run localbench-report` が自動で書き換える。手で編集しない。

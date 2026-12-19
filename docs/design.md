@@ -93,7 +93,22 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
 - **Harbor の結果取り込み（`localbench-harbor-import`）**：コードベンチは Harbor（v0.30.0）で実行し、出力されたジョブディレクトリ（`config.json`、`result.json`、`lock.json`、各試行の `result.json`）を `localbench-harbor-import` で `results/<bench_id>/<run_id>.json` へ変換する。LocalBench 側は Harbor 本体に依存せず、JSON を直接読む。
   - **合格率（`pass_rate`）**：分母はジョブで指定した課題数（`result.json` の `n_total_trials` を優先）。無効（`reward_valid=False` や未完了試行）、例外あり、時間切れの試行はすべて分母に含めて不合格とし、`invalid`、`errors`（時間切れ以外の例外）、`timeouts`（`AgentTimeoutError` などの時間切れ例外）の件数を別に残す。Harbor 本体の平均は `reward_valid=False` を分母からも除くため、ここが Harbor の標準集計と異なる。
   - **所要時間（`time_per_task_min`）**：試行ごとの `agent_execution` の終了 − 開始の平均（分）。時刻が無い試行は平均から除き、除いた件数を `time_missing` に残す。
-  - **トークン数（`input_tokens`、`output_tokens`、`cache_tokens`）**：各試行の `agent_result` から合計（`total`）、値がある試行あたりの平均（`per_task`）、欠損件数（`missing`）を残す。`tool_error_rate` は定義が未定のため今は入れず、表では空欄にする。
+  - **トークン数（`input_tokens`、`output_tokens`、`cache_tokens`）**：各試行の `agent_result` から合計（`total`）、値がある試行あたりの平均（`per_task`）、欠損件数（`missing`）を残す。
+  - **ツール呼び出し失敗率（`tool_error_rate`）**：各試行の `agent/trajectory.json`（ATIF 形式）から、ハーネスごとの明示的な印だけを使って集計する（実装は `src/localbench/codebench/tool_errors.py`）。出力本文から「エラーらしい」と推測する判定は行わない。
+  - **比較の範囲（注意）**：失敗の意味はハーネスごとに違う。Claude Code・Codex・pi はシェルのコマンドが0以外で終わった場合（修正前のテストの失敗など、普段の作業でも起こるもの）も失敗と記録し、opencode・DeepSeek Harness はツール自体の実行エラーだけを記録する。そのためこの値はハーネス間の比較には使わず、同じハーネスの中でモデルや推論サーバ設定を比べるときだけ使う（2026-12-20）。
+    - 分母（`tool_calls`）は `source == "agent"` ステップの `tool_calls` 総数、分子（`tool_errors`）はそのうち対応する結果があり失敗の印を持つ件数とする。対応する結果が無い呼び出しは分子に入れず `tool_results_missing` に数え、軌跡ファイルが無い試行は数えず `tool_trajectory_missing` に件数を残す。試行ごとの `per_task` にも `tool_calls` と `tool_errors` を残す。
+    - `tool_error_rule` には適用した規則名（判定不可のハーネスは `"unsupported"`）を記録する。`tool_error_rate` は判定可能かつ `tool_calls > 0` のとき `tool_errors / tool_calls`、それ以外（判定不可または呼び出し0件）は `null` とする。判定不可のハーネスでは `tool_errors` も `null` にし、README の表では `tool_error_rule == "unsupported"` のときだけ「判定不可」、それ以外の `null` は「—」と出して未計測と区別する。
+
+| ハーネス ID | 判定 | 根拠（Harbor v0.30.0 / 独自エージェント） |
+|---|---|---|
+| `claude-code` | 可 | `claude_code.py:972-988, 1021-1072, 1864-1878, 1944-1952, 1991-2001`（結果の `extra.tool_result_is_error`、呼び出しの `extra.tool_use_is_error`・`extra.status`、孤立結果ステップの `extra.tool_result_is_error`・`extra.status`） |
+| `codex` | 可 | `codex.py:936-944, 1245-1256, 1317-1334, 1785, 1825, 1835, 1857`（ステップの `extra.tool_call_details.<call_id>.status`・`metadata.exit_code`、単一呼び出しステップの `extra.status`・`extra.tool_metadata.exit_code`）。プレーンテキスト出力で `metadata` や失敗 `status` が付かない場合は検出対象外 |
+| `deepseek-harness` | 可 | `deepseek_harness.py:1157-1187`（結果の `extra.status` と `extra.error`） |
+| `opencode` | 可 | `opencode.py:662, 676-688`（結果の `extra.error`） |
+| `pi` | 可 | `pi.py:1072-1081`（結果の `extra.is_error`） |
+| `antigravity-sdk` | 不可 | `src/localbench/codebench/harbor_agents.py:267-290`（`AntigravitySdkLocal` は `tool_calls` と `observation.results` に失敗の印を書かない） |
+| `hermes-agent` | 不可 | `src/localbench/codebench/harbor_agents.py:569-608`・`hermes.py:484-521`（`HermesLocal` が継承する変換処理は失敗の印を書かない） |
+| `mini-swe-agent` | 不可 | `mini_swe_agent.py:143, 211-215, 253-259, 400-412`（失敗の印を書かない） |
 
 ### コードベンチのハーネス
 

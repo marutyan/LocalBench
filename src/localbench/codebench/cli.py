@@ -20,6 +20,7 @@ from omegaconf import OmegaConf
 
 from localbench import hostinfo
 from localbench.codebench.harbor_results import import_harbor_job
+from localbench.codebench.tool_errors import UNSUPPORTED_RULE
 from localbench.records import RunRecord
 from localbench.report.catalog import load_harnesses, load_servers, load_weights
 
@@ -57,17 +58,26 @@ def _load_harbor_job_config(job_dir: Path) -> dict[str, Any] | None:
 
 
 def format_summary(record: RunRecord, saved_path: Path) -> str:
-    """取り込んだ結果の保存先と要約（合格数/総数、無効、例外、時間切れ、時間）を整形する。"""
+    """取り込んだ結果の保存先と要約（合格数/総数、無効、例外、時間切れ、時間、ツール失敗率）を整形する。"""
     m = record.metrics
     pct = 100.0 * m["pass_rate"]
     time_min = m["time_per_task_min"]
     time_text = f"{time_min:.1f}分" if time_min is not None else "—"
     if m["time_missing"]:
         time_text += f" (欠損 {m['time_missing']})"
+    if m.get("tool_error_rule") == UNSUPPORTED_RULE:
+        tool_text = "判定不可"
+    elif m.get("tool_error_rate") is not None:
+        tool_text = f"{100.0 * m['tool_error_rate']:.1f}% ({m['tool_errors']}/{m['tool_calls']})"
+    else:
+        tool_text = "—"
+    if m.get("tool_trajectory_missing"):
+        tool_text += f" (軌跡欠損 {m['tool_trajectory_missing']})"
     lines = [
         f"保存した: {saved_path}",
         f"結果: {m['passed']}/{m['total']} ({pct:.1f}%) | "
-        f"無効 {m['invalid']} | 例外 {m['errors']} | 時間切れ {m['timeouts']} | 1課題 {time_text}",
+        f"無効 {m['invalid']} | 例外 {m['errors']} | 時間切れ {m['timeouts']} | "
+        f"1課題 {time_text} | ツール失敗 {tool_text}",
     ]
     return "\n".join(lines)
 

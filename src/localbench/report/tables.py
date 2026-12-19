@@ -7,6 +7,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from localbench.codebench.tool_errors import UNSUPPORTED_RULE
 from localbench.records import RunRecord
 from localbench.report.catalog import HarnessInfo, ServerInfo, WeightsInfo
 
@@ -314,6 +315,19 @@ def _mean_metric(records: Sequence[RunRecord], key: str) -> float | None:
     return sum(values) / len(values) if values else None
 
 
+def _tool_error_rate_cell(measured: Sequence[RunRecord]) -> str:
+    """コードベンチの記録列から「ツール呼び出し失敗率」列の文字列を返す。
+
+    値があれば「x.x%」、判定不可（tool_error_rule == "unsupported"）は「判定不可」、未計測・0件は「—」を返す。
+    """
+    tool_errors = _mean_metric(measured, "tool_error_rate")
+    if tool_errors is not None:
+        return f"{100 * tool_errors:.1f}%"
+    if any(r.metrics.get("tool_error_rule") == UNSUPPORTED_RULE for r in measured):
+        return "判定不可"
+    return _NA
+
+
 def coding_table(
     rows: Sequence[ConfigRow],
     weights: Mapping[str, WeightsInfo],
@@ -353,13 +367,12 @@ def coding_table(
             records = [row.code.get((harness_id, b["id"])) for b in benches] if harness_id else []
             measured = [r for r in records if r is not None]
             harness = harnesses.get(harness_id) if harness_id else None
-            tool_errors = _mean_metric(measured, "tool_error_rate")
             cells = [
                 *prefix,
                 f"[{harness.name}]({harness.rel_path})" if harness else (f"`{harness_id}`" if harness_id else _NA),
                 *([_pass_cell(r) for r in records] if harness_id else [_NA] * len(benches)),
                 _fmt(_mean_metric(measured, "time_per_task_min")),
-                f"{100 * tool_errors:.1f}%" if tool_errors is not None else _NA,
+                _tool_error_rate_cell(measured),
                 _fmt(point.get("decode_tps")),
             ]
             lines.append("| " + " | ".join(cells) + " |")
