@@ -92,9 +92,19 @@ bash scripts/tune-model.sh conf/tune/<model>.yaml --harness claude-code --harnes
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | [Muse Glimmer 1.5 30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF) | INT4-Q4_K | 15.7 GB | ローカル | [Muse Glimmer 1.5 INT4・2GPU(B2)・KV q4_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_int4_b2_kvq4_dflash.yaml)（候補） | — | — | — | — | 1211.3 | 265.5 | 3.43 | — | — | — | — | — |
 | 2 | [Muse Glimmer 1.5 30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF) | INT4-Q4_K | 15.7 GB | ローカル | [Muse Glimmer 1.5 INT4・2GPU(B2)・KV q8_0・DFlash2・非検閲LoRA](conf/server/muse_glimmer_1_5_30b/muse15_int4_b2_kvq8_dflash_lora.yaml)（候補） | — | — | — | — | 1164.0 | 253.9 | 3.58 | — | — | — | — | — |
-| 3 | [Gemma 4 26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it)（配布元不明） | MXFP4 | 14.0 GB | ローカル | [llama.cpp MXFP4・16並列・KV q4_0](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_np16.yaml)（本番） | — | — | — | — | 8175.7 | 179.4 | 0.53 | 77.1 | 82.3 | 8.7 | — | 82.6 |
-| 4 | [Gemma 4 26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it)（配布元不明） | MXFP4 | 14.0 GB | ローカル | [llama.cpp MXFP4・コード向け1並列・文脈80K](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1.yaml)（候補） | — | — | — | — | 7581.9 | 166.8 | 0.57 | 77.1 | 82.3 | 8.7 | — | 82.6 |
-| 5 | [Gemma 4 26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it)（配布元不明） | MXFP4 | 14.0 GB | ローカル | [llama.cpp MXFP4・GPU1(RTX 8000)・16並列・KV q4_0](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_gpu1_np16.yaml)（候補） | — | — | — | — | 2910.6 | 72.9 | 1.47 | 77.1 | 82.3 | 8.7 | — | 82.6 |
+| 3 | [Muse Glimmer 1.5 30B](https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF) `非検閲` | Q6_K | 22.9 GB | ローカル | [Muse Glimmer 1.5 非検閲Q6_K・2GPU(B2)・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_q6k_b2_kvq8_dflash.yaml)（候補） | — | — | — | — | 1129.0 | 245.4 | 3.69 | — | — | — | — | — |
+| 4 | [Muse Glimmer 1.5 30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF) | INT4-Q4_K | 15.7 GB | ローカル | [Muse Glimmer 1.5 INT4・2GPU統合・4並列・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_int4_unified_kvq8_dflash_np4.yaml)（候補） | — | — | — | — | 1142.4 | 241.2 | 3.65 | — | — | — | — | — |
+| 5 | [Muse Glimmer 1.5 30B](https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF) `非検閲` | Q6_K | 22.9 GB | ローカル | [Muse Glimmer 1.5 非検閲Q6_K・2GPU統合・4並列・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_q6k_unified_kvq8_dflash_np4.yaml)（候補） | — | — | — | — | 1077.2 | 237.0 | 3.88 | — | — | — | — | — |
+| 6 | [Muse Glimmer 1.5 30B](https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF) `非検閲` | Q6_K | 22.9 GB | ローカル | [Muse Glimmer 1.5 非検閲Q6_K・GPU1(B1)・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_q6k_b1_gpu1_kvq8_dflash.yaml)（候補） | — | — | — | — | 781.0 | 202.1 | 5.32 | — | — | — | — | — |
+| 7 | [Muse Glimmer 1.5 30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF) | INT4-Q4_K | 15.7 GB | ローカル | [Muse Glimmer 1.5 INT4・GPU1(B1)・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_int4_b1_gpu1_kvq8_dflash.yaml)（候補） | — | — | — | — | 814.1 | 200.2 | 5.10 | — | — | — | — | — |
+| 8 | [Gemma 4 26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it)（配布元不明） | MXFP4 | 14.0 GB | ローカル | [llama.cpp MXFP4・16並列・KV q4_0](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_np16.yaml)（本番） | — | — | — | — | 8175.7 | 179.4 | 0.53 | 77.1 | 82.3 | 8.7 | — | 82.6 |
+| 9 | [Gemma 4 26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it)（配布元不明） | MXFP4 | 14.0 GB | ローカル | [llama.cpp MXFP4・コード向け1並列・文脈80K](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1.yaml)（候補） | — | — | — | — | 7581.9 | 166.8 | 0.57 | 77.1 | 82.3 | 8.7 | — | 82.6 |
+| 10 | [Qwen4-35B-A3B](https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF) `非検閲` | UD-Q4_K_XL | 36.2 GB | ローカル | [Qwen4-35B 非検閲UD-Q4_K_XL・2GPU(B2)・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/qwen4_q4kxl_b2_kvq8_mtp2.yaml)（候補） | — | — | — | — | 3278.2 | 159.1 | 1.33 | — | — | — | — | — |
+| 11 | [Qwen4-35B-A3B](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF) `非検閲` `高速化派生` | GSQ-RCO-IQ3_S | 28.1 GB | ローカル | [Swift-Qwen4 非検閲IQ3_S・2GPU(B2)・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/swift_qwen4_iq3s_b2_kvq8_mtp2.yaml)（候補） | — | — | — | — | 2877.3 | 157.4 | 1.51 | — | — | — | — | — |
+| 12 | [Qwen4-35B-A3B](https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF) `非検閲` | UD-Q4_K_XL | 36.2 GB | ローカル | [Qwen4-35B 非検閲UD-Q4_K_XL・2GPU統合・4並列・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/qwen4_q4kxl_unified_kvq8_mtp2_np4.yaml)（候補） | — | — | — | — | 3121.0 | 156.9 | 1.41 | — | — | — | — | — |
+| 13 | [Gemma 4 26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it)（配布元不明） | MXFP4 | 14.0 GB | ローカル | [llama.cpp MXFP4・GPU1(RTX 8000)・16並列・KV q4_0](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_gpu1_np16.yaml)（候補） | — | — | — | — | 2910.6 | 72.9 | 1.47 | 77.1 | 82.3 | 8.7 | — | 82.6 |
+| 14 | [Qwen4-35B-A3B](https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF) `非検閲` | UD-Q4_K_XL | 36.2 GB | ローカル | [Qwen4-35B 非検閲UD-Q4_K_XL・2GPU統合・4並列・KV q8_0・DFlash2・日本語補正LoRA](conf/server/qwen4_35b_a3b/qwen4_q4kxl_unified_kvq8_dflash2_ja_lora_np4.yaml)（候補） | — | — | — | — | 3146.0 | 58.9 | 1.40 | — | — | — | — | — |
+| 15 | [Qwen4-35B-A3B](https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF) `非検閲` | UD-Q4_K_XL | 36.2 GB | ローカル | [Qwen4-35B 非検閲UD-Q4_K_XL・GPU1(B1)・KV q8_0・DFlash2](conf/server/qwen4_35b_a3b/qwen4_q4kxl_b1_gpu1_kvq8_dflash2.yaml)（候補） | — | — | — | — | 2306.2 | 50.4 | 1.87 | — | — | — | — | — |
 
 ### コーディングエージェント
 
@@ -107,6 +117,16 @@ bash scripts/tune-model.sh conf/tune/<model>.yaml --harness claude-code --harnes
 | `gemma4-26b-a4b-it-mxfp4` | MXFP4 | [llama.cpp MXFP4・GPU1(RTX 8000)・16並列・KV q4_0](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_gpu1_np16.yaml)（候補） | — | — | — | — | — | — | 72.9 |
 | `muse-glimmer-1.5-30b-int4-q4k` | INT4-Q4_K | [Muse Glimmer 1.5 INT4・2GPU(B2)・KV q4_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_int4_b2_kvq4_dflash.yaml)（候補） | — | — | — | — | — | — | 265.5 |
 | `muse-glimmer-1.5-30b-int4-q4k` | INT4-Q4_K | [Muse Glimmer 1.5 INT4・2GPU(B2)・KV q8_0・DFlash2・非検閲LoRA](conf/server/muse_glimmer_1_5_30b/muse15_int4_b2_kvq8_dflash_lora.yaml)（候補） | — | — | — | — | — | — | 253.9 |
+| `muse-glimmer-1.5-30b-int4-q4k` | INT4-Q4_K | [Muse Glimmer 1.5 INT4・2GPU統合・4並列・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_int4_unified_kvq8_dflash_np4.yaml)（候補） | — | — | — | — | — | — | 241.2 |
+| `muse-glimmer-1.5-30b-int4-q4k` | INT4-Q4_K | [Muse Glimmer 1.5 INT4・GPU1(B1)・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_int4_b1_gpu1_kvq8_dflash.yaml)（候補） | — | — | — | — | — | — | 200.2 |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | UD-Q4_K_XL | [Qwen4-35B 非検閲UD-Q4_K_XL・2GPU(B2)・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/qwen4_q4kxl_b2_kvq8_mtp2.yaml)（候補） | — | — | — | — | — | — | 159.1 |
+| `muse-glimmer-1.5-30b-uncensored-q6k` | Q6_K | [Muse Glimmer 1.5 非検閲Q6_K・2GPU(B2)・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_q6k_b2_kvq8_dflash.yaml)（候補） | — | — | — | — | — | — | 245.4 |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | UD-Q4_K_XL | [Qwen4-35B 非検閲UD-Q4_K_XL・2GPU統合・4並列・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/qwen4_q4kxl_unified_kvq8_mtp2_np4.yaml)（候補） | — | — | — | — | — | — | 156.9 |
+| `muse-glimmer-1.5-30b-uncensored-q6k` | Q6_K | [Muse Glimmer 1.5 非検閲Q6_K・2GPU統合・4並列・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_q6k_unified_kvq8_dflash_np4.yaml)（候補） | — | — | — | — | — | — | 237.0 |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | UD-Q4_K_XL | [Qwen4-35B 非検閲UD-Q4_K_XL・2GPU統合・4並列・KV q8_0・DFlash2・日本語補正LoRA](conf/server/qwen4_35b_a3b/qwen4_q4kxl_unified_kvq8_dflash2_ja_lora_np4.yaml)（候補） | — | — | — | — | — | — | 58.9 |
+| `muse-glimmer-1.5-30b-uncensored-q6k` | Q6_K | [Muse Glimmer 1.5 非検閲Q6_K・GPU1(B1)・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_q6k_b1_gpu1_kvq8_dflash.yaml)（候補） | — | — | — | — | — | — | 202.1 |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | UD-Q4_K_XL | [Qwen4-35B 非検閲UD-Q4_K_XL・GPU1(B1)・KV q8_0・DFlash2](conf/server/qwen4_35b_a3b/qwen4_q4kxl_b1_gpu1_kvq8_dflash2.yaml)（候補） | — | — | — | — | — | — | 50.4 |
+| `swift-qwen4-35b-a3b-heretic-iq3s` | GSQ-RCO-IQ3_S | [Swift-Qwen4 非検閲IQ3_S・2GPU(B2)・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/swift_qwen4_iq3s_b2_kvq8_mtp2.yaml)（候補） | — | — | — | — | — | — | 157.4 |
 
 評価するハーネス:
 
@@ -135,10 +155,20 @@ bash scripts/tune-model.sh conf/tune/<model>.yaml --harness claude-code --harnes
 | [PolyStrata UD-IQ4_XS・MTP・KV int8](conf/server/gemma4_26b_a4b_it/polystrata_iq4xs.yaml) | 不採用 | `polystrata` | `gemma4-26b-a4b-it-ud-iq4_xs` | `--config strata-gemma4-iq4xs.json --kv int8 --batch 8` | 2026-12-07 | 単発は 70.8秒・142.9 tok/s・38/40 成功（文法制約が無く JSON が崩れる）。同時実行4では rms_norm: invalid argument でクラッシュを繰り返し完走できなかった。 [報告書](https://github.com/marutyan/paperapp/blob/main/evals/gemma4-opt-20261207/report.md) |
 | [基準（5080 1枚、高速化なし）](conf/server/generic/baseline_gpu0.yaml) | 基準 | `llamacpp-20261207` | どれでも | `--n-gpu-layers 999 --flash-attn on --ctx-size 36864 --parallel 4 --kv-unified` | 2026-12-19 | LocalBench で比較の基準として置いた設定。 — |
 | [2枚に層を分割（5080 + RTX 8000）](conf/server/generic/two_gpu_layer_split.yaml) | 基準 | `llamacpp-master` | どれでも | `--n-gpu-layers 999 --flash-attn on --ctx-size 36864 --parallel 4 --kv-unified --split-mode layer --tensor-split 16,48` | 2026-12-19 | 未計測。48GB の RTX 8000 を足して大きいモデルを GPU に載せる構成の基準。 — |
+| [Muse Glimmer 1.5 INT4・GPU1(B1)・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_int4_b1_gpu1_kvq8_dflash.yaml) | 候補 | `llamacpp-20261219` | `muse-glimmer-1.5-30b-int4-q4k` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --spec-type draft-dflash --model-draft dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --spec-draft-n-max 15 --n-gpu-layers-draft 999` | 2026-12-20 | スイープ muse_glimmer_1_5_int4（role=coding_b1）で上位選定。プローブ実測 decode 202.19 tok/s / prefill 824.43 tok/s / VRAM {'0': 2, '1': 17590} MiB。 — |
 | [Muse Glimmer 1.5 INT4・2GPU(B2)・KV q4_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_int4_b2_kvq4_dflash.yaml) | 候補 | `llamacpp-20261219` | `muse-glimmer-1.5-30b-int4-q4k` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --parallel 1 --ctx-size 81920 --cache-type-k q4_0 --cache-type-v q4_0 --split-mode layer --tensor-split 16,28 --spec-type draft-dflash --model-draft dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --spec-draft-n-max 15 --n-gpu-layers-draft 999` | 2026-12-20 | スイープ muse_glimmer_1_5_int4（role=coding_b2）で上位選定。プローブ実測 decode 269.64 tok/s / prefill 1226.74 tok/s / VRAM {'0': 7364, '1': 11672} MiB。 — |
 | [Muse Glimmer 1.5 INT4・2GPU(B2)・KV q8_0・DFlash2・非検閲LoRA](conf/server/muse_glimmer_1_5_30b/muse15_int4_b2_kvq8_dflash_lora.yaml) | 候補 | `llamacpp-20261219` | `muse-glimmer-1.5-30b-int4-q4k` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,28 --spec-type draft-dflash --model-draft dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --spec-draft-n-max 15 --n-gpu-layers-draft 999 --lora Muse-Glimmer-1.5-30B-Uncensored-LoRA.gguf` | 2026-12-20 | スイープ muse_glimmer_1_5_int4（role=coding_b2_unc）で上位選定。プローブ実測 decode 253.27 tok/s / prefill 1204.71 tok/s / VRAM {'0': 7636, '1': 11868} MiB。 — |
 | [Muse Glimmer 1.5 INT4・2GPU統合・4並列・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_int4_unified_kvq8_dflash_np4.yaml) | 候補 | `llamacpp-20261219` | `muse-glimmer-1.5-30b-int4-q4k` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --parallel 4 --kv-unified --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,32 --spec-type draft-dflash --model-draft dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --spec-draft-n-max 15 --n-gpu-layers-draft 999` | 2026-12-20 | スイープ muse_glimmer_1_5_int4（role=unified）で上位選定。プローブ実測 decode 244.5 tok/s / prefill 1151.39 tok/s / VRAM {'0': 6754, '1': 12920} MiB。 — |
+| [Muse Glimmer 1.5 非検閲Q6_K・GPU1(B1)・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_q6k_b1_gpu1_kvq8_dflash.yaml) | 候補 | `llamacpp-20261219` | `muse-glimmer-1.5-30b-uncensored-q6k` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --spec-type draft-dflash --model-draft dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --spec-draft-n-max 15 --n-gpu-layers-draft 999` | 2026-12-20 | スイープ muse_glimmer_1_5_q6k（role=coding_b1）で上位選定。プローブ実測 decode 203.48 tok/s / prefill 790.97 tok/s / VRAM {'0': 2, '1': 24108} MiB。 — |
+| [Muse Glimmer 1.5 非検閲Q6_K・2GPU(B2)・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_q6k_b2_kvq8_dflash.yaml) | 候補 | `llamacpp-20261219` | `muse-glimmer-1.5-30b-uncensored-q6k` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,28 --spec-type draft-dflash --model-draft dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --spec-draft-n-max 15 --n-gpu-layers-draft 999` | 2026-12-20 | スイープ muse_glimmer_1_5_q6k（role=coding_b2）で上位選定。プローブ実測 decode 249.84 tok/s / prefill 1147.3 tok/s / VRAM {'0': 9852, '1': 15984} MiB。 — |
+| [Muse Glimmer 1.5 非検閲Q6_K・2GPU統合・4並列・KV q8_0・DFlash2](conf/server/muse_glimmer_1_5_30b/muse15_q6k_unified_kvq8_dflash_np4.yaml) | 候補 | `llamacpp-20261219` | `muse-glimmer-1.5-30b-uncensored-q6k` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --parallel 4 --kv-unified --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,32 --spec-type draft-dflash --model-draft dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --spec-draft-n-max 15 --n-gpu-layers-draft 999` | 2026-12-20 | スイープ muse_glimmer_1_5_q6k（role=unified）で上位選定。プローブ実測 decode 238.24 tok/s / prefill 1083.77 tok/s / VRAM {'0': 8896, '1': 17296} MiB。 — |
 | [llama.cpp MoE 42層を CPU・8並列](conf/server/qwen38_flash_next/llamacpp_ncmoe42_np8.yaml) | 旧本番 | `llamacpp-next` | `qwen38-flash-next-ud-iq4_xs` | `--n-gpu-layers 99 --n-cpu-moe 42 --fit off --ctx-size 8192 --parallel 8 --batch-size 2048 --ubatch-size 2048 --flash-attn on` | 2026-09-04 | 生成はメモリ帯域が律速で約 24 tok/s。同時実行 1→4 本で 1.49 倍、スレッド増は逆効果。文脈を 8192 に削って空いた VRAM へ MoE 層を移し +5%。 [報告書](https://github.com/marutyan/paperapp/blob/main/CONTEXT.md) |
+| [Qwen4-35B 非検閲UD-Q4_K_XL・GPU1(B1)・KV q8_0・DFlash2](conf/server/qwen4_35b_a3b/qwen4_q4kxl_b1_gpu1_kvq8_dflash2.yaml) | 候補 | `llamacpp-20261219` | `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --threads 12 --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --spec-type draft-dflash2 --model-draft dflash-Qwen4-35B-A3B-Q8_0.gguf --spec-draft-n-max 15 --n-gpu-layers-draft 999` | 2026-12-20 | スイープ qwen4_35b_a3b（role=coding_b1）で上位選定。プローブ実測 decode 50.91 tok/s / prefill 2329.41 tok/s / VRAM {'0': 2, '1': 25082} MiB。 — |
+| [Qwen4-35B 非検閲UD-Q4_K_XL・2GPU(B2)・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/qwen4_q4kxl_b2_kvq8_mtp2.yaml) | 候補 | `llamacpp-20261219` | `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --threads 12 --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,28 --spec-type draft-mtp --model-draft mtp-Qwen4-35B-A3B-Q8_0.gguf --spec-draft-n-max 2 --n-gpu-layers-draft 999` | 2026-12-20 | スイープ qwen4_35b_a3b（role=coding_b2）で上位選定。プローブ実測 decode 156.97 tok/s / prefill 3292.83 tok/s / VRAM {'0': 9382, '1': 18326} MiB。 — |
+| [Qwen4-35B 非検閲UD-Q4_K_XL・2GPU統合・4並列・KV q8_0・DFlash2・日本語補正LoRA](conf/server/qwen4_35b_a3b/qwen4_q4kxl_unified_kvq8_dflash2_ja_lora_np4.yaml) | 候補 | `llamacpp-20261219` | `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --threads 12 --parallel 4 --kv-unified --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,32 --spec-type draft-dflash2 --model-draft dflash-Qwen4-35B-A3B-Q8_0.gguf --spec-draft-n-max 15 --n-gpu-layers-draft 999 --lora qwen4-35b-a3b-multilingual-fix.gguf` | 2026-12-20 | スイープ qwen4_35b_a3b（role=unified_ja）で上位選定。プローブ実測 decode 60.42 tok/s / prefill 3155.27 tok/s / VRAM {'0': 8604, '1': 18132} MiB。 — |
+| [Qwen4-35B 非検閲UD-Q4_K_XL・2GPU統合・4並列・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/qwen4_q4kxl_unified_kvq8_mtp2_np4.yaml) | 候補 | `llamacpp-20261219` | `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --threads 12 --parallel 4 --kv-unified --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,32 --spec-type draft-mtp --model-draft mtp-Qwen4-35B-A3B-Q8_0.gguf --spec-draft-n-max 2 --n-gpu-layers-draft 999` | 2026-12-20 | スイープ qwen4_35b_a3b（role=unified）で上位選定。プローブ実測 decode 154.59 tok/s / prefill 3122.72 tok/s / VRAM {'0': 8324, '1': 19586} MiB。 — |
+| [SelfForge-35B gen4 Q4_K_M・2GPU(B2)・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/selfforge_35b_b2_kvq8_mtp2.yaml) | 候補 | `llamacpp-20261219` | `selfforge-35b-gen4-q4km` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,28 --spec-type draft-mtp --model-draft mtp-Qwen4-35B-A3B-Q8_0.gguf --spec-draft-n-max 2 --n-gpu-layers-draft 999` | 2026-12-20 | スイープ selfforge_35b（role=coding_b2）で上位選定。プローブ実測 decode 169.08 tok/s / prefill 3279.34 tok/s / VRAM {'0': 9076, '1': 16026} MiB。 — |
+| [Swift-Qwen4 非検閲IQ3_S・2GPU(B2)・KV q8_0・MTP(n=2)](conf/server/qwen4_35b_a3b/swift_qwen4_iq3s_b2_kvq8_mtp2.yaml) | 候補 | `llamacpp-20261219` | `swift-qwen4-35b-a3b-heretic-iq3s` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,28 --spec-type draft-mtp --model-draft mtp-Qwen4-35B-A3B-Q8_0.gguf --spec-draft-n-max 2 --n-gpu-layers-draft 999` | 2026-12-20 | スイープ swift_qwen4_heretic（role=coding_b2）で上位選定。プローブ実測 decode 157.99 tok/s / prefill 2900.78 tok/s / VRAM {'0': 6488, '1': 12796} MiB。 — |
 | [YASAKANI compact-12gb・先読み(DFlash2)あり](conf/server/qwen4_35b_a3b/yasakani_compact_12gb.yaml) | 不採用 | `yasakani-v0.7.0` | `qwen4-35b-a3b-yasakani-compact-12gb` | `--max-ctx 65536 --draft on --ple-mode q4_pinned` | 2026-12-07 | 制約なしの単発生成は 422.0 tok/s と速いが、json_schema 制約時は Python 側の文法マスク計算で CPU 97.9% となり 実効 76.6 tok/s。並列は 1 固定で、40件ベンチは 381.1秒（約13倍遅い）。accuracy-set-v1 は 429/460（critical 11）。16GB 向けの balanced-16gb-v2 は RTX 5080 で OOM。 emma:/home/emma/PrivateDev/paperapp/evals/yasakani-20261207/report.md（未 commit） |
 
 ### 重みの一覧
@@ -264,6 +294,136 @@ bash scripts/tune-model.sh conf/tune/<model>.yaml --harness claude-code --harnes
 | 32768 | 1 | 1124.2 | 249.1 | 29.33 | 8.4 |
 | 32768 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
 
+**`muse-glimmer-1.5-30b-int4-q4k` / `muse15-int4-unified-kvq8-dflash-np4`**（2026-12-20T00:13:39+09:00）
+
+| 入力トークン | 同時実行 | prefill tok/s | decode tok/s | 最初のトークン (s) | 合計出力 tok/s |
+|---|---|---|---|---|---|
+| 512 | 1 | 1001.6 | 233.1 | 0.54 | 156.6 |
+| 512 | 4 | 294.0 | 112.2 | 1.86 | 247.1 |
+| 4096 | 1 | 1142.4 | 241.2 | 3.65 | 54.1 |
+| 4096 | 4 | 525.8 | 68.8 | 12.52 | 59.6 |
+| 16384 | 1 | 1136.2 | 239.4 | 14.57 | 16.4 |
+| 16384 | 4 | 832.5 | 13.9 | 41.20 | 16.2 |
+| 32768 | 1 | 1091.5 | 240.5 | 30.26 | 8.1 |
+| 32768 | 4 | 測定外: 4×33024 トークンが共有KV 81920 を超える | | | |
+
+**`muse-glimmer-1.5-30b-int4-q4k` / `muse15-int4-b1-gpu1-kvq8-dflash`**（2026-12-20T00:20:47+09:00）
+
+| 入力トークン | 同時実行 | prefill tok/s | decode tok/s | 最初のトークン (s) | 合計出力 tok/s |
+|---|---|---|---|---|---|
+| 512 | 1 | 792.3 | 193.4 | 0.67 | 128.6 |
+| 512 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
+| 4096 | 1 | 814.1 | 200.2 | 5.10 | 40.1 |
+| 4096 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
+| 16384 | 1 | 793.7 | 207.4 | 20.76 | 11.6 |
+| 16384 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
+| 32768 | 1 | 760.2 | 192.8 | 43.28 | 5.7 |
+| 32768 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
+
+**`qwen4-35b-a3b-abliterated-ud-q4k-xl` / `qwen4-q4kxl-b2-kvq8-mtp2`**（2026-12-20T00:26:34+09:00）
+
+| 入力トークン | 同時実行 | prefill tok/s | decode tok/s | 最初のトークン (s) | 合計出力 tok/s |
+|---|---|---|---|---|---|
+| 512 | 1 | 2249.0 | 166.7 | 0.28 | 141.0 |
+| 512 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
+| 4096 | 1 | 3278.2 | 159.1 | 1.33 | 87.3 |
+| 4096 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
+| 16384 | 1 | 3439.3 | 154.1 | 4.94 | 38.9 |
+| 16384 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
+| 32768 | 1 | 3348.5 | 152.4 | 10.12 | 21.8 |
+| 32768 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
+
+**`muse-glimmer-1.5-30b-uncensored-q6k` / `muse15-q6k-b2-kvq8-dflash`**（2026-12-20T00:28:09+09:00）
+
+| 入力トークン | 同時実行 | prefill tok/s | decode tok/s | 最初のトークン (s) | 合計出力 tok/s |
+|---|---|---|---|---|---|
+| 512 | 1 | 947.3 | 214.1 | 0.56 | 145.7 |
+| 512 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
+| 4096 | 1 | 1129.0 | 245.4 | 3.69 | 54.1 |
+| 4096 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
+| 16384 | 1 | 1139.8 | 241.0 | 14.49 | 16.5 |
+| 16384 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
+| 32768 | 1 | 1099.0 | 234.7 | 30.00 | 8.2 |
+| 32768 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
+
+**`qwen4-35b-a3b-abliterated-ud-q4k-xl` / `qwen4-q4kxl-unified-kvq8-mtp2-np4`**（2026-12-20T00:29:29+09:00）
+
+| 入力トークン | 同時実行 | prefill tok/s | decode tok/s | 最初のトークン (s) | 合計出力 tok/s |
+|---|---|---|---|---|---|
+| 512 | 1 | 2137.6 | 163.8 | 0.29 | 138.6 |
+| 512 | 4 | 649.4 | 89.1 | 1.01 | 264.3 |
+| 4096 | 1 | 3121.0 | 156.9 | 1.41 | 84.5 |
+| 4096 | 4 | 1450.5 | 65.9 | 4.72 | 115.6 |
+| 16384 | 1 | 3230.9 | 152.4 | 5.28 | 36.8 |
+| 16384 | 4 | 2421.2 | 28.1 | 14.92 | 40.4 |
+| 32768 | 1 | 3126.1 | 147.8 | 10.96 | 20.2 |
+| 32768 | 4 | 測定外: 4×33024 トークンが共有KV 81920 を超える | | | |
+
+**`muse-glimmer-1.5-30b-uncensored-q6k` / `muse15-q6k-unified-kvq8-dflash-np4`**（2026-12-20T00:32:18+09:00）
+
+| 入力トークン | 同時実行 | prefill tok/s | decode tok/s | 最初のトークン (s) | 合計出力 tok/s |
+|---|---|---|---|---|---|
+| 512 | 1 | 923.7 | 207.6 | 0.58 | 141.7 |
+| 512 | 4 | 278.6 | 109.5 | 1.96 | 236.3 |
+| 4096 | 1 | 1077.2 | 237.0 | 3.88 | 51.3 |
+| 4096 | 4 | 500.6 | 65.8 | 13.16 | 56.8 |
+| 16384 | 1 | 1077.7 | 231.0 | 15.34 | 15.6 |
+| 16384 | 4 | 797.3 | 13.4 | 43.22 | 15.5 |
+| 32768 | 1 | 1043.0 | 225.1 | 31.66 | 7.8 |
+| 32768 | 4 | 測定外: 4×33024 トークンが共有KV 81920 を超える | | | |
+
+**`qwen4-35b-a3b-abliterated-ud-q4k-xl` / `qwen4-q4kxl-unified-kvq8-dflash2-ja-lora-np4`**（2026-12-20T00:35:37+09:00）
+
+| 入力トークン | 同時実行 | prefill tok/s | decode tok/s | 最初のトークン (s) | 合計出力 tok/s |
+|---|---|---|---|---|---|
+| 512 | 1 | 1988.5 | 176.9 | 0.33 | 144.7 |
+| 512 | 4 | 620.2 | 83.7 | 1.11 | 244.6 |
+| 4096 | 1 | 3146.0 | 58.9 | 1.40 | 44.1 |
+| 4096 | 4 | 1446.7 | 25.9 | 4.78 | 68.4 |
+| 16384 | 1 | 3370.8 | 50.0 | 5.12 | 24.9 |
+| 16384 | 4 | 2460.3 | 16.1 | 14.44 | 32.6 |
+| 32768 | 1 | 3309.4 | 46.6 | 10.29 | 16.2 |
+| 32768 | 4 | 測定外: 4×33024 トークンが共有KV 81920 を超える | | | |
+
+**`muse-glimmer-1.5-30b-uncensored-q6k` / `muse15-q6k-b1-gpu1-kvq8-dflash`**（2026-12-20T00:43:02+09:00）
+
+| 入力トークン | 同時実行 | prefill tok/s | decode tok/s | 最初のトークン (s) | 合計出力 tok/s |
+|---|---|---|---|---|---|
+| 512 | 1 | 748.9 | 197.9 | 0.71 | 128.2 |
+| 512 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
+| 4096 | 1 | 781.0 | 202.1 | 5.32 | 38.9 |
+| 4096 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
+| 16384 | 1 | 761.5 | 197.2 | 21.64 | 11.2 |
+| 16384 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
+| 32768 | 1 | 733.8 | 190.7 | 44.84 | 5.5 |
+| 32768 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
+
+**`qwen4-35b-a3b-abliterated-ud-q4k-xl` / `qwen4-q4kxl-b1-gpu1-kvq8-dflash2`**（2026-12-20T00:47:24+09:00）
+
+| 入力トークン | 同時実行 | prefill tok/s | decode tok/s | 最初のトークン (s) | 合計出力 tok/s |
+|---|---|---|---|---|---|
+| 512 | 1 | 1706.5 | 145.2 | 0.37 | 120.6 |
+| 512 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
+| 4096 | 1 | 2306.2 | 50.4 | 1.87 | 37.0 |
+| 4096 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
+| 16384 | 1 | 2370.1 | 45.8 | 7.10 | 20.2 |
+| 16384 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
+| 32768 | 1 | 2297.0 | 40.4 | 14.59 | 12.2 |
+| 32768 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
+
+**`swift-qwen4-35b-a3b-heretic-iq3s` / `swift-qwen4-iq3s-b2-kvq8-mtp2`**（2026-12-20T00:53:18+09:00）
+
+| 入力トークン | 同時実行 | prefill tok/s | decode tok/s | 最初のトークン (s) | 合計出力 tok/s |
+|---|---|---|---|---|---|
+| 512 | 1 | 1988.7 | 163.1 | 0.31 | 136.5 |
+| 512 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
+| 4096 | 1 | 2877.3 | 157.4 | 1.51 | 81.7 |
+| 4096 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
+| 16384 | 1 | 3040.3 | 151.7 | 5.59 | 35.2 |
+| 16384 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
+| 32768 | 1 | 2957.9 | 148.2 | 11.44 | 19.5 |
+| 32768 | 4 | 測定外: 同時実行 4 が parallel 1 を超える | | | |
+
 </details>
 
 <details><summary>構成の詳細</summary>
@@ -275,6 +435,16 @@ bash scripts/tune-model.sh conf/tune/<model>.yaml --harness claude-code --harnes
 | `gemma4-26b-a4b-it-mxfp4` | `gemma4-llamacpp-mxfp4-gpu1-np16` | `b79696f1f` | 7.2 | GPU0: 2, GPU1: 15460 | 13787 | はい | `--model /mnt/models/gemma4-26b-a4b-it-mxfp4/gemma-4-26B-A4B-it-MXFP4.gguf --host 127.0.0.1 --port 52843 --no-webui --n-gpu-layers 999 --flash-attn on --parallel 16 --kv-unified --ctx-size 81920 --cache-type-k q4_0 --cache-type-v q4_0 --cache-reuse 256 --reasoning off --alias local` |
 | `muse-glimmer-1.5-30b-int4-q4k` | `muse15-int4-b2-kvq4-dflash` | `075e6c7` | 5.2 | GPU0: 7364, GPU1: 11672 | 15449 | はい | `--model /mnt/models/muse-glimmer-1.5-30b-int4-q4k/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --host 127.0.0.1 --port 52309 --no-webui --n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --parallel 1 --ctx-size 81920 --cache-type-k q4_0 --cache-type-v q4_0 --split-mode layer --tensor-split 16,28 --spec-type draft-dflash --model-draft /mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --spec-draft-n-max 15 --n-gpu-layers-draft 999` |
 | `muse-glimmer-1.5-30b-int4-q4k` | `muse15-int4-b2-kvq8-dflash-lora` | `075e6c7` | 5.2 | GPU0: 7636, GPU1: 11868 | 15449 | はい | `--model /mnt/models/muse-glimmer-1.5-30b-int4-q4k/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --host 127.0.0.1 --port 45463 --no-webui --n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,28 --spec-type draft-dflash --model-draft /mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --spec-draft-n-max 15 --n-gpu-layers-draft 999 --lora /mnt/models/muse-glimmer-1.5-30b-int4-q4k/Muse-Glimmer-1.5-30B-Uncensored-LoRA.gguf` |
+| `muse-glimmer-1.5-30b-int4-q4k` | `muse15-int4-unified-kvq8-dflash-np4` | `075e6c7` | 6.1 | GPU0: 6754, GPU1: 12920 | 15451 | はい | `--model /mnt/models/muse-glimmer-1.5-30b-int4-q4k/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --host 127.0.0.1 --port 34987 --no-webui --n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --parallel 4 --kv-unified --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,32 --spec-type draft-dflash --model-draft /mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --spec-draft-n-max 15 --n-gpu-layers-draft 999` |
+| `muse-glimmer-1.5-30b-int4-q4k` | `muse15-int4-b1-gpu1-kvq8-dflash` | `075e6c7` | 7.1 | GPU0: 2, GPU1: 17590 | 15353 | はい | `--model /mnt/models/muse-glimmer-1.5-30b-int4-q4k/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --host 127.0.0.1 --port 47915 --no-webui --n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --spec-type draft-dflash --model-draft /mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --spec-draft-n-max 15 --n-gpu-layers-draft 999` |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `qwen4-q4kxl-b2-kvq8-mtp2` | `075e6c7` | 7.1 | GPU0: 9382, GPU1: 18326 | 24041 | はい | `--model /mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/Qwen4-35B-A3B-abliterated-UD-Q4_K_XL-00001-of-00002.gguf --host 127.0.0.1 --port 41235 --no-webui --n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --threads 12 --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,28 --spec-type draft-mtp --model-draft /mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/mtp-Qwen4-35B-A3B-Q8_0.gguf --spec-draft-n-max 2 --n-gpu-layers-draft 999` |
+| `muse-glimmer-1.5-30b-uncensored-q6k` | `muse15-q6k-b2-kvq8-dflash` | `075e6c7` | 7.1 | GPU0: 9852, GPU1: 15984 | 22297 | はい | `--model /mnt/models/muse-glimmer-1.5-30b-uncensored-q6k/Muse-Glimmer-1.5-30B-Uncensored-Q6_K.gguf --host 127.0.0.1 --port 54281 --no-webui --n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,28 --spec-type draft-dflash --model-draft /mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --spec-draft-n-max 15 --n-gpu-layers-draft 999` |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `qwen4-q4kxl-unified-kvq8-mtp2-np4` | `075e6c7` | 8.1 | GPU0: 8324, GPU1: 19586 | 24041 | はい | `--model /mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/Qwen4-35B-A3B-abliterated-UD-Q4_K_XL-00001-of-00002.gguf --host 127.0.0.1 --port 59709 --no-webui --n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --threads 12 --parallel 4 --kv-unified --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,32 --spec-type draft-mtp --model-draft /mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/mtp-Qwen4-35B-A3B-Q8_0.gguf --spec-draft-n-max 2 --n-gpu-layers-draft 999` |
+| `muse-glimmer-1.5-30b-uncensored-q6k` | `muse15-q6k-unified-kvq8-dflash-np4` | `075e6c7` | 7.1 | GPU0: 8896, GPU1: 17296 | 22298 | はい | `--model /mnt/models/muse-glimmer-1.5-30b-uncensored-q6k/Muse-Glimmer-1.5-30B-Uncensored-Q6_K.gguf --host 127.0.0.1 --port 51221 --no-webui --n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --parallel 4 --kv-unified --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,32 --spec-type draft-dflash --model-draft /mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --spec-draft-n-max 15 --n-gpu-layers-draft 999` |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `qwen4-q4kxl-unified-kvq8-dflash2-ja-lora-np4` | `075e6c7` | 7.1 | GPU0: 8604, GPU1: 18132 | 24042 | はい | `--model /mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/Qwen4-35B-A3B-abliterated-UD-Q4_K_XL-00001-of-00002.gguf --host 127.0.0.1 --port 45301 --no-webui --n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --threads 12 --parallel 4 --kv-unified --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,32 --spec-type draft-dflash2 --model-draft /mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/dflash-Qwen4-35B-A3B-Q8_0.gguf --spec-draft-n-max 15 --n-gpu-layers-draft 999 --lora /mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/qwen4-35b-a3b-multilingual-fix.gguf` |
+| `muse-glimmer-1.5-30b-uncensored-q6k` | `muse15-q6k-b1-gpu1-kvq8-dflash` | `075e6c7` | 9.1 | GPU0: 2, GPU1: 24108 | 22201 | はい | `--model /mnt/models/muse-glimmer-1.5-30b-uncensored-q6k/Muse-Glimmer-1.5-30B-Uncensored-Q6_K.gguf --host 127.0.0.1 --port 50267 --no-webui --n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --spec-type draft-dflash --model-draft /mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --spec-draft-n-max 15 --n-gpu-layers-draft 999` |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `qwen4-q4kxl-b1-gpu1-kvq8-dflash2` | `075e6c7` | 9.1 | GPU0: 2, GPU1: 25082 | 23946 | はい | `--model /mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/Qwen4-35B-A3B-abliterated-UD-Q4_K_XL-00001-of-00002.gguf --host 127.0.0.1 --port 39969 --no-webui --n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --threads 12 --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --spec-type draft-dflash2 --model-draft /mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/dflash-Qwen4-35B-A3B-Q8_0.gguf --spec-draft-n-max 15 --n-gpu-layers-draft 999` |
+| `swift-qwen4-35b-a3b-heretic-iq3s` | `swift-qwen4-iq3s-b2-kvq8-mtp2` | `075e6c7` | 6.1 | GPU0: 6488, GPU1: 12796 | 16312 | はい | `--model /mnt/models/swift-qwen4-35b-a3b-heretic-iq3s/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GSQ-RCO-IQ3_S-00001-of-00002.gguf --host 127.0.0.1 --port 55801 --no-webui --n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,28 --spec-type draft-mtp --model-draft /mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/mtp-Qwen4-35B-A3B-Q8_0.gguf --spec-draft-n-max 2 --n-gpu-layers-draft 999` |
 
 </details>
 <!-- localbench:report:end -->

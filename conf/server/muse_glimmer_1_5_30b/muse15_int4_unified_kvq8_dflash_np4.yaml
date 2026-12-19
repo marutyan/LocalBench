@@ -1,0 +1,32 @@
+# localbench-tune により自動生成（role=unified）。
+defaults:
+- /engine@engine: llamacpp_20261219
+id: muse15-int4-unified-kvq8-dflash-np4
+name: Muse Glimmer 1.5 INT4・2GPU統合・4並列・KV q8_0・DFlash2
+status: candidate
+for_weights:
+- muse-glimmer-1.5-30b-int4-q4k
+cuda_visible_devices: 0,1
+args:
+  n-gpu-layers: 999
+  flash-attn: 'on'
+  cache-reuse: 256
+  jinja: true
+  alias: local
+  fit: 'off'
+  parallel: 4
+  kv-unified: true
+  ctx-size: 81920
+  cache-type-k: q8_0
+  cache-type-v: q8_0
+  split-mode: layer
+  tensor-split: 16,32
+  spec-type: draft-dflash
+  model-draft: /mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+  spec-draft-n-max: 15
+  n-gpu-layers-draft: 999
+provenance:
+  decided_on: '2026-12-20'
+  report: null
+  summary: 'スイープ muse_glimmer_1_5_int4（role=unified）で上位選定。プローブ実測 decode 244.5 tok/s
+    / prefill 1151.39 tok/s / VRAM {''0'': 6754, ''1'': 12920} MiB。'
