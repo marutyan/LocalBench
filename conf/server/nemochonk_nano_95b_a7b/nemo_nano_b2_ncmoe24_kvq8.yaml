@@ -1,0 +1,32 @@
+# localbench-tune により自動生成（role=coding_b2）。
+defaults:
+- /engine@engine: llamacpp_20261219
+id: nemo-nano-b2-ncmoe24-kvq8
+name: Mistral 5 Nano 非検閲MXFP4・2GPU(B2)・MoE 24層CPU・KV q8_0
+status: candidate
+for_weights:
+- nemochonk-nano-95b-a7b-uncensored-mxfp4-moe
+cuda_visible_devices: 0,1
+args:
+  n-gpu-layers: 999
+  flash-attn: 'on'
+  cache-reuse: 256
+  jinja: true
+  alias: local
+  fit: 'off'
+  threads: 12
+  batch-size: 2048
+  ubatch-size: 512
+  parallel: 1
+  ctx-size: 81920
+  cache-type-k: q8_0
+  cache-type-v: q8_0
+  split-mode: layer
+  tensor-split: 16,28
+  n-cpu-moe: 24
+  moe-cache-mib: 4096
+provenance:
+  decided_on: '2026-12-20'
+  report: null
+  summary: 'スイープ nemochonk_nano_95b（role=coding_b2）で上位選定。プローブ実測 decode 36.18 tok/s
+    / prefill 458.74 tok/s / VRAM {''0'': 4496, ''1'': 24448} MiB。フル計測: 4k decode 37.5 / 32k 38.5 tok/s。ハーネス不合格（Codex は内蔵 Jinja テンプレートが非対応ロールで invalid_request_error、Claude Code はツール呼び出しを本文 JSON 出力し編集未完了）。'
