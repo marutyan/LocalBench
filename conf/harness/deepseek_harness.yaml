@@ -11,5 +11,5 @@ install:
   version: 0.3.0-rc.4
   bin: dsh
 headless_command: null
-status: not_installed
+status: installed
 notes: 上に載る TUI の DSH-Code は v0.1.5 時点で Linux では起動しない。YASAKANI v0.7.0 に連携用の部品が同梱されている。

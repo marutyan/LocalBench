@@ -10,5 +10,5 @@ install:
   version: 0.179.0
   bin: codex
 headless_command: null
-status: not_installed
+status: installed
 notes: 文脈は 64k 以上が推奨されている（Ollama の案内）。

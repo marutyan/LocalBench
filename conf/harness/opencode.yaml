@@ -10,5 +10,5 @@ install:
   version: 1.19.6
   bin: opencode
 headless_command: null
-status: not_installed
+status: installed
 notes: null

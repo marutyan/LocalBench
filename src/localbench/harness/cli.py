@@ -39,6 +39,16 @@ def _select(harnesses: list[dict[str, Any]], ids: list[str]) -> list[dict[str, A
     return [known[i] for i in ids]
 
 
+def _probe(bin_path: Path, env: dict[str, str]) -> str:
+    """隔離した環境でコマンドを起動し、版の表示を返す。--version が無いコマンドは --help で起動だけ確かめる。"""
+    for flag in ("--version", "--help"):
+        result = subprocess.run([str(bin_path), flag], env=env, capture_output=True, text=True, timeout=60)
+        if result.returncode == 0:
+            first = (result.stdout or result.stderr).strip().splitlines()
+            return first[0] if flag == "--version" and first else "起動OK（--version 非対応）"
+    return "起動失敗"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="localbench-harness", description=__doc__.splitlines()[0])
     parser.add_argument("--host", default="emma")
@@ -73,14 +83,7 @@ def main() -> None:
             installed = (where.prefix / ".localbench-installed").exists()
             version = "導入済み（ライブラリ）" if installed else "未導入"
         elif where.bin_path.exists():
-            result = subprocess.run(
-                [str(where.bin_path), "--version"],
-                env=inst.sandbox_env(root, node_dir),
-                capture_output=True,
-                text=True,
-                timeout=60,
-            )
-            version = (result.stdout or result.stderr).strip().splitlines()[0] if result.returncode == 0 else "起動失敗"
+            version = _probe(where.bin_path, inst.sandbox_env(root, node_dir))
         else:
             version = "未導入"
         print(f"{harness['id']:<18} 固定版 {where.version:<12} {version}")

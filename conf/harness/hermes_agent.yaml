@@ -8,8 +8,7 @@ install:
   kind: pip
   package: hermes-agent
   version: 0.19.0
-  # コマンド名は導入後に確かめる
-  bin: null
+  bin: hermes
 headless_command: null
-status: not_installed
+status: installed
 notes: Python 3.11 以上 3.14 未満が要る。

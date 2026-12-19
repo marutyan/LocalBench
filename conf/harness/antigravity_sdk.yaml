@@ -11,5 +11,5 @@ install:
   # ライブラリなのでコマンドは無い
   bin: null
 headless_command: null
-status: not_installed
+status: installed
 notes: CLI をローカルへつなぐ非公式の gateway もあるが、認証の周りに割り込むため使わない。

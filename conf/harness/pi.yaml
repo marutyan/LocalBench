@@ -11,5 +11,5 @@ install:
   version: 1.10.0
   bin: pi
 headless_command: null
-status: not_installed
+status: installed
 notes: 推論モデルへ developer ロールを送るため、対応しないサーバでは compat 設定が要ることがある。

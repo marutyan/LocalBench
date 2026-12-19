@@ -68,7 +68,12 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
 
 ### コードベンチのハーネス
 
-opencode、pi、DeepSeek Harness、mini-SWE-agent、Claude Code（ローカル接続）、Codex（ローカル接続）、Antigravity SDK（ローカル接続）の7つ。
+opencode、pi、DeepSeek Harness、mini-SWE-agent、Hermes Agent、Claude Code（ローカル接続）、Codex（ローカル接続）、Antigravity SDK（ローカル接続）の8つ。版は `conf/harness/*.yaml` で固定する。
+
+- **dotfiles に影響を出さないこと**を必須の条件とする。Claude Code、Codex、Antigravity の普段の設定は dotfiles（chezmoi）で管理している。
+  - 導入は `localbench-harness install` で行い、導入先は `~/.local/share/localbench/harnesses/<id>/<版>` だけとする。npm の `-g` は使わない。
+  - 導入中と実行中の `HOME`、`XDG_*`、npm と uv のキャッシュは `harnesses/_home` へ向け、本物のホームの設定ファイルを読み書きさせない。npm のハーネスは LocalBench 専用の Node.js（`harnesses/_runtimes`、公式配布を sha256 照合して置く）で動かす。
+  - 2026-12-19 の導入では、前後で chezmoi の管理ファイル288件の sha256、`~/.local/bin` の中身、`chezmoi status` が変わらないことを確かめた。
 
 - Claude Code は `ANTHROPIC_BASE_URL` で llama-server の Anthropic Messages API（`/v1/messages`）へ向ける。
 - Codex は `config.toml` の `[model_providers.<名前>]` に llama-server を登録する。Codex は Responses API（`/v1/responses`）を使う。
