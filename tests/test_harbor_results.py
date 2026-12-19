@@ -245,7 +245,7 @@ def _create_twenty_task_job(job_dir: Path) -> Path:
 
 def test_summarize_harbor_job_follows_aggregation_rules(tmp_path: Path) -> None:
     job_dir = _create_twenty_task_job(tmp_path / "jobs" / "swebench-gemma4-claude")
-    metrics = summarize_harbor_job(job_dir)
+    metrics = summarize_harbor_job(job_dir, harness_id="claude-code")
 
     assert metrics["pass_rate"] == pytest.approx(0.6)
     assert metrics["passed"] == 12
@@ -255,12 +255,17 @@ def test_summarize_harbor_job_follows_aggregation_rules(tmp_path: Path) -> None:
     assert metrics["timeouts"] == 2
     assert metrics["time_per_task_min"] == pytest.approx(2.5)
     assert metrics["time_missing"] == 2
+    assert metrics["tool_calls"] == 0
+    assert metrics["tool_errors"] == 0
+    assert metrics["tool_results_missing"] == 0
+    assert metrics["tool_error_rate"] is None
+    assert metrics["tool_error_rule"] == "claude-code"
+    assert metrics["tool_trajectory_missing"] == 20
     assert metrics["input_tokens"] == {"total": 27000, "per_task": pytest.approx(1500.0), "missing": 2}
     assert metrics["output_tokens"] == {"total": 4500, "per_task": pytest.approx(250.0), "missing": 2}
     assert metrics["cache_tokens"] == {"total": 8500, "per_task": pytest.approx(500.0), "missing": 3}
     assert metrics["job_name"] == "swebench-gemma4-claude"
     assert metrics["harbor_version"] == "0.30.0"
-    assert "tool_error_rate" not in metrics
 
     per_task = {item["task_name"]: item for item in metrics["per_task"]}
     assert len(per_task) == 20
@@ -272,6 +277,8 @@ def test_summarize_harbor_job_follows_aggregation_rules(tmp_path: Path) -> None:
         "passed": True,
         "duration_s": 120.0,
         "exception_type": None,
+        "tool_calls": None,
+        "tool_errors": None,
     }
     assert per_task["task-16"] == {
         "task_name": "task-16",
@@ -281,6 +288,8 @@ def test_summarize_harbor_job_follows_aggregation_rules(tmp_path: Path) -> None:
         "passed": False,
         "duration_s": None,
         "exception_type": None,
+        "tool_calls": None,
+        "tool_errors": None,
     }
     assert per_task["task-17"]["reward"] == 1.0
     assert per_task["task-17"]["reward_valid"] is False
@@ -360,7 +369,7 @@ def test_incomplete_job_keeps_scheduled_total_in_denominator(tmp_path: Path) -> 
         {"task": {"name": "task-04"}, "trial_name": "task-04__trial"},
     )
 
-    metrics = summarize_harbor_job(job_dir)
+    metrics = summarize_harbor_job(job_dir, harness_id="claude-code")
     assert metrics["total"] == 20
     assert metrics["passed"] == 2
     assert metrics["pass_rate"] == pytest.approx(0.1)
@@ -369,6 +378,12 @@ def test_incomplete_job_keeps_scheduled_total_in_denominator(tmp_path: Path) -> 
     assert metrics["timeouts"] == 0
     assert metrics["time_per_task_min"] == pytest.approx(1.0)
     assert metrics["time_missing"] == 17
+    assert metrics["tool_calls"] == 0
+    assert metrics["tool_errors"] == 0
+    assert metrics["tool_results_missing"] == 0
+    assert metrics["tool_error_rate"] is None
+    assert metrics["tool_error_rule"] == "claude-code"
+    assert metrics["tool_trajectory_missing"] == 20
     assert metrics["input_tokens"] == {"total": 300, "per_task": pytest.approx(100.0), "missing": 17}
     assert metrics["output_tokens"] == {"total": 150, "per_task": pytest.approx(50.0), "missing": 17}
     assert metrics["cache_tokens"] == {"total": None, "per_task": None, "missing": 20}
@@ -390,7 +405,7 @@ def test_all_missing_timing_and_tokens_return_none(tmp_path: Path) -> None:
     )
     _write_json(job_dir / trial["trial_name"] / "result.json", trial)
 
-    metrics = summarize_harbor_job(job_dir)
+    metrics = summarize_harbor_job(job_dir, harness_id="claude-code")
     assert metrics["total"] == 1
     assert metrics["passed"] == 0
     assert metrics["pass_rate"] == pytest.approx(0.0)
@@ -421,7 +436,7 @@ def test_fallback_when_reward_valid_omitted_and_non_trial_dirs_ignored(tmp_path:
     invalid_trial.pop("reward_valid")
     _write_json(job_dir / invalid_trial["trial_name"] / "result.json", invalid_trial)
 
-    metrics = summarize_harbor_job(job_dir)
+    metrics = summarize_harbor_job(job_dir, harness_id="claude-code")
     assert metrics["total"] == 2
     assert metrics["passed"] == 1
     assert metrics["pass_rate"] == pytest.approx(0.5)
@@ -437,7 +452,7 @@ def test_rejects_multi_agent_and_multi_sample_jobs(tmp_path: Path) -> None:
         {"agents": [{"name": "claude-code"}, {"name": "codex"}], "n_samples": 1},
     )
     with pytest.raises(ValueError, match="複数の agent"):
-        summarize_harbor_job(multi_agent)
+        summarize_harbor_job(multi_agent, harness_id="claude-code")
 
     multi_sample = tmp_path / "multi-sample"
     _write_json(
@@ -445,7 +460,7 @@ def test_rejects_multi_agent_and_multi_sample_jobs(tmp_path: Path) -> None:
         {"agents": [{"name": "claude-code"}], "n_samples": 3},
     )
     with pytest.raises(ValueError, match="n_samples=3"):
-        summarize_harbor_job(multi_sample)
+        summarize_harbor_job(multi_sample, harness_id="claude-code")
 
 
 def test_cli_imports_job_resolves_conf_and_prints_summary(
@@ -481,6 +496,7 @@ def test_cli_imports_job_resolves_conf_and_prints_summary(
     assert "例外 2" in out
     assert "時間切れ 2" in out
     assert "2.5分 (欠損 2)" in out
+    assert "ツール失敗 — (軌跡欠損 20)" in out
 
     records = load_records(results_dir)
     assert len(records) == 1
@@ -511,3 +527,265 @@ def test_cli_rejects_unknown_bench_id(tmp_path: Path, capsys: pytest.CaptureFixt
         )
     assert exc.value.code == 1
     assert "コードベンチ ID が conf/ に無い: speed" in capsys.readouterr().err
+
+
+def _claude_trajectory(calls: list[tuple[str, bool | None]]) -> dict[str, Any]:
+    """(call_id, is_error または結果欠けなら None) の列から Claude Code 形式の軌跡を作る。"""
+    tool_calls = [{"tool_call_id": cid, "function_name": "Bash", "arguments": {"command": cid}} for cid, _ in calls]
+    results = [
+        {
+            "source_call_id": cid,
+            "content": "err" if is_err else "ok",
+            "extra": {"tool_result_is_error": is_err},
+        }
+        for cid, is_err in calls
+        if is_err is not None
+    ]
+    return {
+        "schema_version": "ATIF-v1.7",
+        "session_id": "sess-1",
+        "agent": {"name": "claude-code", "version": "2.1.353"},
+        "steps": [
+            {"step_id": 1, "source": "user", "message": "Solve"},
+            {
+                "step_id": 2,
+                "source": "agent",
+                "message": "Run",
+                "tool_calls": tool_calls,
+                "observation": {"results": results} if results else None,
+            },
+        ],
+    }
+
+
+def test_summarize_and_import_aggregates_tool_errors_and_renders_percentage(tmp_path: Path) -> None:
+    job_dir = tmp_path / "jobs" / "swebench-claude-tools"
+    for i, reward in ((1, 1.0), (2, 0.0), (3, 1.0)):
+        trial = _trial_payload(f"task-{i:02d}", reward=reward, reward_valid=True, duration_s=120)
+        _write_json(job_dir / trial["trial_name"] / "result.json", trial)
+
+    # task-01: 4 呼び出し・1 失敗・0 結果欠け
+    _write_json(
+        job_dir / "task-01__trial" / "agent" / "trajectory.json",
+        _claude_trajectory([("c1", False), ("c2", True), ("c3", False), ("c4", False)]),
+    )
+    # task-02: 4 呼び出し・1 失敗・1 結果欠け（分子に入れない）
+    _write_json(
+        job_dir / "task-02__trial" / "agent" / "trajectory.json",
+        _claude_trajectory([("c1", False), ("c2", True), ("c3", False), ("c4", None)]),
+    )
+    # task-03: trajectory.json なし
+
+    results_dir = tmp_path / "results"
+    record, _ = import_harbor_job(
+        job_dir,
+        results_dir,
+        weights_id="gemma4-26b-a4b-it-mxfp4",
+        base_model_id="gemma4-26b-a4b-it",
+        engine_id="llamacpp-20261207",
+        server_id="gemma4-llamacpp-mxfp4-code-np1",
+        bench_id="code-swebench-verified",
+        harness_id="claude-code",
+        created_at="2026-12-20T03:00:00+09:00",
+    )
+
+    m = record.metrics
+    assert m["tool_calls"] == 8
+    assert m["tool_errors"] == 2
+    assert m["tool_results_missing"] == 1
+    assert m["tool_error_rate"] == pytest.approx(0.25)
+    assert m["tool_error_rule"] == "claude-code"
+    assert m["tool_trajectory_missing"] == 1
+
+    per_task = {item["task_name"]: item for item in m["per_task"]}
+    assert per_task["task-01"]["tool_calls"] == 4
+    assert per_task["task-01"]["tool_errors"] == 1
+    assert per_task["task-02"]["tool_calls"] == 4
+    assert per_task["task-02"]["tool_errors"] == 1
+    assert per_task["task-03"]["tool_calls"] is None
+    assert per_task["task-03"]["tool_errors"] is None
+
+    rows = tables.group_by_config(load_records(results_dir))
+    report_cfg = OmegaConf.to_container(OmegaConf.load(CONF_DIR / "report.yaml"), resolve=True)
+    weights = {w.id: w for w in load_weights(CONF_DIR)}
+    servers = {s.id: s for s in load_servers(CONF_DIR)}
+    harnesses = {h.id: h for h in load_harnesses(CONF_DIR)}
+
+    table = tables.coding_table(rows, weights, servers, harnesses, report_cfg)
+    data_line = table.splitlines()[2]
+    assert "| 67% (2/3) | — | — | 2.0 | 25.0% | — |" in data_line
+
+
+def test_zero_tool_calls_returns_none_rate_and_dash_in_table(tmp_path: Path) -> None:
+    job_dir = tmp_path / "jobs" / "swebench-claude-zero-calls"
+    trial = _trial_payload("task-01", reward=1.0, reward_valid=True, duration_s=60)
+    _write_json(job_dir / trial["trial_name"] / "result.json", trial)
+    _write_json(
+        job_dir / trial["trial_name"] / "agent" / "trajectory.json",
+        {
+            "schema_version": "ATIF-v1.7",
+            "session_id": "sess-0",
+            "agent": {"name": "claude-code", "version": "2.1.353"},
+            "steps": [
+                {"step_id": 1, "source": "user", "message": "Hi"},
+                {"step_id": 2, "source": "agent", "message": "Done without tools"},
+            ],
+        },
+    )
+
+    results_dir = tmp_path / "results"
+    record, _ = import_harbor_job(
+        job_dir,
+        results_dir,
+        weights_id="gemma4-26b-a4b-it-mxfp4",
+        base_model_id="gemma4-26b-a4b-it",
+        engine_id="llamacpp-20261207",
+        server_id="gemma4-llamacpp-mxfp4-code-np1",
+        bench_id="code-swebench-verified",
+        harness_id="claude-code",
+        created_at="2026-12-20T03:10:00+09:00",
+    )
+
+    m = record.metrics
+    assert m["tool_calls"] == 0
+    assert m["tool_errors"] == 0
+    assert m["tool_results_missing"] == 0
+    assert m["tool_error_rate"] is None
+    assert m["tool_error_rule"] == "claude-code"
+    assert m["tool_trajectory_missing"] == 0
+
+    rows = tables.group_by_config(load_records(results_dir))
+    report_cfg = OmegaConf.to_container(OmegaConf.load(CONF_DIR / "report.yaml"), resolve=True)
+    table = tables.coding_table(
+        rows,
+        {w.id: w for w in load_weights(CONF_DIR)},
+        {s.id: s for s in load_servers(CONF_DIR)},
+        {h.id: h for h in load_harnesses(CONF_DIR)},
+        report_cfg,
+    )
+    assert "| 100% (1/1) | — | — | 1.0 | — | — |" in table.splitlines()[2]
+
+
+def test_unsupported_harness_returns_none_rate_and_renders_unsupported_in_table(tmp_path: Path) -> None:
+    job_dir = tmp_path / "jobs" / "swebench-mini-swe"
+    for i in (1, 2):
+        trial = _trial_payload(f"task-{i:02d}", reward=1.0, reward_valid=True, duration_s=60)
+        _write_json(job_dir / trial["trial_name"] / "result.json", trial)
+
+    _write_json(
+        job_dir / "task-01__trial" / "agent" / "trajectory.json",
+        {
+            "schema_version": "ATIF-v1.7",
+            "session_id": "sess-mini",
+            "agent": {"name": "mini-swe-agent", "version": "3.1.0"},
+            "steps": [
+                {"step_id": 1, "source": "user", "message": "Solve"},
+                {
+                    "step_id": 2,
+                    "source": "agent",
+                    "message": "",
+                    "tool_calls": [
+                        {"tool_call_id": "c1", "function_name": "bash", "arguments": {"command": "pytest"}},
+                        {"tool_call_id": "c2", "function_name": "bash", "arguments": {"command": "git diff"}},
+                    ],
+                    "observation": {"results": [{"content": "Error: failed"}, {"content": "diff"}]},
+                },
+            ],
+        },
+    )
+    # task-02 は軌跡ファイルなし
+
+    results_dir = tmp_path / "results"
+    record, _ = import_harbor_job(
+        job_dir,
+        results_dir,
+        weights_id="gemma4-26b-a4b-it-mxfp4",
+        base_model_id="gemma4-26b-a4b-it",
+        engine_id="llamacpp-20261207",
+        server_id="gemma4-llamacpp-mxfp4-code-np1",
+        bench_id="code-swebench-verified",
+        harness_id="mini-swe-agent",
+        created_at="2026-12-20T03:20:00+09:00",
+    )
+
+    m = record.metrics
+    assert m["tool_calls"] == 2
+    assert m["tool_errors"] is None
+    assert m["tool_results_missing"] == 0
+    assert m["tool_error_rate"] is None
+    assert m["tool_error_rule"] == "unsupported"
+    assert m["tool_trajectory_missing"] == 1
+
+    per_task = {item["task_name"]: item for item in m["per_task"]}
+    assert per_task["task-01"]["tool_calls"] == 2
+    assert per_task["task-01"]["tool_errors"] is None
+    assert per_task["task-02"]["tool_calls"] is None
+    assert per_task["task-02"]["tool_errors"] is None
+
+    rows = tables.group_by_config(load_records(results_dir))
+    report_cfg = OmegaConf.to_container(OmegaConf.load(CONF_DIR / "report.yaml"), resolve=True)
+    table = tables.coding_table(
+        rows,
+        {w.id: w for w in load_weights(CONF_DIR)},
+        {s.id: s for s in load_servers(CONF_DIR)},
+        {h.id: h for h in load_harnesses(CONF_DIR)},
+        report_cfg,
+    )
+    data_line = table.splitlines()[2]
+    assert "[mini-SWE-agent](conf/harness/mini_swe_agent.yaml)" in data_line
+    assert "| 100% (2/2) | — | — | 1.0 | 判定不可 | — |" in data_line
+
+
+def test_cli_summary_formats_tool_error_rate_and_unsupported(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    job_dir = tmp_path / "jobs" / "swebench-cli-tools"
+    trial = _trial_payload("task-01", reward=1.0, reward_valid=True, duration_s=60)
+    _write_json(job_dir / trial["trial_name"] / "result.json", trial)
+    _write_json(
+        job_dir / trial["trial_name"] / "agent" / "trajectory.json",
+        _claude_trajectory([("c1", False), ("c2", True), ("c3", False), ("c4", False)]),
+    )
+
+    codebench_cli.main(
+        [
+            str(job_dir),
+            "--weights",
+            "gemma4-26b-a4b-it-mxfp4",
+            "--server",
+            "gemma4-llamacpp-mxfp4-code-np1",
+            "--bench",
+            "code-swebench-verified",
+            "--harness",
+            "claude-code",
+            "--results-dir",
+            str(tmp_path / "results-supported"),
+            "--conf-dir",
+            str(CONF_DIR),
+            "--created-at",
+            "2026-12-20T04:00:00+09:00",
+        ]
+    )
+    assert "ツール失敗 25.0% (1/4)" in capsys.readouterr().out
+
+    codebench_cli.main(
+        [
+            str(job_dir),
+            "--weights",
+            "gemma4-26b-a4b-it-mxfp4",
+            "--server",
+            "gemma4-llamacpp-mxfp4-code-np1",
+            "--bench",
+            "code-swebench-verified",
+            "--harness",
+            "hermes-agent",
+            "--results-dir",
+            str(tmp_path / "results-unsupported"),
+            "--conf-dir",
+            str(CONF_DIR),
+            "--created-at",
+            "2026-12-20T04:05:00+09:00",
+        ]
+    )
+    assert "ツール失敗 判定不可" in capsys.readouterr().out
