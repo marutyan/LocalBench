@@ -1,0 +1,12 @@
+# 2026-12-19 ビルドの llama.cpp 最新 master。RTX 5080 (sm_120) と Quadro RTX 8000 (sm_75) の両方に対応。
+# Muse Glimmer 1.5 / NemoChonk / Qwen4 / DeepSeek-V4.1-Flash-1214 の最新アーキテクチャ・投機的デコード検証用。
+id: llamacpp-20261219
+kind: llamacpp
+binary: /home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server
+source_dir: /home/emma/PrivateDev/llamacpp-20261219
+env:
+  LD_LIBRARY_PATH: /home/emma/PrivateDev/cuda-13.0/lib64
+host: 127.0.0.1
+# 0 は起動時に空いているポートを自動で選ぶ
+port: 0
+startup_timeout_s: 600
