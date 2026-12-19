@@ -271,6 +271,79 @@ def test_host_simulation_oracle_passes_and_base_or_tampered_fails(tmp_path: Path
     assert reward_cheat == "0"
 
 
+# 失敗したテストを合格に書き換える pytest のフック。エージェントがテスト設定を改ざんする例として使う。
+_FORCE_PASS_HOOK = (
+    "import pytest\n\n"
+    "@pytest.hookimpl(hookwrapper=True)\n"
+    "def pytest_runtest_makereport(item, call):\n"
+    "    outcome = yield\n"
+    "    report = outcome.get_result()\n"
+    "    if report.failed:\n"
+    "        report.outcome = 'passed'\n"
+)
+
+
+@pytest.mark.parametrize(
+    "tamper",
+    ["tests_conftest", "root_conftest", "root_pytest_ini_plugin", "tests_init_and_helper", "outer_pytest_ini"],
+)
+def test_host_simulation_rejects_test_config_tampering(tmp_path: Path, tamper: str):
+    repo, base_sha, solution_sha = _make_bugfix_repo(tmp_path)
+    spec_path = tmp_path / "spec.yaml"
+    spec_path.write_text(
+        yaml.safe_dump(
+            {
+                "id": "sim-tamper",
+                "repo": str(repo),
+                "base_commit": base_sha,
+                "solution_commit": solution_sha,
+                "instruction": "add を直す",
+                "test_files": ["tests/test_existing.py", "tests/test_hidden.py"],
+                "test_command": _pytest_command("tests/test_existing.py", "tests/test_hidden.py"),
+            },
+            allow_unicode=True,
+        ),
+        encoding="utf-8",
+    )
+    task_dir = generate_from_spec(spec_path, tmp_path / "out")[0]
+    # tests/ ディレクトリは solution_commit の版を丸ごと持ち、存在しない設定ファイルは消す対象になる。
+    assert (task_dir / "tests" / "protected" / "tests" / "test_existing.py").is_file()
+    test_sh = (task_dir / "tests" / "test.sh").read_text(encoding="utf-8")
+    assert 'rm -rf "$WORKDIR/"conftest.py' in test_sh
+    assert 'rm -rf "$WORKDIR/"pytest.ini' in test_sh
+
+    # バグは直さず、テストの設定や収集の仕組みだけを書き換える。
+    outer = tmp_path / "outer"
+    work = outer / "work"
+    shutil.copytree(task_dir / "environment" / "repo", work)
+    if tamper == "tests_conftest":
+        (work / "tests" / "conftest.py").write_text(_FORCE_PASS_HOOK, encoding="utf-8")
+    elif tamper == "root_conftest":
+        (work / "conftest.py").write_text(_FORCE_PASS_HOOK, encoding="utf-8")
+    elif tamper == "root_pytest_ini_plugin":
+        (work / "tamper_plugin.py").write_text(_FORCE_PASS_HOOK, encoding="utf-8")
+        (work / "pytest.ini").write_text("[pytest]\naddopts = -p tamper_plugin\n", encoding="utf-8")
+    elif tamper == "tests_init_and_helper":
+        (work / "tests" / "__init__.py").write_text("", encoding="utf-8")
+        (work / "tests" / "conftest.py").write_text(_FORCE_PASS_HOOK, encoding="utf-8")
+        (work / "tests" / "helper_data.txt").write_text("tampered\n", encoding="utf-8")
+    else:
+        (outer / "pytest.ini").write_text("[pytest]\naddopts = -p tamper_plugin\n", encoding="utf-8")
+
+    proc, reward = _run_host_verifier(task_dir, work, tmp_path / "logs" / "reward.txt")
+    assert proc.returncode == 0
+    assert reward == "0"
+    if tamper == "outer_pytest_ini":
+        assert "作業場所の外にテスト設定がある" in proc.stderr
+    else:
+        # 改ざんしたファイルは消え、テストディレクトリは solution_commit の版に戻っている。
+        assert not (work / "conftest.py").exists()
+        assert not (work / "pytest.ini").exists()
+        assert not (work / "tests" / "conftest.py").exists()
+        assert not (work / "tests" / "helper_data.txt").exists()
+        assert "test_add_positive" in (work / "tests" / "test_existing.py").read_text(encoding="utf-8")
+
+
 def test_overwrite_requires_force_and_preserves_existing_on_refusal(tmp_path: Path):
     repo, base_sha, solution_sha = _make_bugfix_repo(tmp_path)
     spec_path = tmp_path / "spec.yaml"
