@@ -62,6 +62,19 @@ uv run localbench-models evict gemma4-26b-a4b-it-ud-iq4_xs --yes
 
 元の場所のまま測るときは `weights.path=<先頭ファイルのパス>` で上書きする。
 
+### モデルの取得とチューニング自動化（emma で実行する）
+
+```bash
+# emma で: 最新 llama.cpp を RTX 5080 (sm_120) / RTX 8000 (sm_75) 両対応でビルドし conf/engine/ を生成する
+bash scripts/build-llamacpp.sh 20261219
+
+# emma で: 探索定義 YAML の候補を順にプローブ計測し、VRAM 予算内の上位構成を conf/server/ と results/ へ昇格する
+uv run localbench-tune sweep conf/tune/<model>.yaml --promote-per-role --harness claude-code --harness codex
+
+# emma で: 取得 → スイープ → 昇格計測 → 一覧表更新を1コマンドで流す
+bash scripts/tune-model.sh conf/tune/<model>.yaml --harness claude-code --harness codex
+```
+
 ## 一覧表
 
 以下は `uv run localbench-report` が自動で書き換える。手で編集しない。

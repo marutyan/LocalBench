@@ -22,10 +22,19 @@ def build_command(binary: str, model_path: str, host: str, port: int, args: Mapp
     """llama-server の起動コマンドを組み立てる。
 
     args は長いオプション名をキーに持つ。値が true ならフラグだけ、false または null なら指定しない。
+    list / tuple は同じオプションを要素ごとに繰り返して渡す（--override-tensor や --lora など）。
     """
     command = [binary, "--model", model_path, "--host", host, "--port", str(port), "--no-webui"]
     for key, value in args.items():
         if value is None or value is False:
+            continue
+        if isinstance(value, (list, tuple)):
+            for item in value:
+                if item is None or item is False:
+                    continue
+                command.append(f"--{key}")
+                if item is not True:
+                    command.append(str(item))
             continue
         command.append(f"--{key}")
         if value is not True:
