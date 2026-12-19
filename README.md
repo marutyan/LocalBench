@@ -34,6 +34,10 @@ uv run localbench -m weights=gemma4_26b_a4b_it_ud_q4_k_xl,gemma4_26b_a4b_it_ud_i
 uv run localbench-harness install
 uv run localbench-harness status
 
+# emma で: 各ハーネスをローカルの推論サーバにつなぎ、最小の課題（calc.py のバグ修正）を解かせて採点する。
+# 計測と同じく本番サービスを止め、終わったら戻す。結果は results/harness-smoke/ に残る
+uv run localbench-harness check -o server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1
+
 # どこでも: results/ から下の一覧表を作り直す
 uv run localbench-report
 ```
@@ -74,6 +78,7 @@ uv run localbench-models evict gemma4-26b-a4b-it-ud-iq4_xs --yes
 | # | モデル | 量子化 | サイズ | 置き場 | 推論サーバ | 総合 | code | paperapp | paperbot | prefill tok/s | decode tok/s | 最初のトークン (s) | 公称 LCB v6 | 公称 GPQA◇ | 公称 HLE | 公称 SWE-bench Pro | 公称 MMLU-Pro |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | [Gemma 4 26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it)（配布元不明） | MXFP4 | 14.0 GB | ローカル | [llama.cpp MXFP4・16並列・KV q4_0](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_np16.yaml)（本番） | — | — | — | — | 8175.7 | 179.4 | 0.53 | 77.1 | 82.3 | 8.7 | — | 82.6 |
+| 2 | [Gemma 4 26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it)（配布元不明） | MXFP4 | 14.0 GB | ローカル | [llama.cpp MXFP4・コード向け1並列・文脈80K](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1.yaml)（候補） | — | — | — | — | — | — | — | 77.1 | 82.3 | 8.7 | — | 82.6 |
 
 ### コーディングエージェント
 
@@ -82,19 +87,20 @@ uv run localbench-models evict gemma4-26b-a4b-it-ud-iq4_xs --yes
 | 重み | 量子化 | 推論サーバ | ハーネス | SWE-bench Verified 合格率 | Terminal-Bench 合格率 | 自前課題 合格率 | 1課題の時間 (分) | ツール呼び出し失敗率 | decode tok/s |
 |---|---|---|---|---|---|---|---|---|---|
 | `gemma4-26b-a4b-it-mxfp4` | MXFP4 | [llama.cpp MXFP4・16並列・KV q4_0](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_np16.yaml)（本番） | — | — | — | — | — | — | 179.4 |
+| `gemma4-26b-a4b-it-mxfp4` | MXFP4 | [llama.cpp MXFP4・コード向け1並列・文脈80K](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1.yaml)（候補） | — | — | — | — | — | — | — |
 
 評価するハーネス:
 
 | ハーネス | 接続する API | ローカルへのつなぎ方 | 状態 | 設定 |
 |---|---|---|---|---|
-| [Antigravity SDK](https://antigravity.google/docs/sdk/local-models/) | `openai-chat` | LocalOpenAIAgentConfig(base_url=..., model=...) | 導入済み | [設定](conf/harness/antigravity_sdk.yaml) |
-| [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | `anthropic-messages` | 環境変数 ANTHROPIC_BASE_URL に llama-server の URL（/v1 を付けない）、ANTHROPIC_AUTH_TOKEN に空でない任意の値 | 導入済み | [設定](conf/harness/claude_code.yaml) |
-| [Codex CLI](https://developers.openai.com/codex) | `openai-responses` | config.toml の [model_providers.<名前>] に base_url を書き、プロファイルで選ぶ（--oss の標準は Ollama と LM Studio だけ） | 導入済み | [設定](conf/harness/codex.yaml) |
-| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | `openai-chat` | 要確認（ローカルの OpenAI 互換の接続先で動かせるか未確認） | 導入済み | [設定](conf/harness/deepseek_harness.yaml) |
-| [Hermes Agent](https://github.com/NousResearch/hermes-agent) | `openai-chat` | 要確認 | 導入済み | [設定](conf/harness/hermes_agent.yaml) |
-| [mini-SWE-agent](https://github.com/SWE-agent/mini-swe-agent) | `openai-chat` | 要確認 | 導入済み | [設定](conf/harness/mini_swe_agent.yaml) |
-| [opencode](https://opencode.ai) | `openai-chat` | 設定ファイルの provider に OpenAI 互換の baseURL を書く（要確認） | 導入済み | [設定](conf/harness/opencode.yaml) |
-| [pi](https://github.com/earendil-works/pi) | `openai-chat` | ~/.pi/agent/models.json にローカルの接続先を登録する | 導入済み | [設定](conf/harness/pi.yaml) |
+| [Antigravity SDK](https://antigravity.google/docs/sdk/local-models/) | `openai-chat` | LocalOpenAIAgentConfig(base_url=..., model=...) | 接続確認済み | [設定](conf/harness/antigravity_sdk.yaml) |
+| [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | `anthropic-messages` | 環境変数 ANTHROPIC_BASE_URL に llama-server の URL（/v1 を付けない）、ANTHROPIC_AUTH_TOKEN に空でない任意の値 | 接続確認済み | [設定](conf/harness/claude_code.yaml) |
+| [Codex CLI](https://developers.openai.com/codex) | `openai-responses` | config.toml の [model_providers.<名前>] に base_url を書き、プロファイルで選ぶ（--oss の標準は Ollama と LM Studio だけ） | 接続確認済み | [設定](conf/harness/codex.yaml) |
+| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | `openai-chat` | headless プロファイルに、llm-pi-ai の providers と agent-default-model を上書きするパッチを --patch で重ねる | 接続確認済み | [設定](conf/harness/deepseek_harness.yaml) |
+| [Hermes Agent](https://github.com/NousResearch/hermes-agent) | `openai-chat` | HERMES_HOME/config.yaml の model に provider: custom と base_url を書く（文脈 64K 以上が必須） | 接続確認済み | [設定](conf/harness/hermes_agent.yaml) |
+| [mini-SWE-agent](https://github.com/SWE-agent/mini-swe-agent) | `openai-chat` | YAML で model.model_kwargs.api_base を指定し、-c mini.yaml -c <その YAML> で重ねる（MSWEA_CONFIGURED=1 が必須） | 接続確認済み | [設定](conf/harness/mini_swe_agent.yaml) |
+| [opencode](https://opencode.ai) | `openai-chat` | XDG_CONFIG_HOME/opencode/opencode.json の provider に @ai-sdk/openai-compatible と baseURL を書く（1.19.6 は V1 形式） | 接続確認済み | [設定](conf/harness/opencode.yaml) |
+| [pi](https://github.com/earendil-works/pi) | `openai-chat` | PI_CODING_AGENT_DIR/models.json の providers に baseUrl と api: openai-completions を書く | 接続確認済み | [設定](conf/harness/pi.yaml) |
 
 ### 推論サーバ設定
 
@@ -104,6 +110,7 @@ uv run localbench-models evict gemma4-26b-a4b-it-ud-iq4_xs --yes
 |---|---|---|---|---|---|---|
 | [llama.cpp MXFP4・16並列・KV q4_0](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_np16.yaml) | 本番 | `llamacpp-20261207` | `gemma4-26b-a4b-it-mxfp4` | `--n-gpu-layers 999 --flash-attn on --parallel 16 --kv-unified --ctx-size 81920 --cache-type-k q4_0 --cache-type-v q4_0 --cache-reuse 256 --reasoning off` | 2026-12-07 | UD-IQ4_XS・8並列・KV q8_0 から移行。paperapp の40件ベンチが 28.1〜29.7秒 → 18.8〜19.9秒（約1.5倍）、accuracy-set-v1 は 447/460（critical 4）。ワーカー側も同時実行16へ変更した。 [報告書](https://github.com/marutyan/paperapp/blob/main/evals/gemma4-opt-20261207/report.md) |
 | [llama.cpp UD-IQ4_XS・8並列・KV q4_0・MTP 2トークン](conf/server/gemma4_26b_a4b_it/llamacpp_iq4xs_np8_q4_mtp2.yaml) | 候補 | `llamacpp-20261207` | `gemma4-26b-a4b-it-ud-iq4_xs` | `--n-gpu-layers 999 --flash-attn on --parallel 8 --kv-unified --ctx-size 81920 --cache-type-k q4_0 --cache-type-v q4_0 --cache-reuse 256 --reasoning off --spec-type draft-mtp --model-draft mtp-gemma-4-26B-A4B-it-Q8_0.gguf --spec-draft-n-max 2` | 2026-12-07 | p50 4.77〜5.12秒で最短だが、40件ベンチは 22.3〜22.8秒で本番設定に及ばず次点。accuracy-set-v1 は 447/460（critical 4）。MXFP4 と MTP の組み合わせは VRAM 不足で起動しなかった。 [報告書](https://github.com/marutyan/paperapp/blob/main/evals/gemma4-opt-20261207/report.md) |
+| [llama.cpp MXFP4・コード向け1並列・文脈80K](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1.yaml) | 候補 | `llamacpp-20261207` | `gemma4-26b-a4b-it-mxfp4` | `--n-gpu-layers 999 --flash-attn on --parallel 1 --ctx-size 81920 --cache-type-k q4_0 --cache-type-v q4_0 --cache-reuse 256 --alias local` | 2026-12-19 | ハーネスの接続確認のために置いた初期設定。最適化はしていない。 — |
 | [llama.cpp UD-IQ4_XS・8並列・KV q8_0（旧本番）](conf/server/gemma4_26b_a4b_it/llamacpp_iq4xs_np8_q8.yaml) | 旧本番 | `llamacpp-20261207` | `gemma4-26b-a4b-it-ud-iq4_xs` | `--n-gpu-layers 999 --flash-attn on --parallel 8 --kv-unified --ctx-size 98304 --cache-type-k q8_0 --cache-type-v q8_0 --reasoning off` | 2026-11-14 | 2026-12-07 の報告書の newbin-base。40件ベンチ 28.1秒、accuracy-set-v1 は 445/460 相当（critical 4）。 [報告書](https://github.com/marutyan/paperapp/blob/main/evals/gemma4-opt-20261207/report.md) |
 | [PolyStrata UD-IQ4_XS・MTP・KV int8](conf/server/gemma4_26b_a4b_it/polystrata_iq4xs.yaml) | 不採用 | `polystrata` | `gemma4-26b-a4b-it-ud-iq4_xs` | `--config strata-gemma4-iq4xs.json --kv int8 --batch 8` | 2026-12-07 | 単発は 70.8秒・142.9 tok/s・38/40 成功（文法制約が無く JSON が崩れる）。同時実行4では rms_norm: invalid argument でクラッシュを繰り返し完走できなかった。 [報告書](https://github.com/marutyan/paperapp/blob/main/evals/gemma4-opt-20261207/report.md) |
 | [基準（5080 1枚、高速化なし）](conf/server/generic/baseline_gpu0.yaml) | 基準 | `llamacpp-20261207` | どれでも | `--n-gpu-layers 999 --flash-attn on --ctx-size 36864 --parallel 4 --kv-unified` | 2026-12-19 | LocalBench で比較の基準として置いた設定。 — |
@@ -158,6 +165,7 @@ uv run localbench-models evict gemma4-26b-a4b-it-ud-iq4_xs --yes
 | 重み | 推論サーバ | エンジン commit | 読み込み (s) | VRAM 使用 (MiB) | ピーク RSS (MiB) | 本番停止 | 起動オプション |
 |---|---|---|---|---|---|---|---|
 | `gemma4-26b-a4b-it-mxfp4` | `gemma4-llamacpp-mxfp4-np16` | `8e821c729` | 3.2 | GPU0: 15566, GPU1: 1 | 13810 | はい | `--model /mnt/models/gemma4-26b-a4b-it-mxfp4/gemma-4-26B-A4B-it-MXFP4.gguf --host 127.0.0.1 --port 37287 --no-webui --n-gpu-layers 999 --flash-attn on --parallel 16 --kv-unified --ctx-size 81920 --cache-type-k q4_0 --cache-type-v q4_0 --cache-reuse 256 --reasoning off` |
+| `gemma4-26b-a4b-it-mxfp4` | `gemma4-llamacpp-mxfp4-code-np1` | `8e821c729` | 3.2 | GPU0: 14700, GPU1: 1 | 13810 | はい | `--model /mnt/models/gemma4-26b-a4b-it-mxfp4/gemma-4-26B-A4B-it-MXFP4.gguf --host 127.0.0.1 --port 34169 --no-webui --n-gpu-layers 999 --flash-attn on --parallel 1 --ctx-size 81920 --cache-type-k q4_0 --cache-type-v q4_0 --cache-reuse 256 --alias local` |
 
 </details>
 <!-- localbench:report:end -->

@@ -250,7 +250,8 @@ def config_details(rows: Sequence[ConfigRow]) -> str:
         "|---|---|---|---|---|---|---|---|",
     ]
     for row in rows:
-        record = row.latest.get("speed") or next(iter(row.latest.values()))
+        # 速度の記録が無い構成（接続確認だけの構成など）は、手元にある記録のどれかから環境を読む
+        record = row.latest.get("speed") or next(iter([*row.latest.values(), *row.code.values()]))
         stats = record.engine_stats
         vram = ", ".join(f"GPU{k}: {v}" for k, v in stats.get("gpu_memory_used_mib_after_load", {}).items())
         args = " ".join(stats.get("command", [])[1:])

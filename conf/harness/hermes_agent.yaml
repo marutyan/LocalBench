@@ -3,12 +3,13 @@ id: hermes-agent
 name: Hermes Agent
 homepage: https://github.com/NousResearch/hermes-agent
 api: openai-chat
-connect: 要確認
+connect: "HERMES_HOME/config.yaml の model に provider: custom と base_url を書く（文脈 64K 以上が必須）"
 install:
   kind: pip
   package: hermes-agent
   version: 0.19.0
   bin: hermes
-headless_command: null
-status: installed
+# 対話画面なしで1課題を実行する方法は src/localbench/harness/adapters.py に実装してある
+headless_command: adapters
+status: connected
 notes: Python 3.11 以上 3.14 未満が要る。

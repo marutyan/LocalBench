@@ -3,13 +3,14 @@ id: deepseek-harness
 name: DeepSeek Harness
 homepage: https://github.com/deepseek-ai/deepseek-harness
 api: openai-chat
-connect: 要確認（ローカルの OpenAI 互換の接続先で動かせるか未確認）
+connect: "headless プロファイルに、llm-pi-ai の providers と agent-default-model を上書きするパッチを --patch で重ねる"
 install:
   kind: npm
   package: "@deepseek-ai/dsh"
   # rc 版。Node.js 24.22.3 以上が要る
   version: 0.3.0-rc.4
   bin: dsh
-headless_command: null
-status: installed
+# 対話画面なしで1課題を実行する方法は src/localbench/harness/adapters.py に実装してある
+headless_command: adapters
+status: connected
 notes: 上に載る TUI の DSH-Code は v0.1.5 時点で Linux では起動しない。YASAKANI v0.7.0 に連携用の部品が同梱されている。
