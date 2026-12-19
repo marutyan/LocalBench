@@ -513,6 +513,11 @@ def summarize_harbor_job(job_dir: Path, harness_id: str) -> dict[str, Any]:
     )
 
 
+def _task_key(name: str) -> str:
+    """課題名から組織の部分を除いた名前を返す（swe-bench/django__django-11451 → django__django-11451）。"""
+    return name.rsplit("/", 1)[-1]
+
+
 def judge_job_status(
     metrics: Mapping[str, Any],
     *,
@@ -537,11 +542,13 @@ def judge_job_status(
     if not metrics.get("job_finished"):
         reasons.append("Harbor のジョブが完了していない（result.json に finished_at が無い）")
 
-    names = [str(t["task_name"]) for t in metrics.get("per_task", [])]
+    # Harbor が試行に記録する課題名は「組織/課題」（例 localbench/own-paperapp-01）で、設定の task_ids は組織を
+    # 付けない書き方もある。組織の有無で同じ課題を別物と数えないよう、最後の「/」より後ろの名前でそろえて比べる
+    names = [_task_key(str(t["task_name"])) for t in metrics.get("per_task", [])]
     if not expected_task_ids:
         reasons.append("ベンチ設定に task_ids が無く、予定した課題の集合を確かめられない")
     else:
-        expected = [str(tid) for tid in expected_task_ids]
+        expected = [_task_key(str(tid)) for tid in expected_task_ids]
         duplicated = sorted({n for n in names if names.count(n) > 1})
         missing = sorted(set(expected) - set(names))
         unexpected = sorted(set(names) - set(expected))

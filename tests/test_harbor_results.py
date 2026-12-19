@@ -935,3 +935,18 @@ def test_later_trial_run_does_not_replace_official_result_in_table(tmp_path: Pat
         report_cfg,
     )
     assert "| 60% (12/20) | — | — |" in table.splitlines()[2]
+
+
+def test_judge_job_status_matches_task_names_with_or_without_org_prefix() -> None:
+    # emma の実物の Harbor では、試行の task_name は「組織/課題」（localbench/own-paperapp-01）になる
+    metrics = {
+        "job_finished": True,
+        "total": 2,
+        "per_task": [{"task_name": "localbench/own-a"}, {"task_name": "localbench/own-b"}],
+    }
+    assert judge_job_status(metrics, expected_task_ids=["own-a", "own-b"], expected_n_tasks=2) == ("ok", None)
+    assert judge_job_status(
+        metrics, expected_task_ids=["localbench/own-a", "localbench/own-b"], expected_n_tasks=2
+    ) == ("ok", None)
+    status, reason = judge_job_status(metrics, expected_task_ids=["own-a", "own-c"], expected_n_tasks=2)
+    assert status == "incomplete" and "own-c" in reason

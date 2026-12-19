@@ -29,4 +29,3 @@ task_ids:
   - own-paperbot-10
 # 課題の既定タイムアウトに対する倍率
 agent_timeout_multiplier: 1.0
-timeout_min_per_task: 30
