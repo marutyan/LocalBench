@@ -140,6 +140,10 @@ class RunPaths:
     def tts_video(self, tts_id: str) -> Path:
         return self.root / "tts" / tts_id / "video"
 
+    def tts_home(self, tts_id: str) -> Path:
+        """仕上げの描画コンテナの HOME。LLM の一時ホームとは分け、描画コンテナに LLM の設定を見せない。"""
+        return self.root / "tts" / tts_id / "home"
+
 
 def missing_bundle_parts(bundle: Bundle, topic: str, tts_ids: Sequence[str], *, need_llm: bool) -> list[str]:
     """実行に要る課題一式の部分のうち、無いものを返す。TTS だけをやり直す場合は LLM の工程の部分を求めない。"""
@@ -406,7 +410,9 @@ def llm_docker_command(
 ) -> list[str]:
     """LLM の工程（claude）を Docker コンテナの中で動かすコマンドを組み立てる。
 
-    drive.json、課題一式の tts/ や skill/、実ホームのその他はマウントしない。
+    drive.json、課題一式の tts/ や skill/、実ホームのその他はマウントしない。書き込めるのは一時ホームと <動画> だけで、
+    実行役のログ（logs/）と、モデルに見せる bin/ は書き換えさせない
+    （ログは記録の元になり、bin/ はコマンドの選択に効くため）。
     """
     ro_mounts = [
         bundle.env_dir,
@@ -414,6 +420,7 @@ def llm_docker_command(
         harness_prefix,
         node_dir,
         uv_bin,
+        paths.bin,
     ]
     return docker_run_command(
         sandbox,
@@ -421,17 +428,19 @@ def llm_docker_command(
         user=user,
         network="host",
         workdir=paths.video,
-        rw_mounts=[paths.root],
+        rw_mounts=[paths.home, paths.video],
         ro_mounts=ro_mounts,
         env=env,
         inner_command=inner_command,
     )
 
 
-def render_container_env(paths: RunPaths, env_dir: Path, materials_dir: Path, jp_font: str) -> dict[str, str]:
+def render_container_env(
+    paths: RunPaths, home: Path, env_dir: Path, materials_dir: Path, jp_font: str
+) -> dict[str, str]:
     """仕上げの描画コンテナへ -e で渡す環境変数。ホストの環境変数や実ホームは渡さない。"""
     return {
-        **inst.sandbox_env(paths.root, None, home=paths.home, extra_path=paths.bin),
+        **inst.sandbox_env(paths.root, None, home=home, extra_path=paths.bin),
         **bench_env(env_dir, materials_dir, jp_font),
     }
 
@@ -457,6 +466,7 @@ def render_docker_command(
         *venv_python_mounts(bundle.env_dir, sandbox.ro_mounts),
         bundle.skill_dir,
         uv_bin,
+        paths.bin,
     ]
     inner_command = [
         "python3",
@@ -465,14 +475,15 @@ def render_docker_command(
         "--jobs",
         str(render_jobs),
     ]
-    env = render_container_env(paths, bundle.env_dir, work / "materials", jp_font)
+    home = work.parent / "home"
+    env = render_container_env(paths, home, bundle.env_dir, work / "materials", jp_font)
     return docker_run_command(
         sandbox,
         container_name=container_name,
         user=user,
         network="none",
         workdir=work,
-        rw_mounts=[paths.root],
+        rw_mounts=[work, home],
         ro_mounts=ro_mounts,
         env=env,
         inner_command=inner_command,
@@ -529,7 +540,11 @@ def run_in_container(
 def _kill_container(
     container_name: str, *, docker_bin: str = "docker", run_cmd: CommandRunner = subprocess.run
 ) -> None:
-    """時間切れや例外で止めた Docker コンテナを終了させる。既に止まっていても失敗にしない。"""
+    """時間切れや例外で止めた Docker コンテナを終了させ、残っていないことを確かめる。
+
+    既に止まっていれば失敗にしない。止められたか確かめられない場合は ContainerStopError を出し、
+    コンテナが動いたまま本番の復帰や後の工程へ進まないようにする（実行は failed として記録される）。
+    """
     try:
         run_cmd(
             [docker_bin, "kill", container_name],
@@ -540,6 +555,26 @@ def _kill_container(
         )
     except (OSError, subprocess.SubprocessError) as exc:
         log.warning("docker kill %s に失敗した: %s", container_name, exc)
+    try:
+        listed = run_cmd(
+            [docker_bin, "ps", "-q", "--filter", f"name=^/{container_name}$"],
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+            timeout=_DOCKER_KILL_TIMEOUT_S,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ContainerStopError(f"コンテナ {container_name} が止まったか確かめられない: {exc}") from exc
+    if listed.returncode != 0:
+        raise ContainerStopError(
+            f"コンテナ {container_name} が止まったか確かめられない（docker ps の終了コード {listed.returncode}）"
+        )
+    if (listed.stdout or "").strip():
+        raise ContainerStopError(f"コンテナ {container_name} を止められなかった")
+
+
+class ContainerStopError(RuntimeError):
+    """隔離に使った Docker コンテナを止められなかった、または止まったか確かめられなかったことを表す。"""
 
 
 def run_claude(
@@ -755,8 +790,13 @@ def run_tts_stage(
     work = paths.tts_video(tts_id)
     entry: dict[str, Any] = {"tts_id": tts_id, "status": "failed", "reason": None, "work_dir": str(work)}
     shutil.copytree(source_video, work, symlinks=True)
+    paths.tts_home(tts_id).mkdir(parents=True, exist_ok=True)
     (work / "render.env").unlink(missing_ok=True)
-    remove_stale_outputs(work)
+    entry["removed_symlinks"] = remove_symlinks(work)
+    stale = remove_stale_outputs(work)
+    if stale:
+        entry["reason"] = stale
+        return entry
     env = {**base_env, "MANIMBENCH_MATERIALS": str(work / "materials")}
     scripts = bundle.skill_dir / "scripts" / "build"
 
@@ -764,7 +804,7 @@ def run_tts_stage(
     gpu_check(gpu)
     synth_env = {**env, "CUDA_DEVICE_ORDER": "PCI_BUS_ID", "CUDA_VISIBLE_DEVICES": gpu}
     code, elapsed, stdout = _run_logged(
-        run_cmd, ["bash", str(bundle.synthesize(tts_id)), str(work)], synth_env, paths.logs / f"tts-{tts_id}.log"
+        run_cmd, ["/bin/bash", str(bundle.synthesize(tts_id)), str(work)], synth_env, paths.logs / f"tts-{tts_id}.log"
     )
     entry["synth"] = {"exit_code": code, "elapsed_s": elapsed, "summary": parse_last_json_line(stdout)}
     if code != 0:
@@ -811,14 +851,37 @@ def run_tts_stage(
     return entry
 
 
-def remove_stale_outputs(work: Path) -> None:
-    """TTS 用の写しから、前に作られた結合の成果物（build/）と仕上げの描画（1080p30）を消す。
+def remove_symlinks(root: Path) -> int:
+    """写しの中のシンボリックリンクをすべて消し、消した数を返す。
+
+    モデルはコンテナの中で書いたので、リンクはホストでは別の場所（実ホームなど）を指しうる。ホストの工程
+    （音声合成、結合）にリンクをたどらせないため、写しには通常のファイルとディレクトリだけを残す。
+    """
+    removed = 0
+    for dirpath, dirnames, filenames in os.walk(root):
+        for name in [*dirnames, *filenames]:
+            path = Path(dirpath) / name
+            if path.is_symlink():
+                path.unlink()
+                removed += 1
+        dirnames[:] = [d for d in dirnames if not (Path(dirpath) / d).is_symlink()]
+    return removed
+
+
+def remove_stale_outputs(work: Path) -> str | None:
+    """TTS 用の写しから、前に作られた結合の成果物（build/）と仕上げの描画（1080p30）を消す。消せなければ理由を返す。
 
     写しに残った古い final.mp4 や場面の mp4 を、この実行で作った動画と取り違えないため。試し描き（480p15）は残す。
     """
-    shutil.rmtree(work / "build", ignore_errors=True)
-    for final_dir in (work / "media" / "videos").glob(f"*/{FINAL_QUALITY_DIR}"):
-        shutil.rmtree(final_dir, ignore_errors=True)
+    targets = [work / "build", *(work / "media" / "videos").glob(f"*/{FINAL_QUALITY_DIR}")]
+    for target in targets:
+        if target.is_symlink() or target.is_file():
+            target.unlink()
+        elif target.exists():
+            shutil.rmtree(target)
+        if target.exists() or target.is_symlink():
+            return f"古い出力を消せなかった: {target}"
+    return None
 
 
 def video_failure_reason(
@@ -996,7 +1059,8 @@ def build_plan(
         **env_values,
     }
     # 実行役のホスト工程（検査、音声合成、結合）は、TTS のモデルのキャッシュなどを使うため本物のホームのまま動かす
-    runner_env = {**os.environ, **env_values, "PATH": f"{paths.bin}:{os.environ.get('PATH', '')}"}
+    # bin/ はモデルに見せる場所なので、ホストの工程の PATH には入れない（uv は絶対パスで呼ぶ）
+    runner_env = {**os.environ, **env_values}
 
     uv_bin = Path(bench.uv_bin).expanduser()
     sandbox = resolve_sandbox_config(bench)
@@ -1194,7 +1258,7 @@ def run_manimbench(plan: Plan) -> RunRecord:
         plan.paths.logs.mkdir(parents=True)
         # --skip-llm でも描画コンテナの HOME として使えるよう一時ホームを先に作る
         plan.paths.home.mkdir(parents=True, exist_ok=True)
-        # モデルと描画コンテナ（render_scenes.py は uv を名前で呼ぶ）に見せる uv。PATH の先頭に置く
+        # モデルと描画コンテナ（render_scenes.py は uv を名前で呼ぶ）に見せる uv。コンテナには読み取り専用で見せる
         plan.paths.bin.mkdir()
         (plan.paths.bin / "uv").symlink_to(plan.uv_bin)
         with lock.exclusive(cfg.host.lock_file), pause:
@@ -1221,22 +1285,34 @@ def run_manimbench(plan: Plan) -> RunRecord:
                     jp_font=plan.jp_font,
                     run_cmd=subprocess.run,
                 )
-        _upload_all(plan, tts_entries)
     except Exception:
         error = traceback.format_exc()
         log.error("実行役が失敗した:\n%s", error)
-    record = build_record(
-        ctx,
-        llm=llm,
-        tts=tts_entries,
-        engine_stats=engine_stats,
-        topic=plan.topic,
-        llm_source_run_id=plan.skip_llm,
-        error=error,
-    )
-    path = save_record(record, _REPO_ROOT / cfg.results_dir)
+    # 同じファイル名の動画を別の推論サーバ設定の実行が同時に送らないよう、送り済みの確認から記録の保存までを直列にする
+    with lock.exclusive(drive_lock_path(cfg.host.lock_file)):
+        if error is None:
+            try:
+                _upload_all(plan, tts_entries)
+            except Exception:
+                error = traceback.format_exc()
+                log.error("Drive への転送で実行役が失敗した:\n%s", error)
+        record = build_record(
+            ctx,
+            llm=llm,
+            tts=tts_entries,
+            engine_stats=engine_stats,
+            topic=plan.topic,
+            llm_source_run_id=plan.skip_llm,
+            error=error,
+        )
+        path = save_record(record, _REPO_ROOT / cfg.results_dir)
     log.info("結果を保存: %s (status=%s)", path, record.status)
     return record
+
+
+def drive_lock_path(run_lock: str | Path) -> Path:
+    """ManimBench の Drive への転送と記録の保存を直列にするロック。計測のロックとは別にし、転送中も計測を止めない。"""
+    return Path(run_lock).expanduser().with_name("manimbench-drive.lock")
 
 
 def inherit_llm_conditions(ctx: RunContext, source: RunRecord) -> RunContext:
@@ -1247,13 +1323,15 @@ def inherit_llm_conditions(ctx: RunContext, source: RunRecord) -> RunContext:
     environment.run_dir は元の実行の作業場所（video/ がある場所）のままにし、続けて --skip-llm で使えるようにする。
     """
     tts_stage = {
-        "environment": dict(ctx.environment),
+        "environment": {**dict(ctx.environment), "host_id": ctx.host_id, "production_paused": ctx.production_paused},
         "config": {k: ctx.config.get(k) for k in ("bench", "tts")},
     }
     return replace(
         ctx,
         engine_id=source.engine_id,
         base_model_id=source.base_model_id,
+        host_id=source.host_id,
+        production_paused=source.production_paused,
         config={**dict(source.config), "tts_stage": tts_stage},
         environment={**dict(source.environment), "tts_stage": tts_stage["environment"]},
     )

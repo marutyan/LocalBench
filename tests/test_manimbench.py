@@ -423,7 +423,10 @@ def test_run_claude_kills_docker_container_and_client_on_timeout(tmp_path):
         grace_s=0.05,
     )
     assert outcome["timed_out"] is True and outcome["exit_code"] is None
-    assert kills == [["docker", "kill", "localbench-manim-run42-llm"]]
+    assert kills == [
+        ["docker", "kill", "localbench-manim-run42-llm"],
+        ["docker", "ps", "-q", "--filter", "name=^/localbench-manim-run42-llm$"],
+    ]
     assert proc.terminated is True and proc.killed is True
 
 
@@ -448,7 +451,10 @@ def test_run_claude_kills_docker_container_on_exception(tmp_path):
             run_cmd=fake_run,
             grace_s=0.05,
         )
-    assert kills == [["docker", "kill", "localbench-manim-run42-llm"]]
+    assert kills == [
+        ["docker", "kill", "localbench-manim-run42-llm"],
+        ["docker", "ps", "-q", "--filter", "name=^/localbench-manim-run42-llm$"],
+    ]
     assert proc.terminated is True and proc.killed is True
 
 
@@ -593,20 +599,25 @@ def test_docker_commands_isolate_llm_and_render_without_leaking_host_paths(tmp_p
     assert mounts == [
         "/usr:/usr:ro",
         "/etc:/etc:ro",
-        f"{paths.root}:{paths.root}",
+        f"{paths.home}:{paths.home}",
+        f"{paths.video}:{paths.video}",
         f"{bundle.env_dir}:{bundle.env_dir}:ro",
         f"{py_root}:{py_root}:ro",
         f"{harness_prefix}:{harness_prefix}:ro",
         f"{node_dir}:{node_dir}:ro",
         f"{uv_bin}:{uv_bin}:ro",
+        f"{paths.bin}:{paths.bin}:ro",
     ]
+    # 実行役のログと TTS の作業場所は見せない
+    assert not any(str(paths.logs) in m for m in mounts)
+    assert not any(m.startswith(f"{paths.root}:") for m in mounts)
     assert f"HOME={paths.home}" in env_args
     assert f"CLAUDE_CONFIG_DIR={paths.home / '.claude'}" in env_args
     assert "ANTHROPIC_BASE_URL=http://127.0.0.1:9" in env_args
     assert llm_cmd[-4:] == ["ubuntu:24.04", str(harness_prefix / "node_modules/.bin/claude"), "-p", "本文"]
     # drive.json、tts/、bundle の skill/、実ホーム本体や実 ~/.claude は -v マウントに入らない
     assert not any("drive.json" in m for m in mounts)
-    assert not any("/tts" in m for m in mounts)
+    assert not any(str(bundle.root / "tts") in m for m in mounts)
     assert not any(str(bundle.skill_dir) in m for m in mounts)
     assert not any(m.startswith(f"{real_home}:") for m in mounts)
     assert not any(str(real_home / ".claude") in m for m in mounts)
@@ -643,13 +654,17 @@ def test_docker_commands_isolate_llm_and_render_without_leaking_host_paths(tmp_p
     assert render_mounts == [
         "/usr:/usr:ro",
         "/etc:/etc:ro",
-        f"{paths.root}:{paths.root}",
+        f"{work}:{work}",
+        f"{work.parent / 'home'}:{work.parent / 'home'}",
         f"{bundle.env_dir}:{bundle.env_dir}:ro",
         f"{py_root}:{py_root}:ro",
         f"{bundle.skill_dir}:{bundle.skill_dir}:ro",
         f"{uv_bin}:{uv_bin}:ro",
+        f"{paths.bin}:{paths.bin}:ro",
     ]
-    assert f"HOME={paths.home}" in render_envs
+    # 描画コンテナの HOME は LLM の一時ホームと分ける
+    assert f"HOME={work.parent / 'home'}" in render_envs
+    assert not any(str(paths.home) in m for m in render_mounts)
     assert f"MANIMBENCH_ENV={bundle.env_dir}" in render_envs
     assert f"MANIMBENCH_MATERIALS={work / 'materials'}" in render_envs
     assert "EXPLAINER_JP_FONT=Noto Sans CJK JP" in render_envs
@@ -662,7 +677,8 @@ def test_docker_commands_isolate_llm_and_render_without_leaking_host_paths(tmp_p
         "8",
     ]
     assert not any("drive.json" in m for m in render_mounts)
-    assert not any("/tts" in m for m in render_mounts)
+    assert not any(str(bundle.root / "tts") in m for m in render_mounts)
+    assert not any(str(paths.logs) in m for m in render_mounts)
     assert not any(str(harness_prefix) in m for m in render_mounts)
     assert not any(m.startswith(f"{real_home}:") for m in render_mounts)
 
@@ -732,7 +748,7 @@ def test_run_tts_stage_makes_video_in_copy(tmp_path):
 
     def fake_run(command, env=None, **kwargs):
         calls.append((command, env))
-        if command[0] == "bash":
+        if command[0] == "/bin/bash":
             return subprocess.CompletedProcess(command, 0, 'log\n{"tts_id": "tts-a", "n_cues": 4}\n', "")
         if "build" in command:
             (work / "build").mkdir()
@@ -754,7 +770,7 @@ def test_run_tts_stage_makes_video_in_copy(tmp_path):
     assert entry["video_s"] == 754.2
     assert gpus == ["1"]
     synth_command, synth_env = calls[0]
-    assert synth_command == ["bash", str(tmp_path / "bundle/tts/tts-a/synthesize.sh"), str(work)]
+    assert synth_command == ["/bin/bash", str(tmp_path / "bundle/tts/tts-a/synthesize.sh"), str(work)]
     assert synth_env["CUDA_VISIBLE_DEVICES"] == "1"
     assert synth_env["MANIMBENCH_MATERIALS"] == str(work / "materials")
     assert len(popen_calls) == 1
@@ -898,7 +914,7 @@ def test_run_tts_stage_ignores_stale_final_mp4_when_render_fails(tmp_path):
     work = paths.tts_video("tts-a")
 
     def fake_run(command, env=None, **kwargs):
-        if command[0] == "bash":
+        if command[0] == "/bin/bash":
             return subprocess.CompletedProcess(command, 0, '{"tts_id": "tts-a"}\n', "")
         return subprocess.CompletedProcess(command, 1, "", "")
 
@@ -1010,7 +1026,7 @@ def test_inherit_llm_conditions_keeps_source_llm_conditions_and_separates_tts_st
         server_id="s",
         bench_id="manimbench",
         host_id="emma",
-        production_paused=True,
+        production_paused=False,
         status="ok",
         config={"server": {"args": "old"}},
         environment={"bundle_json_sha256": "old", "harness_version": "2.1.353", "run_dir": "/runs/r1"},
@@ -1026,8 +1042,60 @@ def test_inherit_llm_conditions_keeps_source_llm_conditions_and_separates_tts_st
     assert ctx.environment["bundle_json_sha256"] == "old"
     assert ctx.environment["harness_version"] == "2.1.353"
     assert ctx.environment["run_dir"] == "/runs/r1"
+    # 本番を止めたかどうかも LLM の工程の値を引き継ぎ、今回の値は tts_stage に残す
+    assert ctx.production_paused is False
     assert ctx.environment["tts_stage"] == {
         "bundle_json_sha256": "new",
         "harness_version": "9.9.9",
         "run_dir": "/runs/r2",
+        "host_id": "emma",
+        "production_paused": True,
     }
+
+
+def test_kill_container_raises_when_container_still_running():
+    def fake_run(command, **kwargs):
+        if command[1] == "ps":
+            return subprocess.CompletedProcess(command, 0, "3f2a1b\n", "")
+        return subprocess.CompletedProcess(command, 1, "", "")
+
+    with pytest.raises(runner.ContainerStopError, match="止められなかった"):
+        runner._kill_container("localbench-manim-run42-llm", run_cmd=fake_run)
+
+    def failing_ps(command, **kwargs):
+        return subprocess.CompletedProcess(command, 1 if command[1] == "ps" else 0, "", "")
+
+    with pytest.raises(runner.ContainerStopError, match="確かめられない"):
+        runner._kill_container("localbench-manim-run42-llm", run_cmd=failing_ps)
+
+
+def test_remove_symlinks_and_stale_outputs_in_copy(tmp_path):
+    work = tmp_path / "work"
+    (work / "scenes").mkdir(parents=True)
+    (work / "scenes/s01.py").write_text("x")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.txt").write_text("s")
+    # モデルが置いたリンク（ディレクトリと個別のファイル）は消し、リンク先は消さない
+    (work / "link_dir").symlink_to(outside)
+    (work / "scenes/link_file.py").symlink_to(outside / "secret.txt")
+    (work / "build").symlink_to(outside)
+    assert runner.remove_symlinks(work) == 3
+    assert not (work / "link_dir").exists() and not (work / "build").exists()
+    assert (outside / "secret.txt").read_text() == "s"
+    assert (work / "scenes/s01.py").exists()
+
+    (work / "build").mkdir()
+    (work / "build/final.mp4").write_bytes(b"old")
+    (work / "media/videos/s01/1080p30").mkdir(parents=True)
+    (work / "media/videos/s01/480p15").mkdir(parents=True)
+    assert runner.remove_stale_outputs(work) is None
+    assert not (work / "build").exists()
+    assert not (work / "media/videos/s01/1080p30").exists()
+    assert (work / "media/videos/s01/480p15").exists()
+
+
+def test_drive_lock_is_separate_from_run_lock():
+    assert runner.drive_lock_path("/home/emma/.local/share/localbench/run.lock") == Path(
+        "/home/emma/.local/share/localbench/manimbench-drive.lock"
+    )
