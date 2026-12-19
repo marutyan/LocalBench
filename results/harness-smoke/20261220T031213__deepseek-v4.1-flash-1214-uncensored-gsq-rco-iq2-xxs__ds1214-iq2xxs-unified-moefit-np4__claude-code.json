@@ -1,0 +1,229 @@
+{
+  "run_id": "20261220T031213__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-unified-moefit-np4__claude-code",
+  "created_at": "2026-12-20T03:12:13+09:00",
+  "status": "ok",
+  "weights_id": "deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs",
+  "base_model_id": "deepseek-v4.1-flash-1214",
+  "engine_id": "llamacpp-20261219",
+  "server_id": "ds1214-iq2xxs-unified-moefit-np4",
+  "bench_id": "harness-smoke",
+  "host_id": "emma",
+  "production_paused": true,
+  "environment": {
+    "engine_commit": "075e6c7",
+    "localbench_commit": "22e2178-dirty",
+    "harness_version": "2.1.353"
+  },
+  "engine_stats": {
+    "command": [
+      "/home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server",
+      "--model",
+      "/mnt/models/deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00001-of-00007.gguf",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "41785",
+      "--no-webui",
+      "--n-gpu-layers",
+      "999",
+      "--flash-attn",
+      "on",
+      "--cache-reuse",
+      "256",
+      "--jinja",
+      "--alias",
+      "local",
+      "--fit",
+      "off",
+      "--threads",
+      "12",
+      "--batch-size",
+      "2048",
+      "--ubatch-size",
+      "512",
+      "--load-mode",
+      "mmap",
+      "--parallel",
+      "4",
+      "--kv-unified",
+      "--ctx-size",
+      "81920",
+      "--cache-type-k",
+      "q8_0",
+      "--cache-type-v",
+      "q8_0",
+      "--split-mode",
+      "layer",
+      "--tensor-split",
+      "16,44",
+      "--moe-cache-fit"
+    ],
+    "load_s": 5.07,
+    "gpu_memory_used_mib_after_load": {
+      "0": 14772,
+      "1": 34792
+    },
+    "peak_rss_mib": 116282
+  },
+  "metrics": {
+    "status": "ok",
+    "passed": 1,
+    "total": 1,
+    "pass_rate": 1.0,
+    "reason": "テストが通った",
+    "exit_code": 0,
+    "duration_s": 210.7,
+    "run_dir": "/home/emma/.local/share/localbench/harnesses/_runs/20261220T031213/claude-code"
+  },
+  "config": {
+    "host": {
+      "id": "emma",
+      "models_root": "/mnt/models",
+      "gdrive_remote": "gdrive",
+      "rclone_bin": "~/.local/bin/rclone",
+      "gpus": [
+        {
+          "index": 0,
+          "name": "RTX 5080",
+          "vram_gib": 16
+        },
+        {
+          "index": 1,
+          "name": "Quadro RTX 8000",
+          "vram_gib": 48
+        }
+      ],
+      "production_services": [
+        "actions-runner-paperbot",
+        "paperapp-worker",
+        "paperapp-translation-worker",
+        "gemma4-llm",
+        "paperapp-plamo-translate"
+      ],
+      "production_service_gpus": {
+        "paperapp-plamo-translate": [
+          "1"
+        ]
+      },
+      "harness_root": "~/.local/share/localbench/harnesses",
+      "node_version": "24.24.0",
+      "lock_file": "~/.local/share/localbench/run.lock",
+      "harbor_home": "~/.local/share/localbench/harbor/home",
+      "harbor_jobs_dir": "~/.local/share/localbench/harbor/jobs",
+      "docker_config": "/home/emma/.docker",
+      "docker_bridge_host": "172.17.0.1",
+      "code_server_port": 18181
+    },
+    "weights": {
+      "base_model": {
+        "id": "deepseek-v4.1-flash-1214",
+        "name": "DeepSeek-V4.1-Flash-1214",
+        "hf_repo": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+        "params_total_b": 763,
+        "params_active_b": 16,
+        "context_k": 1024,
+        "license": "mit",
+        "published": {
+          "source": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+          "checked_on": "2026-12-19",
+          "scores": {
+            "terminal_bench_4_1": 61.1,
+            "terminal_bench_science_0_1": 46.5,
+            "swe_sweep": 13.1
+          },
+          "notes": {
+            "params_total_b": "バックボーン 552B + 条件付きメモリ Engram 196B を含む",
+            "params_active_b": "decode 時は 16B（prefill 時は 8B）"
+          }
+        }
+      },
+      "id": "deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs",
+      "hf_repo": "AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF",
+      "files": [
+        "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00001-of-00007.gguf",
+        "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00002-of-00007.gguf",
+        "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00003-of-00007.gguf",
+        "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00004-of-00007.gguf",
+        "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00005-of-00007.gguf",
+        "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00006-of-00007.gguf",
+        "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00007-of-00007.gguf"
+      ],
+      "quant": "GSQ-RCO-IQ2_XXS-Engram-Q3_K",
+      "size_gb": 222.9,
+      "sha256": "6dc8ea53ac8d2a3db43aee954b80b13f6e43c3cc2ed6f33d0bdf8fad1c7f8fff",
+      "location": "local",
+      "tags": [
+        "非検閲"
+      ],
+      "path": "/mnt/models/deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00001-of-00007.gguf"
+    },
+    "server": {
+      "engine": {
+        "id": "llamacpp-20261219",
+        "kind": "llamacpp",
+        "binary": "/home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server",
+        "source_dir": "/home/emma/PrivateDev/llamacpp-20261219",
+        "env": {
+          "LD_LIBRARY_PATH": "/home/emma/PrivateDev/cuda-13.0/lib64"
+        },
+        "host": "127.0.0.1",
+        "port": 0,
+        "startup_timeout_s": 600
+      },
+      "id": "ds1214-iq2xxs-unified-moefit-np4",
+      "name": "DeepSeek-V4.1-Flash-1214 非検閲IQ2_XXS・2GPU統合・moe-cache-fit",
+      "status": "candidate",
+      "for_weights": [
+        "deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs"
+      ],
+      "cuda_visible_devices": "0,1",
+      "args": {
+        "n-gpu-layers": 999,
+        "flash-attn": "on",
+        "cache-reuse": 256,
+        "jinja": true,
+        "alias": "local",
+        "fit": "off",
+        "threads": 12,
+        "batch-size": 2048,
+        "ubatch-size": 512,
+        "load-mode": "mmap",
+        "parallel": 4,
+        "kv-unified": true,
+        "ctx-size": 81920,
+        "cache-type-k": "q8_0",
+        "cache-type-v": "q8_0",
+        "split-mode": "layer",
+        "tensor-split": "16,44",
+        "moe-cache-fit": true
+      },
+      "provenance": {
+        "decided_on": "2026-12-20",
+        "report": null,
+        "summary": "スイープ deepseek_v4_1_flash_1214（role=unified）で上位選定。プローブ実測 decode 22.5 tok/s / prefill 190.76 tok/s / VRAM {'0': 14772, '1': 34792} MiB。"
+      }
+    },
+    "bench": {
+      "id": "speed",
+      "kind": "speed",
+      "input_tokens": [
+        512,
+        4096,
+        16384,
+        32768
+      ],
+      "output_tokens": 256,
+      "concurrency": [
+        1,
+        4
+      ],
+      "repeats": 3,
+      "warmup_requests": 1,
+      "request_timeout_s": 900
+    },
+    "results_dir": "results",
+    "pause_production": true
+  },
+  "error": null,
+  "harness_id": "claude-code"
+}

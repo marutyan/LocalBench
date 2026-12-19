@@ -1,0 +1,222 @@
+{
+  "run_id": "20261220T033354__nemochonk-nano-95b-a7b-uncensored-mxfp4-moe__nemo-nano-b2-ncmoe24-kvq8__claude-code",
+  "created_at": "2026-12-20T03:33:54+09:00",
+  "status": "ok",
+  "weights_id": "nemochonk-nano-95b-a7b-uncensored-mxfp4-moe",
+  "base_model_id": "nemochonk-nano-95b-a7b",
+  "engine_id": "llamacpp-20261219",
+  "server_id": "nemo-nano-b2-ncmoe24-kvq8",
+  "bench_id": "harness-smoke",
+  "host_id": "emma",
+  "production_paused": true,
+  "environment": {
+    "engine_commit": "075e6c7",
+    "localbench_commit": "22e2178-dirty",
+    "harness_version": "2.1.353"
+  },
+  "engine_stats": {
+    "command": [
+      "/home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server",
+      "--model",
+      "/mnt/models/nemochonk-nano-95b-a7b-uncensored-mxfp4-moe/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MXFP4_MOE-00001-of-00002.gguf",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "46149",
+      "--no-webui",
+      "--n-gpu-layers",
+      "999",
+      "--flash-attn",
+      "on",
+      "--cache-reuse",
+      "256",
+      "--jinja",
+      "--alias",
+      "local",
+      "--fit",
+      "off",
+      "--threads",
+      "12",
+      "--batch-size",
+      "2048",
+      "--ubatch-size",
+      "512",
+      "--parallel",
+      "1",
+      "--ctx-size",
+      "81920",
+      "--cache-type-k",
+      "q8_0",
+      "--cache-type-v",
+      "q8_0",
+      "--split-mode",
+      "layer",
+      "--tensor-split",
+      "16,28",
+      "--n-cpu-moe",
+      "24",
+      "--moe-cache-mib",
+      "4096"
+    ],
+    "load_s": 9.1,
+    "gpu_memory_used_mib_after_load": {
+      "0": 4496,
+      "1": 24448
+    },
+    "peak_rss_mib": 51434
+  },
+  "metrics": {
+    "status": "ok",
+    "passed": 0,
+    "total": 1,
+    "pass_rate": 0.0,
+    "reason": "テストが失敗した: Traceback (most recent call last):\n  File \"/home/emma/.local/share/localbench/harnesses/_runs/20261220T033354/claude-code/work/test_calc.py\", line 3, in <module>\n    assert add(2, 3) == 5\n           ^^^^^^^^^^^^^^\nAssertionError",
+    "exit_code": 0,
+    "duration_s": 36.4,
+    "run_dir": "/home/emma/.local/share/localbench/harnesses/_runs/20261220T033354/claude-code"
+  },
+  "config": {
+    "host": {
+      "id": "emma",
+      "models_root": "/mnt/models",
+      "gdrive_remote": "gdrive",
+      "rclone_bin": "~/.local/bin/rclone",
+      "gpus": [
+        {
+          "index": 0,
+          "name": "RTX 5080",
+          "vram_gib": 16
+        },
+        {
+          "index": 1,
+          "name": "Quadro RTX 8000",
+          "vram_gib": 48
+        }
+      ],
+      "production_services": [
+        "actions-runner-paperbot",
+        "paperapp-worker",
+        "paperapp-translation-worker",
+        "gemma4-llm",
+        "paperapp-plamo-translate"
+      ],
+      "production_service_gpus": {
+        "paperapp-plamo-translate": [
+          "1"
+        ]
+      },
+      "harness_root": "~/.local/share/localbench/harnesses",
+      "node_version": "24.24.0",
+      "lock_file": "~/.local/share/localbench/run.lock",
+      "harbor_home": "~/.local/share/localbench/harbor/home",
+      "harbor_jobs_dir": "~/.local/share/localbench/harbor/jobs",
+      "docker_config": "/home/emma/.docker",
+      "docker_bridge_host": "172.17.0.1",
+      "code_server_port": 18181
+    },
+    "weights": {
+      "base_model": {
+        "id": "nemochonk-nano-95b-a7b",
+        "name": "Mistral 5 Nano (NemoChonk-Nano-95B-A7B)",
+        "hf_repo": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+        "params_total_b": 95.2,
+        "params_active_b": 6.7,
+        "context_k": 1024,
+        "license": "mistral-5-ecosystem-open-weight-license",
+        "published": {
+          "source": "https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview",
+          "checked_on": "2026-12-19",
+          "scores": {
+            "terminal_bench_4_1": 32.8,
+            "terminal_bench_science_0_1": 18.1,
+            "hle_diamond": 24.6
+          },
+          "notes": {
+            "scores": "モデルカードの reasoning effort = Max の値（Artificial Analysis 評価表）。Mistral Vibe 評価の Terminal-Bench 4.1 は 25.8"
+          }
+        }
+      },
+      "id": "nemochonk-nano-95b-a7b-uncensored-mxfp4-moe",
+      "hf_repo": "AtomicChat/NemoChonk-Nano-95B-A7B-Uncensored-GGUF",
+      "files": [
+        "NemoChonk-Nano-95B-A7B-Preview-Uncensored-MXFP4_MOE-00001-of-00002.gguf",
+        "NemoChonk-Nano-95B-A7B-Preview-Uncensored-MXFP4_MOE-00002-of-00002.gguf"
+      ],
+      "quant": "MXFP4_MOE",
+      "size_gb": 53.4,
+      "sha256": "441b004ff6e5328db1e96e561967085d06043338391ebaa0b91dd22cef79e1ac",
+      "location": "local",
+      "tags": [
+        "非検閲"
+      ],
+      "path": "/mnt/models/nemochonk-nano-95b-a7b-uncensored-mxfp4-moe/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MXFP4_MOE-00001-of-00002.gguf"
+    },
+    "server": {
+      "engine": {
+        "id": "llamacpp-20261219",
+        "kind": "llamacpp",
+        "binary": "/home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server",
+        "source_dir": "/home/emma/PrivateDev/llamacpp-20261219",
+        "env": {
+          "LD_LIBRARY_PATH": "/home/emma/PrivateDev/cuda-13.0/lib64"
+        },
+        "host": "127.0.0.1",
+        "port": 0,
+        "startup_timeout_s": 600
+      },
+      "id": "nemo-nano-b2-ncmoe24-kvq8",
+      "name": "Mistral 5 Nano 非検閲MXFP4・2GPU(B2)・MoE 24層CPU・KV q8_0",
+      "status": "candidate",
+      "for_weights": [
+        "nemochonk-nano-95b-a7b-uncensored-mxfp4-moe"
+      ],
+      "cuda_visible_devices": "0,1",
+      "args": {
+        "n-gpu-layers": 999,
+        "flash-attn": "on",
+        "cache-reuse": 256,
+        "jinja": true,
+        "alias": "local",
+        "fit": "off",
+        "threads": 12,
+        "batch-size": 2048,
+        "ubatch-size": 512,
+        "parallel": 1,
+        "ctx-size": 81920,
+        "cache-type-k": "q8_0",
+        "cache-type-v": "q8_0",
+        "split-mode": "layer",
+        "tensor-split": "16,28",
+        "n-cpu-moe": 24,
+        "moe-cache-mib": 4096
+      },
+      "provenance": {
+        "decided_on": "2026-12-20",
+        "report": null,
+        "summary": "スイープ nemochonk_nano_95b（role=coding_b2）で上位選定。プローブ実測 decode 36.18 tok/s / prefill 458.74 tok/s / VRAM {'0': 4496, '1': 24448} MiB。"
+      }
+    },
+    "bench": {
+      "id": "speed",
+      "kind": "speed",
+      "input_tokens": [
+        512,
+        4096,
+        16384,
+        32768
+      ],
+      "output_tokens": 256,
+      "concurrency": [
+        1,
+        4
+      ],
+      "repeats": 3,
+      "warmup_requests": 1,
+      "request_timeout_s": 900
+    },
+    "results_dir": "results",
+    "pause_production": true
+  },
+  "error": null,
+  "harness_id": "claude-code"
+}

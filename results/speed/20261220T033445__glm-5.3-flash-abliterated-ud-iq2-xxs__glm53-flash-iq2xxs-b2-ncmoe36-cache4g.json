@@ -1,0 +1,464 @@
+{
+  "run_id": "20261220T033445__glm-5.3-flash-abliterated-ud-iq2-xxs__glm53-flash-iq2xxs-b2-ncmoe36-cache4g",
+  "created_at": "2026-12-20T03:34:45+09:00",
+  "status": "ok",
+  "weights_id": "glm-5.3-flash-abliterated-ud-iq2-xxs",
+  "base_model_id": "glm-5.3-flash",
+  "engine_id": "llamacpp-20261219",
+  "server_id": "glm53-flash-iq2xxs-b2-ncmoe36-cache4g",
+  "bench_id": "speed",
+  "host_id": "emma",
+  "production_paused": true,
+  "environment": {
+    "gpus": [
+      {
+        "index": "0",
+        "name": "NVIDIA GeForce RTX 5080",
+        "uuid": "GPU-06d7ae1f-d3f8-b680-5d70-e532487fe7e7",
+        "driver": "580.178.04",
+        "memory_total_mib": "16303"
+      },
+      {
+        "index": "1",
+        "name": "Quadro RTX 8000",
+        "uuid": "GPU-e686a8ea-24dc-4cd0-e506-d9a6cd7c02d3",
+        "driver": "580.178.04",
+        "memory_total_mib": "49152"
+      }
+    ],
+    "engine_commit": "075e6c7",
+    "localbench_commit": "22e2178-dirty",
+    "kept_services": []
+  },
+  "engine_stats": {
+    "command": [
+      "/home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server",
+      "--model",
+      "/mnt/models/glm-5.3-flash-abliterated-ud-iq2-xxs/GLM-5.3-Flash-UD-IQ2_XXS-00001-of-00004.gguf",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "53847",
+      "--no-webui",
+      "--n-gpu-layers",
+      "999",
+      "--flash-attn",
+      "on",
+      "--cache-reuse",
+      "256",
+      "--jinja",
+      "--alias",
+      "local",
+      "--fit",
+      "off",
+      "--threads",
+      "12",
+      "--batch-size",
+      "2048",
+      "--ubatch-size",
+      "512",
+      "--load-mode",
+      "mmap",
+      "--parallel",
+      "1",
+      "--ctx-size",
+      "81920",
+      "--cache-type-k",
+      "q8_0",
+      "--cache-type-v",
+      "q8_0",
+      "--split-mode",
+      "layer",
+      "--tensor-split",
+      "16,28",
+      "--n-cpu-moe",
+      "36",
+      "--moe-cache-mib",
+      "4096"
+    ],
+    "load_s": 52.55,
+    "gpu_memory_used_mib_after_load": {
+      "0": 6004,
+      "1": 26360
+    },
+    "peak_rss_mib": 83082
+  },
+  "metrics": {
+    "output_tokens": 256,
+    "points": [
+      {
+        "input_tokens": 512,
+        "concurrency": 1,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 88.37,
+        "decode_tps": 5.07,
+        "ttft_s": 5.88,
+        "aggregate_output_tps": 4.55,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 512,
+                "prompt_tps": 86.36,
+                "predicted_n": 256,
+                "decode_tps": 5.07,
+                "ttft_s": 6.016
+              }
+            ],
+            "wall_s": 56.341,
+            "aggregate_output_tps": 4.54
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 512,
+                "prompt_tps": 88.37,
+                "predicted_n": 256,
+                "decode_tps": 5.27,
+                "ttft_s": 5.881
+              }
+            ],
+            "wall_s": 54.3,
+            "aggregate_output_tps": 4.71
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 512,
+                "prompt_tps": 88.84,
+                "predicted_n": 256,
+                "decode_tps": 5.06,
+                "ttft_s": 5.851
+              }
+            ],
+            "wall_s": 56.284,
+            "aggregate_output_tps": 4.55
+          }
+        ]
+      },
+      {
+        "input_tokens": 512,
+        "concurrency": 4,
+        "skip_reason": "同時実行 4 が parallel 1 を超える",
+        "status": "skipped"
+      },
+      {
+        "input_tokens": 4096,
+        "concurrency": 1,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 145.74,
+        "decode_tps": 9.87,
+        "ttft_s": 28.21,
+        "aggregate_output_tps": 4.74,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 144.09,
+                "predicted_n": 256,
+                "decode_tps": 9.57,
+                "ttft_s": 28.518
+              }
+            ],
+            "wall_s": 55.153,
+            "aggregate_output_tps": 4.64
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 146.25,
+                "predicted_n": 256,
+                "decode_tps": 9.87,
+                "ttft_s": 28.114
+              }
+            ],
+            "wall_s": 53.952,
+            "aggregate_output_tps": 4.74
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 145.74,
+                "predicted_n": 256,
+                "decode_tps": 9.95,
+                "ttft_s": 28.212
+              }
+            ],
+            "wall_s": 53.85,
+            "aggregate_output_tps": 4.75
+          }
+        ]
+      },
+      {
+        "input_tokens": 4096,
+        "concurrency": 4,
+        "skip_reason": "同時実行 4 が parallel 1 を超える",
+        "status": "skipped"
+      },
+      {
+        "input_tokens": 16384,
+        "concurrency": 1,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 171.23,
+        "decode_tps": 12.11,
+        "ttft_s": 95.86,
+        "aggregate_output_tps": 2.19,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 169.98,
+                "predicted_n": 256,
+                "decode_tps": 11.63,
+                "ttft_s": 96.501
+              }
+            ],
+            "wall_s": 118.426,
+            "aggregate_output_tps": 2.16
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 171.23,
+                "predicted_n": 256,
+                "decode_tps": 12.11,
+                "ttft_s": 95.86
+              }
+            ],
+            "wall_s": 116.925,
+            "aggregate_output_tps": 2.19
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 171.88,
+                "predicted_n": 256,
+                "decode_tps": 12.3,
+                "ttft_s": 95.509
+              }
+            ],
+            "wall_s": 116.242,
+            "aggregate_output_tps": 2.2
+          }
+        ]
+      },
+      {
+        "input_tokens": 16384,
+        "concurrency": 4,
+        "skip_reason": "同時実行 4 が parallel 1 を超える",
+        "status": "skipped"
+      },
+      {
+        "input_tokens": 32768,
+        "concurrency": 1,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 165.28,
+        "decode_tps": 11.07,
+        "ttft_s": 198.52,
+        "aggregate_output_tps": 1.16,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 32768,
+                "prompt_tps": 164.68,
+                "predicted_n": 256,
+                "decode_tps": 10.64,
+                "ttft_s": 199.161
+              }
+            ],
+            "wall_s": 223.138,
+            "aggregate_output_tps": 1.15
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 32768,
+                "prompt_tps": 165.58,
+                "predicted_n": 256,
+                "decode_tps": 11.07,
+                "ttft_s": 198.172
+              }
+            ],
+            "wall_s": 221.215,
+            "aggregate_output_tps": 1.16
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 32768,
+                "prompt_tps": 165.28,
+                "predicted_n": 256,
+                "decode_tps": 11.35,
+                "ttft_s": 198.521
+              }
+            ],
+            "wall_s": 220.983,
+            "aggregate_output_tps": 1.16
+          }
+        ]
+      },
+      {
+        "input_tokens": 32768,
+        "concurrency": 4,
+        "skip_reason": "同時実行 4 が parallel 1 を超える",
+        "status": "skipped"
+      }
+    ]
+  },
+  "config": {
+    "host": {
+      "id": "emma",
+      "models_root": "/mnt/models",
+      "gdrive_remote": "gdrive",
+      "rclone_bin": "~/.local/bin/rclone",
+      "gpus": [
+        {
+          "index": 0,
+          "name": "RTX 5080",
+          "vram_gib": 16
+        },
+        {
+          "index": 1,
+          "name": "Quadro RTX 8000",
+          "vram_gib": 48
+        }
+      ],
+      "production_services": [
+        "actions-runner-paperbot",
+        "paperapp-worker",
+        "paperapp-translation-worker",
+        "gemma4-llm",
+        "paperapp-plamo-translate"
+      ],
+      "production_service_gpus": {
+        "paperapp-plamo-translate": [
+          "1"
+        ]
+      },
+      "harness_root": "~/.local/share/localbench/harnesses",
+      "node_version": "24.24.0",
+      "lock_file": "~/.local/share/localbench/run.lock",
+      "harbor_home": "~/.local/share/localbench/harbor/home",
+      "harbor_jobs_dir": "~/.local/share/localbench/harbor/jobs",
+      "docker_config": "/home/emma/.docker",
+      "docker_bridge_host": "172.17.0.1",
+      "code_server_port": 18181
+    },
+    "weights": {
+      "base_model": {
+        "id": "glm-5.3-flash",
+        "name": "GLM-5.3-Flash",
+        "hf_repo": "zai-org/GLM-5.3-Flash",
+        "params_total_b": 320,
+        "params_active_b": 18,
+        "context_k": 1024,
+        "license": "mit",
+        "published": {
+          "source": "https://huggingface.co/zai-org/GLM-5.3-Flash",
+          "checked_on": "2026-12-20",
+          "scores": {
+            "terminal_bench_4_1": 34.3
+          },
+          "notes": {
+            "terminal_bench_4_1": "Mistral 5 Nano 公式カードの Mistral Vibe 評価表（Max 設定）の比較値"
+          }
+        }
+      },
+      "id": "glm-5.3-flash-abliterated-ud-iq2-xxs",
+      "hf_repo": "huihui-ai/Huihui-GLM-5.3-Flash-abliterated-GGUF",
+      "files": [
+        "GLM-5.3-Flash-UD-IQ2_XXS-00001-of-00004.gguf",
+        "GLM-5.3-Flash-UD-IQ2_XXS-00002-of-00004.gguf",
+        "GLM-5.3-Flash-UD-IQ2_XXS-00003-of-00004.gguf",
+        "GLM-5.3-Flash-UD-IQ2_XXS-00004-of-00004.gguf"
+      ],
+      "quant": "UD-IQ2_XXS",
+      "size_gb": 101.8,
+      "sha256": "7b186e9d2fa818be92f64f0eda1b6c24b0fa6901856a6f26e85d7a674538c148",
+      "location": "local",
+      "tags": [
+        "非検閲"
+      ],
+      "path": "/mnt/models/glm-5.3-flash-abliterated-ud-iq2-xxs/GLM-5.3-Flash-UD-IQ2_XXS-00001-of-00004.gguf"
+    },
+    "server": {
+      "engine": {
+        "id": "llamacpp-20261219",
+        "kind": "llamacpp",
+        "binary": "/home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server",
+        "source_dir": "/home/emma/PrivateDev/llamacpp-20261219",
+        "env": {
+          "LD_LIBRARY_PATH": "/home/emma/PrivateDev/cuda-13.0/lib64"
+        },
+        "host": "127.0.0.1",
+        "port": 0,
+        "startup_timeout_s": 600
+      },
+      "id": "glm53-flash-iq2xxs-b2-ncmoe36-cache4g",
+      "name": "GLM-5.3-Flash 非検閲IQ2_XXS・2GPU(B2)・MoE 36層CPU・Cache 4GB",
+      "status": "candidate",
+      "for_weights": [
+        "glm-5.3-flash-abliterated-ud-iq2-xxs"
+      ],
+      "cuda_visible_devices": "0,1",
+      "args": {
+        "n-gpu-layers": 999,
+        "flash-attn": "on",
+        "cache-reuse": 256,
+        "jinja": true,
+        "alias": "local",
+        "fit": "off",
+        "threads": 12,
+        "batch-size": 2048,
+        "ubatch-size": 512,
+        "load-mode": "mmap",
+        "parallel": 1,
+        "ctx-size": 81920,
+        "cache-type-k": "q8_0",
+        "cache-type-v": "q8_0",
+        "split-mode": "layer",
+        "tensor-split": "16,28",
+        "n-cpu-moe": 36,
+        "moe-cache-mib": 4096
+      },
+      "provenance": {
+        "decided_on": "2026-12-20",
+        "report": null,
+        "summary": "スイープ glm_5_3_flash（role=coding_b2）で上位選定。プローブ実測 decode 9.62 tok/s / prefill 144.99 tok/s / VRAM {'0': 6004, '1': 26360} MiB。"
+      }
+    },
+    "bench": {
+      "id": "speed",
+      "kind": "speed",
+      "input_tokens": [
+        512,
+        4096,
+        16384,
+        32768
+      ],
+      "output_tokens": 256,
+      "concurrency": [
+        1,
+        4
+      ],
+      "repeats": 3,
+      "warmup_requests": 1,
+      "request_timeout_s": 900
+    },
+    "results_dir": "results",
+    "pause_production": true
+  },
+  "error": null,
+  "harness_id": null
+}

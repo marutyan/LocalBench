@@ -1,0 +1,33 @@
+# localbench-tune により自動生成（role=coding_b2）。
+defaults:
+- /engine@engine: llamacpp_20261219
+id: glm53-flash-iq2xxs-b2-ncmoe36-cache4g
+name: GLM-5.3-Flash 非検閲IQ2_XXS・2GPU(B2)・MoE 36層CPU・Cache 4GB
+status: candidate
+for_weights:
+- glm-5.3-flash-abliterated-ud-iq2-xxs
+cuda_visible_devices: 0,1
+args:
+  n-gpu-layers: 999
+  flash-attn: 'on'
+  cache-reuse: 256
+  jinja: true
+  alias: local
+  fit: 'off'
+  threads: 12
+  batch-size: 2048
+  ubatch-size: 512
+  load-mode: mmap
+  parallel: 1
+  ctx-size: 81920
+  cache-type-k: q8_0
+  cache-type-v: q8_0
+  split-mode: layer
+  tensor-split: 16,28
+  n-cpu-moe: 36
+  moe-cache-mib: 4096
+provenance:
+  decided_on: '2026-12-20'
+  report: null
+  summary: 'スイープ glm_5_3_flash（role=coding_b2）で上位選定。プローブ実測 decode 9.62 tok/s / prefill
+    144.99 tok/s / VRAM {''0'': 6004, ''1'': 26360} MiB。フル計測: 4k decode 9.9 / 32k 11.1 tok/s、Claude Code 318.0s・Codex 125.4s 両合格（MoE 36層CPUオフロードのため低速）。'
