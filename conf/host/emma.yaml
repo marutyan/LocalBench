@@ -2,6 +2,10 @@
 id: emma
 # 一軍の重みを置く増設SSD（WD Blue SN5100, PCIe Gen4 x4）
 models_root: /mnt/models
+# 二軍以降の重みを置く Google Drive の rclone リモート名。共有フォルダを root_folder_id でリモートの根にしてある
+gdrive_remote: gdrive
+# emma の rclone の実体（PATH に無い場合があるので場所を明示する）
+rclone_bin: ~/.local/bin/rclone
 gpus:
   - {index: 0, name: RTX 5080, vram_gib: 16}
   - {index: 1, name: Quadro RTX 8000, vram_gib: 48}

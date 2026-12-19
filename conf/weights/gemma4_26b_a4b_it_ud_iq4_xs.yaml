@@ -9,5 +9,4 @@ quant: UD-IQ4_XS
 size_gb: 13.6
 sha256: babd1e389d386352f71600765d37390f7dc993fbfad6725caccf996ffe34aecf
 location: local
-path: /home/emma/PrivateDev/models/gguf/model-swap-20261114/gemma4-26b-a4b-ud-q4_k_xl/gemma-4-26B-A4B-it-UD-IQ4_XS.gguf
 tags: []

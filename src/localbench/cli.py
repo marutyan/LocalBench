@@ -44,6 +44,24 @@ def _check_gpus_free(cuda_visible_devices: str) -> None:
         raise RuntimeError("計測に使うGPUが使用中: " + "; ".join(busy))
 
 
+def missing_weights_files(weights_cfg: DictConfig) -> list[Path]:
+    """weights.path（先頭ファイル）と同じディレクトリにあるはずの files のうち、存在しないものを返す。"""
+    directory = Path(weights_cfg.path).parent
+    return [directory / name for name in weights_cfg.files if not (directory / name).exists()]
+
+
+def _require_weights_files(weights_cfg: DictConfig) -> None:
+    # 重みが無いまま本番を止めて計測を始めないよう、計測の前に止める。失敗の記録も残さない
+    missing = missing_weights_files(weights_cfg)
+    if missing:
+        raise SystemExit(
+            "重みのファイルが無い: "
+            + ", ".join(str(p) for p in missing)
+            + f"\n先に `localbench-models pull {weights_cfg.id}` か"
+            + f" `localbench-models import {weights_cfg.id} <既存ファイルのパス>` を実行する。"
+        )
+
+
 def run(cfg: DictConfig) -> RunRecord:
     now = datetime.now().astimezone()
     output_dir = Path(HydraConfig.get().runtime.output_dir)
@@ -90,6 +108,7 @@ def run(cfg: DictConfig) -> RunRecord:
 def main(cfg: DictConfig) -> None:
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, _raise_on_signal)
+    _require_weights_files(cfg.weights)
     record = run(cfg)
     if record.status != "ok":
         raise SystemExit(1)

@@ -12,5 +12,4 @@ size_gb: 14.0
 sha256: cdd9779e9d9dc5efaa238461b9b45459f225b5427e55226393370ec5fa0d8932
 # local: emma の SSD にある / gdrive: Google Drive にだけある
 location: local
-path: /home/emma/PrivateDev/models/gguf/gemma4-opt-20261207/gemma-4-26B-A4B-it-MXFP4.gguf
 tags: []

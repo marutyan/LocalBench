@@ -12,5 +12,4 @@ quant: UD-IQ4_XS
 size_gb: 93.6
 sha256: null
 location: local
-path: /home/emma/PrivateDev/models/gguf/qwen38-flash-next/UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00001-of-00003.gguf
 tags: []

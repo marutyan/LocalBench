@@ -34,6 +34,28 @@ uv run localbench-report
 
 結果は `results/<ベンチ>/<実行ID>.json` に、設定の全体・llama.cpp の commit・GPU の情報と一緒に残る。
 
+### 重みの置き場（emma で実行する）
+
+計測は `/mnt/models/<重み ID>/<ファイル>` の重みを使う。無ければ `localbench` は計測を始めずに止まる。
+二軍以降の重みは Google Drive（rclone のリモート `gdrive`）の `<重み ID>/<ファイル>` に置く。
+
+```bash
+# emma で: 全ての重みについて、ローカルと Drive にあるか、サイズ、sha256 の一致を見る
+uv run localbench-models status
+
+# emma で: 既存の場所の重みを /mnt/models へコピーする（元のファイルは残す。分割ファイルは先頭を渡す）
+uv run localbench-models import gemma4-26b-a4b-it-mxfp4 ~/PrivateDev/models/gguf/gemma4-opt-20261207/gemma-4-26B-A4B-it-MXFP4.gguf
+
+# emma で: Drive へ送って sha256 を確かめる / Drive から取得して sha256 を照合する
+uv run localbench-models push gemma4-26b-a4b-it-ud-iq4_xs
+uv run localbench-models pull gemma4-26b-a4b-it-ud-iq4_xs
+
+# emma で: ローカルのコピーを消す。Drive に同じ sha256 のファイルがあるときだけ消す（--yes が無ければ対象を表示するだけ）
+uv run localbench-models evict gemma4-26b-a4b-it-ud-iq4_xs --yes
+```
+
+元の場所のまま測るときは `weights.path=<先頭ファイルのパス>` で上書きする。
+
 ## 一覧表
 
 以下は `uv run localbench-report` が自動で書き換える。手で編集しない。
