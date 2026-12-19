@@ -12,8 +12,8 @@ emma（RTX 5080 16GB + Quadro RTX 8000 48GB、RAM 124GB）で動かすローカ�
 |---|---|---|
 | 重み（どのファイルか） | `conf/weights/` | 配布元、ファイル、量子化、sha256、タグ（`非検閲` など） |
 | 元モデルと公称値 | `conf/base_model/` | パラメータ数、ライセンス、配布元の発表したベンチ値 |
-| 推論エンジン | `conf/engine/` | llama.cpp のビルド |
-| 高速化の設定 | `conf/accel/` | GPU の選び方、文脈長、KV キャッシュの型、MoE の CPU 退避 |
+| 推論サーバ設定 | `conf/server/<元モデル>/<手法>.yaml` | モデルごとに調整した起動設定。使うエンジン、GPU、文脈長、KV キャッシュの型、投機的デコード、決めた経緯 |
+| 推論エンジン | `conf/engine/` | llama.cpp のビルド、独自エンジン（YASAKANI、PolyStrata など） |
 | ベンチ | `conf/bench/` | 速度（今あるもの）、paperapp、paperbot、コード（予定） |
 
 ## 使い方（emma で実行する）
@@ -23,10 +23,10 @@ emma（RTX 5080 16GB + Quadro RTX 8000 48GB、RAM 124GB）で動かすローカ�
 uv sync
 
 # emma で: 本番と同じ設定の Gemma 4 の速度を測る（計測中は本番サービスを止め、終わったら戻す）
-uv run localbench weights=gemma4_26b_a4b_it_mxfp4 accel=gemma4_production bench=speed
+uv run localbench weights=gemma4_26b_a4b_it_mxfp4 server=gemma4_26b_a4b_it/llamacpp_mxfp4_np16 bench=speed
 
 # emma で: 複数の構成をまとめて測る（Hydra の multirun）
-uv run localbench -m weights=gemma4_26b_a4b_it_ud_q4_k_xl,gemma4_26b_a4b_it_ud_iq4_xs accel=baseline_gpu0
+uv run localbench -m weights=gemma4_26b_a4b_it_ud_q4_k_xl,gemma4_26b_a4b_it_ud_iq4_xs server=generic/baseline_gpu0
 
 # どこでも: results/ から下の一覧表を作り直す
 uv run localbench-report
@@ -45,6 +45,21 @@ uv run localbench-report
 
 まだ計測していない。
 
+### 推論サーバ設定
+
+モデルごとに調整した推論サーバの起動設定。設定名から conf/server/ の設定ファイルへ飛べる。試して不採用になった手法も、経緯を残すために載せている。
+
+| 推論サーバ設定 | 状態 | エンジン | 対象の重み | 主な起動オプション | 決定日 | 経緯 |
+|---|---|---|---|---|---|---|
+| [llama.cpp MXFP4・16並列・KV q4_0](conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_np16.yaml) | 本番 | `llamacpp-20261207` | `gemma4-26b-a4b-it-mxfp4` | `--n-gpu-layers 999 --flash-attn on --parallel 16 --kv-unified --ctx-size 81920 --cache-type-k q4_0 --cache-type-v q4_0 --cache-reuse 256 --reasoning off` | 2026-12-07 | UD-IQ4_XS・8並列・KV q8_0 から移行。paperapp の40件ベンチが 28.1〜29.7秒 → 18.8〜19.9秒（約1.5倍）、 accuracy-set-v1 は 447/460（critical 4）。ワーカー側も同時実行16へ変更した。 [報告書](https://github.com/marutyan/paperapp/blob/main/evals/gemma4-opt-20261207/report.md) |
+| [llama.cpp UD-IQ4_XS・8並列・KV q4_0・MTP 2トークン](conf/server/gemma4_26b_a4b_it/llamacpp_iq4xs_np8_q4_mtp2.yaml) | 候補 | `llamacpp-20261207` | `gemma4-26b-a4b-it-ud-iq4_xs` | `--n-gpu-layers 999 --flash-attn on --parallel 8 --kv-unified --ctx-size 81920 --cache-type-k q4_0 --cache-type-v q4_0 --cache-reuse 256 --reasoning off --spec-type draft-mtp --model-draft mtp-gemma-4-26B-A4B-it-Q8_0.gguf --spec-draft-n-max 2` | 2026-12-07 | p50 4.77〜5.12秒で最短だが、40件ベンチは 22.3〜22.8秒で本番設定に及ばず次点。accuracy-set-v1 は 447/460（critical 4）。 MXFP4 と MTP の組み合わせは VRAM 不足で起動しなかった。 [報告書](https://github.com/marutyan/paperapp/blob/main/evals/gemma4-opt-20261207/report.md) |
+| [llama.cpp UD-IQ4_XS・8並列・KV q8_0（旧本番）](conf/server/gemma4_26b_a4b_it/llamacpp_iq4xs_np8_q8.yaml) | 旧本番 | `llamacpp-20261207` | `gemma4-26b-a4b-it-ud-iq4_xs` | `--n-gpu-layers 999 --flash-attn on --parallel 8 --kv-unified --ctx-size 98304 --cache-type-k q8_0 --cache-type-v q8_0 --reasoning off` | 2026-11-14 | 2026-12-07 の報告書の newbin-base。40件ベンチ 28.1秒、accuracy-set-v1 は 445/460 相当（critical 4）。 [報告書](https://github.com/marutyan/paperapp/blob/main/evals/gemma4-opt-20261207/report.md) |
+| [PolyStrata UD-IQ4_XS・MTP・KV int8](conf/server/gemma4_26b_a4b_it/polystrata_iq4xs.yaml) | 不採用 | `polystrata` | `gemma4-26b-a4b-it-ud-iq4_xs` | `--config strata-gemma4-iq4xs.json --kv int8 --batch 8` | 2026-12-07 | 単発は 70.8秒・142.9 tok/s・38/40 成功（文法制約が無く JSON が崩れる）。同時実行4では rms_norm: invalid argument でクラッシュを繰り返し完走できなかった。 [報告書](https://github.com/marutyan/paperapp/blob/main/evals/gemma4-opt-20261207/report.md) |
+| [基準（5080 1枚、高速化なし）](conf/server/generic/baseline_gpu0.yaml) | 基準 | `llamacpp-20261207` | どれでも | `--n-gpu-layers 999 --flash-attn on --ctx-size 36864 --parallel 4 --kv-unified` | 2026-12-19 | LocalBench で比較の基準として置いた設定。 — |
+| [2枚に層を分割（5080 + RTX 8000）](conf/server/generic/two_gpu_layer_split.yaml) | 基準 | `llamacpp-master` | どれでも | `--n-gpu-layers 999 --flash-attn on --ctx-size 36864 --parallel 4 --kv-unified --split-mode layer --tensor-split 16,48` | 2026-12-19 | 未計測。48GB の RTX 8000 を足して大きいモデルを GPU に載せる構成の基準。 — |
+| [llama.cpp MoE 42層を CPU・8並列](conf/server/qwen38_flash_next/llamacpp_ncmoe42_np8.yaml) | 旧本番 | `llamacpp-next` | `qwen38-flash-next-ud-iq4_xs` | `--n-gpu-layers 99 --n-cpu-moe 42 --fit off --ctx-size 8192 --parallel 8 --batch-size 2048 --ubatch-size 2048 --flash-attn on` | 2026-09-04 | 生成はメモリ帯域が律速で約 24 tok/s。同時実行 1→4 本で 1.49 倍、スレッド増は逆効果。 文脈を 8192 に削って空いた VRAM へ MoE 層を移し +5%。 [報告書](https://github.com/marutyan/paperapp/blob/main/CONTEXT.md) |
+| [YASAKANI compact-12gb・先読み(DFlash2)あり](conf/server/qwen4_35b_a3b/yasakani_compact_12gb.yaml) | 不採用 | `yasakani-v0.7.0` | `qwen4-35b-a3b-yasakani-compact-12gb` | `--max-ctx 65536 --draft on --ple-mode q4_pinned` | 2026-12-07 | 制約なしの単発生成は 422.0 tok/s と速いが、json_schema 制約時は Python 側の文法マスク計算で CPU 97.9% となり 実効 76.6 tok/s。並列は 1 固定で、40件ベンチは 381.1秒（約13倍遅い）。accuracy-set-v1 は 429/460（critical 11）。 16GB 向けの balanced-16gb-v2 は RTX 5080 で OOM。 emma:/home/emma/PrivateDev/paperapp/evals/yasakani-20261207/report.md（未 commit） |
+
 ### 重みの一覧
 
 | 重み ID | 元モデル | 配布元 | 量子化 | サイズ | 置き場 | タグ | sha256 |
@@ -53,6 +68,7 @@ uv run localbench-report
 | `gemma4-26b-a4b-it-ud-iq4_xs` | Gemma 4 26B-A4B-it | [unsloth/gemma-4-26B-A4B-it-GGUF](https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF) | UD-IQ4_XS | 13.6 GB | ローカル | — | `babd1e389d38` |
 | `gemma4-26b-a4b-it-ud-q4_k_xl` | Gemma 4 26B-A4B-it | [unsloth/gemma-4-26B-A4B-it-GGUF](https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF) | UD-Q4_K_XL | 17.0 GB | ローカル | — | `ef728c8e0c33` |
 | `qwen38-flash-next-ud-iq4_xs` | Qwen3.8-Flash-Next | [unsloth/Qwen3.8-Flash-Next-GGUF](https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF) | UD-IQ4_XS | 93.6 GB | ローカル | — | 未確認 |
+| `qwen4-35b-a3b-yasakani-compact-12gb` | Qwen4-35B-A3B | [yasakani-dev/Qwen4-35B-A3B-YASAKANI](https://huggingface.co/yasakani-dev/Qwen4-35B-A3B-YASAKANI) | YASAKANI 12GB v2 | 11.6 GB | ローカル | — | 未確認 |
 
 ### 公称ベンチ（元モデル）
 
@@ -60,12 +76,14 @@ uv run localbench-report
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Gemma 4 26B-A4B-it | 25.2B / 3.8B | 256K | apache-2.0 | 77.1 | 82.3 | 8.7 | 82.6 | 88.3 | 68.2 | 1718 | — | — | — | — | — | [カード](https://huggingface.co/google/gemma-4-26B-A4B-it) (2026-12-19) |
 | Qwen3.8-Flash-Next | 125B / 6B | 256K | qwen-community-1.0 | 91.9 | 91.7 | 35.9 | — | — | — | — | 62.5 | 81.0 | 58.7 | 81.3 | 73.5 | [カード](https://huggingface.co/Qwen/Qwen3.8-Flash-Next) (2026-12-19) |
+| Qwen4-35B-A3B | 35B / 3B | 1024K | apache-2.0 | — | — | — | — | — | — | — | — | — | — | — | — | [カード](https://huggingface.co/Qwen/Qwen4-35B-A3B) (2026-12-19) |
 
 - Gemma 4 26B-A4B-it の hle: HLE no tools の値
 - Qwen3.8-Flash-Next の hle: GPT-4o で採点。ツールの有無はカードに記載なし
 - Qwen3.8-Flash-Next の swe_bench_pro: Claude Code ハーネス
 - Qwen3.8-Flash-Next の swe_bench_multilingual: mini-SWE-agent ハーネス
 - Qwen3.8-Flash-Next の deepswe_1_1: Claude Code と mini-SWE-agent の高い方
+- Qwen4-35B-A3B の scores: ベンチ値はカードに画像（score.png）でしか載っていないため未転記
 
 <details><summary>速度の詳細</summary>
 

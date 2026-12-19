@@ -1,0 +1,9 @@
+# 外部の推論エンジン PolyStrata（strata-poly + serve/server.py）。LocalBench からの起動は未実装（記録のみ）。
+id: polystrata
+kind: strata-poly
+binary: /home/emma/PrivateDev/polystrata
+source_dir: /home/emma/PrivateDev/polystrata
+env: {}
+host: 127.0.0.1
+port: 0
+startup_timeout_s: 600

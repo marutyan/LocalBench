@@ -1,0 +1,10 @@
+# 外部の独自推論エンジン YASAKANI（https://github.com/yasakani-dev/yasakani）v0.7.0。emma では sm_120a 専用にソースビルドしてある。
+# LocalBench からの起動は未実装（kind が llamacpp 以外のエンジンは記録のみ）。
+id: yasakani-v0.7.0
+kind: yasakani
+binary: /home/emma/PrivateDev/yasakani/.venv/bin/yasakani
+source_dir: /home/emma/PrivateDev/yasakani
+env: {}
+host: 127.0.0.1
+port: 0
+startup_timeout_s: 600

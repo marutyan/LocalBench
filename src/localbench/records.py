@@ -17,7 +17,8 @@ class RunRecord:
     weights_id: str
     base_model_id: str
     engine_id: str
-    accel_id: str
+    # 推論サーバ設定（conf/server/ の id）。エンジンと起動オプションの組
+    server_id: str
     bench_id: str
     host_id: str
     # 本番サービスを止めて測ったか。false の結果は他の負荷が混ざった参考値

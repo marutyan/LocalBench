@@ -12,7 +12,7 @@ from omegaconf import OmegaConf
 
 from localbench.records import load_records
 from localbench.report import tables
-from localbench.report.catalog import load_base_models, load_weights
+from localbench.report.catalog import load_base_models, load_servers, load_weights
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 # README の中で自動生成する範囲。この2行の間は手で編集しない
@@ -26,6 +26,8 @@ def render(repo_root: Path) -> str:
     report_cfg = OmegaConf.to_container(OmegaConf.load(conf_dir / "report.yaml"), resolve=True)
     base_models = load_base_models(conf_dir)
     weights = load_weights(conf_dir)
+    weights_by_id = {w.id: w for w in weights}
+    servers = load_servers(conf_dir)
     rows = tables.group_by_config(load_records(repo_root / "results"))
     head = report_cfg["headline_speed"]
     sections = [
@@ -34,9 +36,16 @@ def render(repo_root: Path) -> str:
         f"速度の列は入力 {head['input_tokens']} トークン・同時実行 {head['concurrency']} の中央値。"
         "公称の列は量子化前の元モデルについて配布元が発表した値で、ここで測った値ではない。",
         "",
-        tables.leaderboard(rows, {w.id: w for w in weights}, base_models, report_cfg)
+        tables.leaderboard(rows, weights_by_id, {s.id: s for s in servers}, base_models, report_cfg)
         if rows
         else "まだ計測していない。",
+        "",
+        "### 推論サーバ設定",
+        "",
+        "モデルごとに調整した推論サーバの起動設定。設定名から conf/server/ の設定ファイルへ飛べる。"
+        "試して不採用になった手法も、経緯を残すために載せている。",
+        "",
+        tables.servers_table(servers, weights_by_id),
         "",
         "### 重みの一覧",
         "",

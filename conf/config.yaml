@@ -1,10 +1,10 @@
-# 1回の実行を「どこで(host)・どの重みを(weights)・どのエンジンで(engine)・どの設定で(accel)・何を測るか(bench)」の組で決める。
-# 例: uv run localbench weights=gemma4_26b_a4b_it_mxfp4 accel=gemma4_production bench=speed
+# 1回の実行を「どこで(host)・どの重みを(weights)・どの推論サーバ設定で(server)・何を測るか(bench)」の組で決める。
+# 推論サーバ設定は conf/server/<元モデル>/<手法>.yaml にあり、使うエンジン（llama.cpp のビルドなど）も含む。
+# 例: uv run localbench weights=gemma4_26b_a4b_it_mxfp4 server=gemma4_26b_a4b_it/llamacpp_mxfp4_np16 bench=speed
 defaults:
   - host: emma
   - weights: gemma4_26b_a4b_it_mxfp4
-  - engine: llamacpp_20261207
-  - accel: baseline_gpu0
+  - server: gemma4_26b_a4b_it/llamacpp_mxfp4_np16
   - bench: speed
   - _self_
 

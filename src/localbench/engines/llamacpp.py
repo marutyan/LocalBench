@@ -40,24 +40,24 @@ def free_port(host: str) -> int:
         return sock.getsockname()[1]
 
 
-# 設定から llama-server を起動し、/health が 200 を返すまで待つ。読み込み時間とピークRSSも記録する。
+# 推論サーバ設定（エンジン + 起動オプション）から llama-server を起動し、/health が 200 を返すまで待つ。
+# 読み込み時間とピークRSSも記録する。
 class LlamaCppServer:
     def __init__(
         self,
-        engine_cfg: Mapping[str, Any],
-        accel_cfg: Mapping[str, Any],
+        server_cfg: Mapping[str, Any],
         model_path: str,
         log_path: Path,
     ) -> None:
-        self._engine = engine_cfg
-        self._accel = accel_cfg
+        self._server = server_cfg
+        self._engine = server_cfg["engine"]
         self._model_path = model_path
         self._log_path = log_path
         self._process: subprocess.Popen | None = None
         self._stats: dict[str, Any] = {}
         # port が 0 なら空いているポートを選ぶ
-        self._port = int(engine_cfg["port"]) or free_port(engine_cfg["host"])
-        self.base_url = f"http://{engine_cfg['host']}:{self._port}"
+        self._port = int(self._engine["port"]) or free_port(self._engine["host"])
+        self.base_url = f"http://{self._engine['host']}:{self._port}"
 
     def command(self) -> list[str]:
         return build_command(
@@ -65,7 +65,7 @@ class LlamaCppServer:
             self._model_path,
             self._engine["host"],
             self._port,
-            self._accel["args"],
+            self._server["args"],
         )
 
     def start(self) -> None:
@@ -74,7 +74,7 @@ class LlamaCppServer:
             **{k: str(v) for k, v in self._engine.get("env", {}).items()},
             # nvidia-smi と同じ番号でGPUを選ぶ
             "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
-            "CUDA_VISIBLE_DEVICES": str(self._accel["cuda_visible_devices"]),
+            "CUDA_VISIBLE_DEVICES": str(self._server["cuda_visible_devices"]),
         }
         command = self.command()
         self._stats["command"] = command

@@ -6,7 +6,7 @@ import pytest
 
 from localbench.records import RunRecord
 from localbench.report import tables
-from localbench.report.catalog import load_base_models, load_weights
+from localbench.report.catalog import load_base_models, load_servers, load_weights
 from localbench.report.cli import END_MARKER, START_MARKER, replace_between_markers
 
 CONF = Path(__file__).resolve().parents[1] / "conf"
@@ -25,7 +25,7 @@ def _record(weights_id, bench, metrics, created_at="2026-12-19T00:00:00+09:00", 
         weights_id=weights_id,
         base_model_id="",
         engine_id="eng",
-        accel_id="acc",
+        server_id="srv",
         bench_id=bench,
         host_id="emma",
         production_paused=True,
@@ -83,7 +83,7 @@ def test_leaderboard_orders_by_decode_when_no_composite_and_shows_published():
             _record("qwen38-flash-next-ud-iq4_xs", "speed", _speed(25.0)),
         ]
     )
-    text = tables.leaderboard(rows, weights, bases, REPORT_CFG)
+    text = tables.leaderboard(rows, weights, {}, bases, REPORT_CFG)
     lines = text.splitlines()
     assert "Gemma 4 26B-A4B-it" in lines[2] and "77.1" in lines[2]
     assert "Qwen3.8-Flash-Next" in lines[3] and "91.9" in lines[3]
@@ -95,3 +95,22 @@ def test_replace_between_markers_keeps_surrounding_text_and_rejects_missing_mark
     assert out == f"前\n{START_MARKER}\n新しい表\n{END_MARKER}\n後\n"
     with pytest.raises(ValueError):
         replace_between_markers("目印なし", "表")
+
+
+def test_servers_link_to_their_config_files_and_resolve_engines():
+    servers = {s.id: s for s in load_servers(CONF)}
+    prod = servers["gemma4-llamacpp-mxfp4-np16"]
+    assert prod.status == "production"
+    assert prod.engine_id == "llamacpp-20261207"
+    assert (CONF.parent / prod.rel_path).is_file()
+    weights = {w.id: w for w in load_weights(CONF)}
+    text = tables.servers_table(list(servers.values()), weights)
+    assert f"]({prod.rel_path})" in text
+    # 不採用の手法も経緯とともに残る
+    assert "| 不採用 |" in text
+
+
+def test_every_server_targets_existing_weights():
+    weight_ids = {w.id for w in load_weights(CONF)}
+    for server in load_servers(CONF):
+        assert set(server.for_weights or []) <= weight_ids, server.id

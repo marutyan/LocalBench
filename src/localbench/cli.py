@@ -1,7 +1,8 @@
 """1回の計測を実行する入口。本番停止 → エンジン起動 → ベンチ → 記録保存、の順に進める。
 
-例: uv run localbench weights=gemma4_26b_a4b_it_mxfp4 accel=gemma4_production bench=speed
-複数条件は Hydra の multirun で流す: uv run localbench -m accel=baseline_gpu0,gemma4_production
+例: uv run localbench weights=gemma4_26b_a4b_it_mxfp4 server=gemma4_26b_a4b_it/llamacpp_mxfp4_np16 bench=speed
+複数条件は Hydra の multirun で流す:
+  uv run localbench -m server=generic/baseline_gpu0,gemma4_26b_a4b_it/llamacpp_mxfp4_np16
 """
 
 from __future__ import annotations
@@ -33,7 +34,7 @@ def _raise_on_signal(signum: int, frame: object) -> None:
 
 
 def _run_id(cfg: DictConfig, now: datetime) -> str:
-    parts = [now.strftime("%Y%m%dT%H%M%S"), cfg.weights.id, cfg.engine.id, cfg.accel.id]
+    parts = [now.strftime("%Y%m%dT%H%M%S"), cfg.weights.id, cfg.server.id]
     return "__".join(parts)
 
 
@@ -44,7 +45,15 @@ def _check_gpus_free(cuda_visible_devices: str) -> None:
         raise RuntimeError("計測に使うGPUが使用中: " + "; ".join(busy))
 
 
+def _check_server_fits_weights(cfg: DictConfig) -> None:
+    """推論サーバ設定が対象とする重みかを確かめる。別のモデル向けに調整した設定で測るのを防ぐ。"""
+    allowed = cfg.server.for_weights
+    if allowed is not None and cfg.weights.id not in allowed:
+        raise ValueError(f"推論サーバ設定 {cfg.server.id} は {list(allowed)} 向けで、{cfg.weights.id} には使えない")
+
+
 def run(cfg: DictConfig) -> RunRecord:
+    _check_server_fits_weights(cfg)
     now = datetime.now().astimezone()
     output_dir = Path(HydraConfig.get().runtime.output_dir)
     record = RunRecord(
@@ -53,8 +62,8 @@ def run(cfg: DictConfig) -> RunRecord:
         status="failed",
         weights_id=cfg.weights.id,
         base_model_id=cfg.weights.base_model.id,
-        engine_id=cfg.engine.id,
-        accel_id=cfg.accel.id,
+        engine_id=cfg.server.engine.id,
+        server_id=cfg.server.id,
         bench_id=cfg.bench.id,
         host_id=cfg.host.id,
         production_paused=bool(cfg.pause_production),
@@ -62,15 +71,15 @@ def run(cfg: DictConfig) -> RunRecord:
     )
     record.environment = {
         "gpus": hostinfo.gpu_inventory(),
-        "engine_commit": hostinfo.git_commit(cfg.engine.source_dir),
+        "engine_commit": hostinfo.git_commit(cfg.server.engine.source_dir),
         "localbench_commit": hostinfo.git_commit(_REPO_ROOT),
     }
-    server_args = OmegaConf.to_container(cfg.accel.args, resolve=True)
+    server_args = OmegaConf.to_container(cfg.server.args, resolve=True)
     pause = ProductionPause(cfg.host.production_services) if cfg.pause_production else contextlib.nullcontext()
-    server = build_server(cfg.engine, cfg.accel, cfg.weights.path, output_dir / "llama-server.log")
+    server = build_server(cfg.server, cfg.weights.path, output_dir / "llama-server.log")
     try:
         with pause:
-            _check_gpus_free(str(cfg.accel.cuda_visible_devices))
+            _check_gpus_free(str(cfg.server.cuda_visible_devices))
             try:
                 server.start()
                 record.metrics = build_bench(cfg.bench, server_args).run(server.base_url)

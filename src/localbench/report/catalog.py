@@ -58,3 +58,53 @@ def load_weights(conf_dir: Path) -> list[WeightsInfo]:
             )
         )
     return weights
+
+
+# README に出す推論サーバ設定の情報。conf/server/<元モデル>/<手法>.yaml の1ファイルに対応する
+@dataclass(frozen=True)
+class ServerInfo:
+    id: str
+    name: str
+    status: str
+    engine_id: str
+    engine_kind: str
+    for_weights: list[str] | None
+    args: dict[str, Any]
+    # リポジトリの根からの相対パス。README からこのファイルへリンクする
+    rel_path: str
+    decided_on: str | None
+    report: str | None
+    summary: str | None
+
+
+def _engine_file(server_yaml: dict[str, Any]) -> str:
+    # 推論サーバ設定は defaults の "/engine@engine: <ファイル名>" でエンジンを指す
+    for entry in server_yaml.get("defaults", []):
+        if isinstance(entry, dict) and "/engine@engine" in entry:
+            return entry["/engine@engine"]
+    raise ValueError(f"エンジンの指定が無い: {server_yaml.get('id')}")
+
+
+def load_servers(conf_dir: Path) -> list[ServerInfo]:
+    """conf/server/ 以下の推論サーバ設定をすべて読み、エンジンの id と種類を解決して返す。"""
+    servers = []
+    for path in sorted((conf_dir / "server").glob("*/*.yaml")):
+        data = OmegaConf.to_container(OmegaConf.load(path), resolve=True)
+        engine = OmegaConf.load(conf_dir / "engine" / f"{_engine_file(data)}.yaml")
+        provenance = data.get("provenance") or {}
+        servers.append(
+            ServerInfo(
+                id=data["id"],
+                name=data["name"],
+                status=data["status"],
+                engine_id=engine["id"],
+                engine_kind=engine["kind"],
+                for_weights=data.get("for_weights"),
+                args=data.get("args") or {},
+                rel_path=str(path.relative_to(conf_dir.parent)),
+                decided_on=str(provenance["decided_on"]) if provenance.get("decided_on") else None,
+                report=provenance.get("report"),
+                summary=provenance.get("summary"),
+            )
+        )
+    return servers

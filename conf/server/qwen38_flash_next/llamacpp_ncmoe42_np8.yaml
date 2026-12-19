@@ -1,0 +1,24 @@
+# 2026-09 の paperapp 本番設定（~/start-llama-server.sh）。88GB の重みのうち MoE 層の多くを CPU 側の RAM に置く。
+defaults:
+  - /engine@engine: llamacpp_next
+
+id: qwen38-llamacpp-ncmoe42-np8
+name: llama.cpp MoE 42層を CPU・8並列
+status: retired
+for_weights: [qwen38-flash-next-ud-iq4_xs]
+cuda_visible_devices: "0"
+args:
+  n-gpu-layers: 99
+  n-cpu-moe: 42
+  fit: "off"
+  ctx-size: 8192
+  parallel: 8
+  batch-size: 2048
+  ubatch-size: 2048
+  flash-attn: "on"
+provenance:
+  decided_on: 2026-09-04
+  report: https://github.com/marutyan/paperapp/blob/main/CONTEXT.md
+  summary: >-
+    生成はメモリ帯域が律速で約 24 tok/s。同時実行 1→4 本で 1.49 倍、スレッド増は逆効果。
+    文脈を 8192 に削って空いた VRAM へ MoE 層を移し +5%。

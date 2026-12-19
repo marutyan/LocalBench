@@ -1,0 +1,10 @@
+# 2026-09 時点の paperapp 用 llama.cpp ビルド（~/start-llama-server.sh が使う）。RTX 5080 (sm_120) 専用。
+id: llamacpp-next
+kind: llamacpp
+binary: /home/emma/PrivateDev/llamacpp-next/llama.cpp/build/bin/llama-server
+source_dir: /home/emma/PrivateDev/llamacpp-next/llama.cpp
+env: {}
+host: 127.0.0.1
+# 0 は起動時に空いているポートを自動で選ぶ
+port: 0
+startup_timeout_s: 600

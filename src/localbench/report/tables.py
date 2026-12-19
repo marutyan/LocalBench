@@ -2,39 +2,44 @@
 
 from __future__ import annotations
 
+import re
+
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 from localbench.records import RunRecord
-from localbench.report.catalog import WeightsInfo
+from localbench.report.catalog import ServerInfo, WeightsInfo
 
 _NA = "—"
 _LOCATION_LABEL = {"local": "ローカル", "gdrive": "GDrive"}
+# 推論サーバ設定の状態の表示名
+_STATUS_LABEL = {
+    "production": "本番",
+    "candidate": "候補",
+    "retired": "旧本番",
+    "rejected": "不採用",
+    "baseline": "基準",
+}
 # 用途・コードの採点ベンチ。metrics["score"]（0〜100）を総合の材料にする
 _SCORE_BENCHES = ("code", "paperapp", "paperbot")
 
 
-# 表の1行にあたる構成（重み × エンジン × 高速化設定）と、そのベンチごとの最新の成功記録
+# 表の1行にあたる構成（重み × 推論サーバ設定）と、そのベンチごとの最新の成功記録
 @dataclass
 class ConfigRow:
     weights_id: str
-    engine_id: str
-    accel_id: str
+    server_id: str
     latest: dict[str, RunRecord] = field(default_factory=dict)
-
-    @property
-    def label(self) -> str:
-        return f"{self.engine_id} / {self.accel_id}"
 
 
 def group_by_config(records: Sequence[RunRecord]) -> list[ConfigRow]:
     """成功した記録を構成ごとにまとめ、ベンチごとに最も新しい記録だけを残す。"""
-    rows: dict[tuple[str, str, str], ConfigRow] = {}
+    rows: dict[tuple[str, str], ConfigRow] = {}
     for record in records:
         if record.status != "ok":
             continue
-        key = (record.weights_id, record.engine_id, record.accel_id)
+        key = (record.weights_id, record.server_id)
         row = rows.setdefault(key, ConfigRow(*key))
         current = row.latest.get(record.bench_id)
         if current is None or record.created_at > current.created_at:
@@ -85,9 +90,17 @@ def _model_cell(info: WeightsInfo | None, base: Mapping[str, Any] | None, weight
     return f"{cell} {tags}".strip()
 
 
+def _server_cell(server: ServerInfo | None, server_id: str) -> str:
+    # README からその設定ファイルへ飛べるようにリンクにする
+    if server is None:
+        return f"`{server_id}`"
+    return f"[{server.name}]({server.rel_path})（{_STATUS_LABEL.get(server.status, server.status)}）"
+
+
 def leaderboard(
     rows: Sequence[ConfigRow],
     weights: Mapping[str, WeightsInfo],
+    servers: Mapping[str, ServerInfo],
     base_models: Mapping[str, Mapping[str, Any]],
     report_cfg: Mapping[str, Any],
 ) -> str:
@@ -101,7 +114,7 @@ def leaderboard(
     entries.sort(key=lambda e: (e[0] is None, -(e[0] or 0), -(e[1].get("decode_tps") or 0)))
 
     header = (
-        ["#", "モデル", "量子化", "サイズ", "置き場", "構成", "総合"]
+        ["#", "モデル", "量子化", "サイズ", "置き場", "推論サーバ", "総合"]
         + list(_SCORE_BENCHES)
         + ["prefill tok/s", "decode tok/s", "最初のトークン (s)"]
         + [f"公称 {c['label']}" for c in pub_cols]
@@ -117,7 +130,7 @@ def leaderboard(
             info.quant if info else _NA,
             f"{info.size_gb:.1f} GB" if info else _NA,
             _LOCATION_LABEL.get(info.location, info.location) if info else _NA,
-            row.label,
+            _server_cell(servers.get(row.server_id), row.server_id),
             _fmt(composite),
             *[_fmt(_score(row, b)) for b in _SCORE_BENCHES],
             _fmt(point.get("prefill_tps")),
@@ -160,7 +173,7 @@ def published_table(base_models: Mapping[str, Mapping[str, Any]]) -> str:
     for base in base_models.values():
         pub = base.get("published", {})
         scores = pub.get("scores", {})
-        params = f"{base['params_total_b']}B / {base['params_active_b']}B"
+        params = f"{_fmt(base.get('params_total_b'))}B / {_fmt(base.get('params_active_b'))}B"
         source = f"[カード]({pub['source']}) ({pub['checked_on']})" if pub else _NA
         cells = [base["name"], params, f"{base['context_k']}K", base["license"]]
         cells += [_fmt(scores.get(k)) for k in keys] + [source]
@@ -177,7 +190,7 @@ def speed_details(rows: Sequence[ConfigRow]) -> str:
         if record is None:
             continue
         lines = [
-            f"**`{row.weights_id}` / {row.label}**（{record.created_at}）",
+            f"**`{row.weights_id}` / `{row.server_id}`**（{record.created_at}）",
             "",
             "| 入力トークン | 同時実行 | prefill tok/s | decode tok/s | 最初のトークン (s) | 合計出力 tok/s |",
             "|---|---|---|---|---|---|",
@@ -198,7 +211,7 @@ def speed_details(rows: Sequence[ConfigRow]) -> str:
 def config_details(rows: Sequence[ConfigRow]) -> str:
     """構成ごとの起動オプション、エンジンの commit、読み込み時間とメモリ。"""
     lines = [
-        "| 重み | 構成 | エンジン commit | 読み込み (s) | VRAM 使用 (MiB) | ピーク RSS (MiB) "
+        "| 重み | 推論サーバ | エンジン commit | 読み込み (s) | VRAM 使用 (MiB) | ピーク RSS (MiB) "
         "| 本番停止 | 起動オプション |",
         "|---|---|---|---|---|---|---|---|",
     ]
@@ -208,8 +221,47 @@ def config_details(rows: Sequence[ConfigRow]) -> str:
         vram = ", ".join(f"GPU{k}: {v}" for k, v in stats.get("gpu_memory_used_mib_after_load", {}).items())
         args = " ".join(stats.get("command", [])[1:])
         lines.append(
-            f"| `{row.weights_id}` | {row.label} | `{record.environment.get('engine_commit')}` | "
+            f"| `{row.weights_id}` | `{row.server_id}` | `{record.environment.get('engine_commit')}` | "
             f"{_fmt(stats.get('load_s'))} | {vram or _NA} | {_fmt(stats.get('peak_rss_mib'))} | "
             f"{'はい' if record.production_paused else 'いいえ'} | `{args}` |"
+        )
+    return "\n".join(lines)
+
+
+def _args_summary(args: Mapping[str, Any]) -> str:
+    # 長いパスはファイル名だけにして、表の幅を抑える
+    parts = []
+    for key, value in args.items():
+        if value is None or value is False:
+            continue
+        if value is True:
+            parts.append(f"--{key}")
+        else:
+            text = str(value)
+            parts.append(f"--{key} {text.rsplit('/', 1)[-1] if '/' in text else text}")
+    return " ".join(parts)
+
+
+def _report_link(report: str | None) -> str:
+    if not report:
+        return _NA
+    return f"[報告書]({report})" if report.startswith("http") else report
+
+
+def servers_table(servers: Sequence[ServerInfo], weights: Mapping[str, WeightsInfo]) -> str:
+    """推論サーバ設定の一覧。手法ごとに1行で、試して不採用になった設定も経緯とともに残す。"""
+    order = list(_STATUS_LABEL)
+    lines = [
+        "| 推論サーバ設定 | 状態 | エンジン | 対象の重み | 主な起動オプション | 決定日 | 経緯 |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for server in sorted(servers, key=lambda s: (s.rel_path.split("/")[2], order.index(s.status), s.id)):
+        targets = ", ".join(f"`{w}`" for w in server.for_weights) if server.for_weights else "どれでも"
+        # YAML の折り返しで日本語の句読点の後に入る空白を取り除く
+        summary = re.sub(r"(?<=[、。）])\s+", "", " ".join((server.summary or "").split()))
+        lines.append(
+            f"| [{server.name}]({server.rel_path}) | {_STATUS_LABEL.get(server.status, server.status)} | "
+            f"`{server.engine_id}` | {targets} | `{_args_summary(server.args)}` | {server.decided_on or _NA} | "
+            f"{summary} {_report_link(server.report)} |"
         )
     return "\n".join(lines)

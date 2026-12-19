@@ -1,0 +1,22 @@
+# 2026-12-07 の最適化より前の本番設定。比較の基準として残す。
+defaults:
+  - /engine@engine: llamacpp_20261207
+
+id: gemma4-llamacpp-iq4xs-np8-q8
+name: llama.cpp UD-IQ4_XS・8並列・KV q8_0（旧本番）
+status: retired
+for_weights: [gemma4-26b-a4b-it-ud-iq4_xs]
+cuda_visible_devices: "0"
+args:
+  n-gpu-layers: 999
+  flash-attn: "on"
+  parallel: 8
+  kv-unified: true
+  ctx-size: 98304
+  cache-type-k: q8_0
+  cache-type-v: q8_0
+  reasoning: "off"
+provenance:
+  decided_on: 2026-11-14
+  report: https://github.com/marutyan/paperapp/blob/main/evals/gemma4-opt-20261207/report.md
+  summary: 2026-12-07 の報告書の newbin-base。40件ベンチ 28.1秒、accuracy-set-v1 は 445/460 相当（critical 4）。

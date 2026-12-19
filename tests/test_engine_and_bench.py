@@ -43,3 +43,16 @@ def test_plan_points_per_slot_limit_without_unified_kv():
 def test_plan_points_concurrency_above_parallel_is_skipped():
     plan = _plan(ctx=65536, parallel=1, unified=True)
     assert plan[(4096, 4)] is not None
+
+
+def test_server_profile_must_target_the_selected_weights():
+    import pytest
+    from omegaconf import OmegaConf
+
+    from localbench.cli import _check_server_fits_weights
+
+    cfg = OmegaConf.create({"weights": {"id": "a"}, "server": {"id": "s", "for_weights": ["b"]}})
+    with pytest.raises(ValueError):
+        _check_server_fits_weights(cfg)
+    cfg.server.for_weights = None
+    _check_server_fits_weights(cfg)
