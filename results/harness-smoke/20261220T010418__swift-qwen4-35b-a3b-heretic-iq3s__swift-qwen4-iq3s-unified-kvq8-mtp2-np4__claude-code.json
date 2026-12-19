@@ -1,0 +1,218 @@
+{
+  "run_id": "20261220T010418__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-unified-kvq8-mtp2-np4__claude-code",
+  "created_at": "2026-12-20T01:04:18+09:00",
+  "status": "ok",
+  "weights_id": "swift-qwen4-35b-a3b-heretic-iq3s",
+  "base_model_id": "qwen4-35b-a3b",
+  "engine_id": "llamacpp-20261219",
+  "server_id": "swift-qwen4-iq3s-unified-kvq8-mtp2-np4",
+  "bench_id": "harness-smoke",
+  "host_id": "emma",
+  "production_paused": true,
+  "environment": {
+    "engine_commit": "075e6c7",
+    "localbench_commit": "489f59f",
+    "harness_version": "2.1.353"
+  },
+  "engine_stats": {
+    "command": [
+      "/home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server",
+      "--model",
+      "/mnt/models/swift-qwen4-35b-a3b-heretic-iq3s/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "39245",
+      "--no-webui",
+      "--n-gpu-layers",
+      "999",
+      "--flash-attn",
+      "on",
+      "--cache-reuse",
+      "256",
+      "--jinja",
+      "--alias",
+      "local",
+      "--fit",
+      "off",
+      "--parallel",
+      "4",
+      "--kv-unified",
+      "--ctx-size",
+      "81920",
+      "--cache-type-k",
+      "q8_0",
+      "--cache-type-v",
+      "q8_0",
+      "--split-mode",
+      "layer",
+      "--tensor-split",
+      "16,32",
+      "--spec-type",
+      "draft-mtp",
+      "--model-draft",
+      "/mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/mtp-Qwen4-35B-A3B-Q8_0.gguf",
+      "--spec-draft-n-max",
+      "2",
+      "--n-gpu-layers-draft",
+      "999"
+    ],
+    "load_s": 8.13,
+    "gpu_memory_used_mib_after_load": {
+      "0": 5720,
+      "1": 13764
+    },
+    "peak_rss_mib": 16312
+  },
+  "metrics": {
+    "status": "ok",
+    "passed": 1,
+    "total": 1,
+    "pass_rate": 1.0,
+    "reason": "テストが通った",
+    "exit_code": 0,
+    "duration_s": 11.0,
+    "run_dir": "/home/emma/.local/share/localbench/harnesses/_runs/20261220T010418/claude-code"
+  },
+  "config": {
+    "host": {
+      "id": "emma",
+      "models_root": "/mnt/models",
+      "gdrive_remote": "gdrive",
+      "rclone_bin": "~/.local/bin/rclone",
+      "gpus": [
+        {
+          "index": 0,
+          "name": "RTX 5080",
+          "vram_gib": 16
+        },
+        {
+          "index": 1,
+          "name": "Quadro RTX 8000",
+          "vram_gib": 48
+        }
+      ],
+      "production_services": [
+        "actions-runner-paperbot",
+        "paperapp-worker",
+        "paperapp-translation-worker",
+        "gemma4-llm",
+        "paperapp-plamo-translate"
+      ],
+      "production_service_gpus": {
+        "paperapp-plamo-translate": [
+          "1"
+        ]
+      },
+      "harness_root": "~/.local/share/localbench/harnesses",
+      "node_version": "24.24.0",
+      "lock_file": "~/.local/share/localbench/run.lock",
+      "harbor_home": "~/.local/share/localbench/harbor/home",
+      "harbor_jobs_dir": "~/.local/share/localbench/harbor/jobs",
+      "docker_config": "/home/emma/.docker",
+      "docker_bridge_host": "172.17.0.1",
+      "code_server_port": 18181
+    },
+    "weights": {
+      "base_model": {
+        "id": "qwen4-35b-a3b",
+        "name": "Qwen4-35B-A3B",
+        "hf_repo": "Qwen/Qwen4-35B-A3B",
+        "params_total_b": 35,
+        "params_active_b": 3,
+        "context_k": 1024,
+        "license": "apache-2.0",
+        "published": {
+          "source": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+          "checked_on": "2026-12-19",
+          "scores": {},
+          "notes": {
+            "scores": "ベンチ値はカードに画像（score.png）でしか載っていないため未転記"
+          }
+        }
+      },
+      "id": "swift-qwen4-35b-a3b-heretic-iq3s",
+      "hf_repo": "OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF",
+      "files": [
+        "Swift-Qwen4-35B-A3B-Uncensored-Heretic-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+        "Swift-Qwen4-35B-A3B-Uncensored-Heretic-GSQ-RCO-IQ3_S-00002-of-00002.gguf"
+      ],
+      "quant": "GSQ-RCO-IQ3_S",
+      "size_gb": 28.1,
+      "sha256": "99bca265590f6f8ac4b1331099be876920d4d73b0e901417c88dd4e593e90b61",
+      "location": "local",
+      "tags": [
+        "非検閲",
+        "高速化派生"
+      ],
+      "path": "/mnt/models/swift-qwen4-35b-a3b-heretic-iq3s/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GSQ-RCO-IQ3_S-00001-of-00002.gguf"
+    },
+    "server": {
+      "engine": {
+        "id": "llamacpp-20261219",
+        "kind": "llamacpp",
+        "binary": "/home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server",
+        "source_dir": "/home/emma/PrivateDev/llamacpp-20261219",
+        "env": {
+          "LD_LIBRARY_PATH": "/home/emma/PrivateDev/cuda-13.0/lib64"
+        },
+        "host": "127.0.0.1",
+        "port": 0,
+        "startup_timeout_s": 600
+      },
+      "id": "swift-qwen4-iq3s-unified-kvq8-mtp2-np4",
+      "name": "Swift-Qwen4 非検閲IQ3_S・2GPU統合・4並列・KV q8_0・MTP(n=2)",
+      "status": "candidate",
+      "for_weights": [
+        "swift-qwen4-35b-a3b-heretic-iq3s"
+      ],
+      "cuda_visible_devices": "0,1",
+      "args": {
+        "n-gpu-layers": 999,
+        "flash-attn": "on",
+        "cache-reuse": 256,
+        "jinja": true,
+        "alias": "local",
+        "fit": "off",
+        "parallel": 4,
+        "kv-unified": true,
+        "ctx-size": 81920,
+        "cache-type-k": "q8_0",
+        "cache-type-v": "q8_0",
+        "split-mode": "layer",
+        "tensor-split": "16,32",
+        "spec-type": "draft-mtp",
+        "model-draft": "/mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/mtp-Qwen4-35B-A3B-Q8_0.gguf",
+        "spec-draft-n-max": 2,
+        "n-gpu-layers-draft": 999
+      },
+      "provenance": {
+        "decided_on": "2026-12-20",
+        "report": null,
+        "summary": "スイープ swift_qwen4_heretic（role=unified）で上位選定。プローブ実測 decode 150.58 tok/s / prefill 2756.04 tok/s / VRAM {'0': 5720, '1': 13764} MiB。"
+      }
+    },
+    "bench": {
+      "id": "speed",
+      "kind": "speed",
+      "input_tokens": [
+        512,
+        4096,
+        16384,
+        32768
+      ],
+      "output_tokens": 256,
+      "concurrency": [
+        1,
+        4
+      ],
+      "repeats": 3,
+      "warmup_requests": 1,
+      "request_timeout_s": 900
+    },
+    "results_dir": "results",
+    "pause_production": true
+  },
+  "error": null,
+  "harness_id": "claude-code"
+}
