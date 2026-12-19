@@ -183,9 +183,7 @@ def _resolve_weights_and_engine(
     return hcfg, wcfg, ecfg, bm_file
 
 
-def build_harness_check_command(
-    harness_ids: Sequence[str], weights_name: str, server_ref: str
-) -> list[str]:
+def build_harness_check_command(harness_ids: Sequence[str], weights_name: str, server_ref: str) -> list[str]:
     """localbench-harness check の呼び出しコマンドを組み立てる（1回のサーバ起動でまとめて確かめる）。"""
     return [
         "uv",

@@ -13,6 +13,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from localbench.codebench.tool_errors import (
+    TrajectoryToolStats,
+    count_trajectory_tool_errors,
+    resolve_tool_error_rule,
+)
 from localbench.records import RunRecord, save_record
 
 # Harbor の例外名のうち、時間切れとして集計する末尾・名称。
@@ -44,6 +49,10 @@ class TrialSummary:
     input_tokens: int | None
     output_tokens: int | None
     cache_tokens: int | None
+    has_trajectory: bool = False
+    tool_calls: int | None = None
+    tool_errors: int | None = None
+    tool_results_missing: int | None = None
 
 
 def _read_json_dict(path: Path) -> dict[str, Any]:
@@ -202,7 +211,12 @@ def _extract_trial_tokens(trial_data: Mapping[str, Any], trial_name: str) -> tup
     return totals[0], totals[1], totals[2]
 
 
-def parse_trial_result(trial_data: Mapping[str, Any], fallback_name: str) -> TrialSummary:
+def parse_trial_result(
+    trial_data: Mapping[str, Any],
+    fallback_name: str,
+    *,
+    tool_stats: TrajectoryToolStats | None = None,
+) -> TrialSummary:
     """TrialResult の dict を LocalBench の評価規則に沿って 1 試行分の要約へ変換する。"""
     trial_name = str(trial_data.get("trial_name") or fallback_name)
     task_name = str(trial_data.get("task_name") or trial_name)
@@ -230,10 +244,19 @@ def parse_trial_result(trial_data: Mapping[str, Any], fallback_name: str) -> Tri
         input_tokens=input_tokens,
         output_tokens=output_tokens,
         cache_tokens=cache_tokens,
+        has_trajectory=tool_stats is not None,
+        tool_calls=tool_stats.tool_calls if tool_stats is not None else None,
+        tool_errors=tool_stats.tool_errors if tool_stats is not None else None,
+        tool_results_missing=tool_stats.tool_results_missing if tool_stats is not None else None,
     )
 
 
-def _incomplete_trial_summary(trial_config: Mapping[str, Any], fallback_name: str) -> TrialSummary:
+def _incomplete_trial_summary(
+    trial_config: Mapping[str, Any],
+    fallback_name: str,
+    *,
+    tool_stats: TrajectoryToolStats | None = None,
+) -> TrialSummary:
     """result.json が無い未完了試行ディレクトリ（config.json のみ）を無効試行として要約する。"""
     trial_name = str(trial_config.get("trial_name") or fallback_name)
     task = trial_config.get("task")
@@ -256,7 +279,19 @@ def _incomplete_trial_summary(trial_config: Mapping[str, Any], fallback_name: st
         input_tokens=None,
         output_tokens=None,
         cache_tokens=None,
+        has_trajectory=tool_stats is not None,
+        tool_calls=tool_stats.tool_calls if tool_stats is not None else None,
+        tool_errors=tool_stats.tool_errors if tool_stats is not None else None,
+        tool_results_missing=tool_stats.tool_results_missing if tool_stats is not None else None,
     )
+
+
+def _load_trial_tool_stats(trial_dir: Path, harness_id: str) -> TrajectoryToolStats | None:
+    """試行ディレクトリ内の agent/trajectory.json を読み、ツール呼び出しと失敗を数えて返す。"""
+    trajectory_data = _read_optional_json_dict(trial_dir / "agent" / "trajectory.json")
+    if trajectory_data is None:
+        return None
+    return count_trajectory_tool_errors(trajectory_data, harness_id)
 
 
 def _validate_single_run_config(job_config: Mapping[str, Any] | None) -> None:
@@ -334,6 +369,7 @@ def aggregate_trials(
     total_tasks: int,
     job_name: str,
     harbor_version: str | None,
+    harness_id: str,
 ) -> dict[str, Any]:
     """試行ごとの要約から、LocalBench の RunRecord.metrics に格納する dict を計算する。"""
     if total_tasks <= 0:
@@ -354,6 +390,18 @@ def aggregate_trials(
     time_missing = total_tasks - len(durations)
     time_per_task_min = (sum(durations) / len(durations)) / 60.0 if durations else None
 
+    rule_name, predicate = resolve_tool_error_rule(harness_id)
+    with_trajectory = [t for t in ordered if t.has_trajectory]
+    tool_trajectory_missing = total_tasks - len(with_trajectory)
+    tool_calls = sum(t.tool_calls for t in with_trajectory if t.tool_calls is not None)
+    tool_results_missing = sum(t.tool_results_missing for t in with_trajectory if t.tool_results_missing is not None)
+    if predicate is not None:
+        tool_errors: int | None = sum(t.tool_errors for t in with_trajectory if t.tool_errors is not None)
+        tool_error_rate: float | None = tool_errors / tool_calls if tool_calls > 0 else None
+    else:
+        tool_errors = None
+        tool_error_rate = None
+
     per_task = [
         {
             "task_name": t.task_name,
@@ -363,6 +411,8 @@ def aggregate_trials(
             "passed": t.passed,
             "duration_s": t.duration_s,
             "exception_type": t.exception_type,
+            "tool_calls": t.tool_calls,
+            "tool_errors": t.tool_errors,
         }
         for t in ordered
     ]
@@ -376,6 +426,12 @@ def aggregate_trials(
         "timeouts": timeouts,
         "time_per_task_min": time_per_task_min,
         "time_missing": time_missing,
+        "tool_calls": tool_calls,
+        "tool_errors": tool_errors,
+        "tool_results_missing": tool_results_missing,
+        "tool_error_rate": tool_error_rate,
+        "tool_error_rule": rule_name,
+        "tool_trajectory_missing": tool_trajectory_missing,
         "input_tokens": _aggregate_token_metric([t.input_tokens for t in ordered], total_tasks),
         "output_tokens": _aggregate_token_metric([t.output_tokens for t in ordered], total_tasks),
         "cache_tokens": _aggregate_token_metric([t.cache_tokens for t in ordered], total_tasks),
@@ -385,8 +441,10 @@ def aggregate_trials(
     }
 
 
-def summarize_harbor_job(job_dir: Path) -> dict[str, Any]:
+def summarize_harbor_job(job_dir: Path, harness_id: str) -> dict[str, Any]:
     """Harbor のジョブディレクトリを読み、LocalBench の metrics dict に集計して返す。"""
+    if not harness_id.strip():
+        raise ValueError("harness_id が空のため集計できない")
     if not job_dir.exists():
         raise FileNotFoundError(f"ジョブディレクトリが無い: {job_dir}")
     if not job_dir.is_dir():
@@ -404,9 +462,11 @@ def summarize_harbor_job(job_dir: Path) -> dict[str, Any]:
         result_path = entry / "result.json"
         config_path = entry / "config.json"
         if result_path.is_file():
-            trials.append(parse_trial_result(_read_json_dict(result_path), entry.name))
+            tool_stats = _load_trial_tool_stats(entry, harness_id)
+            trials.append(parse_trial_result(_read_json_dict(result_path), entry.name, tool_stats=tool_stats))
         elif config_path.is_file():
-            trials.append(_incomplete_trial_summary(_read_json_dict(config_path), entry.name))
+            tool_stats = _load_trial_tool_stats(entry, harness_id)
+            trials.append(_incomplete_trial_summary(_read_json_dict(config_path), entry.name, tool_stats=tool_stats))
 
     if job_config is None and job_result is None and job_lock is None and not trials:
         raise ValueError(f"Harbor のジョブファイルが見つからない: {job_dir}")
@@ -419,6 +479,7 @@ def summarize_harbor_job(job_dir: Path) -> dict[str, Any]:
         total_tasks=total_tasks,
         job_name=job_name,
         harbor_version=harbor_version,
+        harness_id=harness_id,
     )
 
 
@@ -492,7 +553,7 @@ def import_harbor_job(
     created_at: str | None = None,
 ) -> tuple[RunRecord, Path]:
     """Harbor のジョブディレクトリを集計し、RunRecord として results_dir へ保存して返す。"""
-    metrics = summarize_harbor_job(job_dir)
+    metrics = summarize_harbor_job(job_dir, harness_id=harness_id)
     record = build_run_record(
         metrics,
         weights_id=weights_id,

@@ -74,15 +74,26 @@ def _code(harness, bench, passed, total=20):
     return _record("a", bench, {"pass_rate": passed / total, "passed": passed, "total": total}, harness=harness)
 
 
-def test_code_score_uses_best_harness_with_all_code_benches():
+def test_code_columns_reference_all_mean_and_best():
     rows = tables.group_by_config(
         [
             _code("h1", "code-a", 10),
             _code("h1", "code-b", 14),  # 平均 60%
-            _code("h2", "code-a", 20),  # code-b が無いので比較に使わない
+            _code("h2", "code-a", 16),
+            _code("h2", "code-b", 18),  # 平均 85%
+            _code("h3", "code-a", 20),  # code-b が無いので、どの値にも使わない
         ]
     )
-    assert tables.code_score(rows[0], CODE_IDS) == pytest.approx(60)
+    row = rows[0]
+    # 基準のハーネス（主表の code）は、他のハーネスの方が高くてもその値を使う
+    ctx = tables.ScoreContext(code_bench_ids=tuple(CODE_IDS), reference_harness="h1")
+    assert tables._column_score(row, "code", ctx) == pytest.approx(60)
+    # 最良は名前とそろった数を添える。h3 はそろっていないので数えない
+    assert tables.code_best(row, CODE_IDS) == (pytest.approx(85), "h2", 2)
+    assert tables._best_cell(tables.code_best(row, CODE_IDS), 3) == "85.0（h2、2/3）"
+    # 全ハーネス平均は、1つでも欠けていれば出さない
+    assert tables.code_all_mean(row, CODE_IDS, ["h1", "h2"]) == pytest.approx(72.5)
+    assert tables.code_all_mean(row, CODE_IDS, ["h1", "h2", "h3"]) is None
 
 
 def test_composite_requires_all_scores():
@@ -92,10 +103,11 @@ def test_composite_requires_all_scores():
         _record("a", "paperapp", {"score": 90}),
         _record("a", "paperbot", {"score": 30}),
     ]
+    ctx = tables.ScoreContext(code_bench_ids=tuple(CODE_IDS), reference_harness="h1")
     row = tables.group_by_config(full)[0]
-    assert tables.composite_score(row, REPORT_CFG["composite_weights"], CODE_IDS) == pytest.approx(60)
+    assert tables.composite_score(row, REPORT_CFG["composite_weights"], ctx) == pytest.approx(60)
     partial = tables.group_by_config(full[:3])[0]
-    assert tables.composite_score(partial, REPORT_CFG["composite_weights"], CODE_IDS) is None
+    assert tables.composite_score(partial, REPORT_CFG["composite_weights"], ctx) is None
 
 
 def test_coding_table_shows_unmeasured_configs_as_blank_and_one_row_per_harness():
@@ -107,6 +119,68 @@ def test_coding_table_shows_unmeasured_configs_as_blank_and_one_row_per_harness(
     lines = tables.coding_table(measured, {}, {}, {}, cfg).splitlines()
     assert len(lines) == 4
     assert "50% (10/20)" in lines[2] and "25% (5/20)" in lines[3]
+
+
+def test_coding_table_distinguishes_tool_error_rate_unsupported_and_unmeasured():
+    cfg = {**REPORT_CFG, "code_benches": [{"id": "code-a", "label": "A"}]}
+    records = [
+        _record(
+            "a",
+            "code-a",
+            {
+                "pass_rate": 0.5,
+                "passed": 10,
+                "total": 20,
+                "tool_error_rate": 0.125,
+                "tool_error_rule": "claude-code",
+            },
+            harness="h-rate",
+        ),
+        _record(
+            "a",
+            "code-a",
+            {
+                "pass_rate": 0.5,
+                "passed": 10,
+                "total": 20,
+                "tool_error_rate": 0.0,
+                "tool_error_rule": "pi",
+            },
+            harness="h-zero",
+        ),
+        _record(
+            "a",
+            "code-a",
+            {
+                "pass_rate": 0.5,
+                "passed": 10,
+                "total": 20,
+                "tool_error_rate": None,
+                "tool_error_rule": "codex",
+            },
+            harness="h-no-calls",
+        ),
+        _record(
+            "a",
+            "code-a",
+            {
+                "pass_rate": 0.5,
+                "passed": 10,
+                "total": 20,
+                "tool_error_rate": None,
+                "tool_error_rule": "unsupported",
+            },
+            harness="h-unsupported",
+        ),
+        _record("b", "speed", _speed(50.0)),
+    ]
+    lines = tables.coding_table(tables.group_by_config(records), {}, {}, {}, cfg).splitlines()
+    by_harness = {line.split("|")[4].strip(): line for line in lines[2:]}
+    assert "| 50% (10/20) | — | 12.5% | — |" in by_harness["`h-rate`"]
+    assert "| 50% (10/20) | — | 0.0% | — |" in by_harness["`h-zero`"]
+    assert "| 50% (10/20) | — | — | — |" in by_harness["`h-no-calls`"]
+    assert "| 50% (10/20) | — | 判定不可 | — |" in by_harness["`h-unsupported`"]
+    assert "| — | — | — | 50.0 |" in by_harness["—"]
 
 
 def test_leaderboard_orders_by_decode_when_no_composite_and_shows_published():
@@ -154,3 +228,9 @@ def test_every_server_targets_existing_weights():
 def test_config_details_handles_rows_with_only_harness_records():
     rows = tables.group_by_config([_code("h1", "harness-smoke", 1, total=1)])
     assert "| `a` | `srv` |" in tables.config_details(rows)
+
+
+def test_score_keys_select_metric_per_column():
+    rows = tables.group_by_config([_record("a", "paperapp", {"score": 97.2, "llm_score": 93.0})])
+    assert tables._column_score(rows[0], "paperapp", tables.ScoreContext(score_keys={"paperapp": "llm_score"})) == 93.0
+    assert tables._column_score(rows[0], "paperapp", tables.ScoreContext()) == 97.2

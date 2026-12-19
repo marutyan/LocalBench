@@ -61,7 +61,7 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
 - 入力は paperapp の `evals/accuracy-set-v1/cases.json`（自作の匿名の英文46文、460項目）。生成は paperapp の `scripts/generate_accuracy_outputs.py`、採点は `scripts/score_accuracy.py score` を、paperapp の `server/.venv` の Python でそのまま呼ぶ。本番と同じ関数で、1文ずつ順に和訳と注釈を作る。
 - 注釈と直訳は計測中の推論サーバが、和訳は本番の PLaMo（`paperapp-plamo-translate`、:8081、GPU1）が作る。PLaMo を止めないよう、ベンチの設定の `keep_services` に挙げたサービスは `ProductionPause` が止めない。止めずに残すサービスの GPU は `conf/host/emma.yaml` の `production_service_gpus` に書き、推論サーバ設定の GPU と重なる場合は本番を止める前に失敗させる。計測の直前に PLaMo の `/health` が 200 を返すまで待つ（直前の計測が本番を戻した直後は読み込み中で 503 を返すため。上限は `translation.ready_timeout_s`）。
 - 記録する値：`score`（得点 / 満点 × 100）、`points`、`max_points`、`error_rate`（1 − 得点 / 満点）、`critical_failures`、`json_failures`（再試行を使い切っても注釈が JSON や schema に合わなかった文の数）、`annotation_retries`、`translation_missing`、`s_per_sentence`（和訳と注釈を合わせた1文あたりの時間）、`llm_s_per_sentence`（推論サーバへの要求だけの時間）、`by_target`、落ちた項目の ID の一覧。生成結果と採点結果の全体は計測の出力ディレクトリ（`outputs/`）に残り、results/ には文や出力の本文を入れない。
-- **限界**：460項目のうち288項目は PLaMo の和訳の採点で、推論サーバの設定では変わらない。推論サーバ同士の差は残りの172項目（直訳と注釈）に出るので、その部分だけの値を `llm_score` として併せて記録する。主表の「paperapp」の列は `score` を使う。
+- **限界**：460項目のうち288項目は PLaMo の和訳の採点で、推論サーバの設定では変わらない。推論サーバ同士の差は残りの172項目（直訳と注釈）に出るので、その部分だけの値を `llm_score` として併せて記録する。主表の「paperapp」の列と総合には `llm_score` を使う（2026-12-20 決定。`conf/report.yaml` の `score_keys`）。
 - 2026-12-20 に本番と同じ設定（MXFP4・16並列）で 447/460（critical 4、`llm_score` 93.0）を得た。paperapp の 2026-12-07 の報告書の同じ設定の値（447/460、critical 4）と一致する。
 
 ### paperbot ベンチ（`bench=paperbot_dryrun`）
@@ -71,6 +71,7 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
 - 投稿させないための仕組み：paperbot の commit 済みの木（`ref`、既定 `HEAD`）を一時ディレクトリへ書き出して動かすので、作業中の変更、`state/posted.sqlite`、`.env` を使わない。書き出した場所から親へ `.env` が無いことを確かめる（paperbot は python-dotenv で親へさかのぼって `.env` を読むため）。子プロセスへは PATH などの最小限の環境変数と LLM の接続先だけを渡す。駆動部（`paperbot_driver.py`）は `paperbot.slack_post`、`paperbot.state`、`paperbot.main` の import を拒む。
 - 接続方式は本番の daily-papers ワークフローの既定と同じ `llamacpp_server`（`/tokenize` で入力長を数え、`chat_template_kwargs` で思考を止める）。評価スクリプトの `--backend` は `llama_cpp` と `freetoken` しか受け付けず、`llama_cpp` は llama-server に無い `/extras/tokenize/count` を呼ぶので、スクリプトの `run()` を駆動部から直接呼ぶ。
 - **再現性の限界**：入力は固定で、論文の収集、PDF、Semantic Scholar などの外部の論文 API は使わない（固定の論文は PDF の URL、arXiv ID、DOI を持たないため）。そのため日によって入力は変わらない。一方、paperbot の生成は temperature 0.2 で seed を送らないので、同じ構成でも結果は回ごとに揺れうる。本番の流れのうち、論文の収集と選別、関連研究の実在確認（`relwork_verify`）、Slack への送信は測っていない。
+- この測り方は 2026-12-20 に利用者の承認を得た。
 - 2026-12-20 に本番と同じ設定（MXFP4・16並列）で 20/20（全件1回目で schema に合格、1本あたり 1.56 秒）を得た。
 
 ### コードベンチ（コーディングエージェント）
@@ -88,12 +89,27 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
 - **ハーネスごとの Harbor 設定**：`conf/harbor/agents/<ハーネス>.yaml` に1つずつ置く。6つは Harbor の組み込みエージェントを使い、Hermes Agent と Antigravity SDK は `localbench.codebench.harbor_agents` の独自クラスを import path で指定する（Harbor から import できるよう `PYTHONPATH` に LocalBench の `src` を足す）。文脈長は推論サーバ設定から `context_window` で計算して渡す。
 - **実行と結果取り込み**：ロック → 本番サービス停止 → `llama-server` 起動 → ハーネスごとに `harbor run` と取り込み関数呼び出し → `llama-server` 停止 → 本番サービス復帰、の順に進める（SIGTERM・SIGHUP でも復帰を通す）。`--dry-run` は本番を止めずにコマンドと環境変数を表示する。
 - 記録する値：課題ごとの合否（合格率）、1課題の時間、ツール呼び出しの失敗率、使ったトークン数。計測結果には使ったハーネスを `harness_id` として残す。
-- README の「コーディングエージェント」の表は1行が「重み × 推論サーバ設定 × ハーネス」。まだ測っていない構成は空欄で出す。主表の「code」は、全コードベンチがそろったハーネスのうち合格率の平均が最も高いものの値とする。
+- README の「コーディングエージェント」の表は1行が「重み × 推論サーバ設定 × ハーネス」。まだ測っていない構成は空欄で出す。主表の「code」と総合には、事前に決めた基準のハーネス（mini-SWE-agent。`conf/report.yaml` の `code_reference_harness`）の、3つのコードベンチの合格率の平均を使う。最良のハーネスの値は、試したハーネスが多い構成ほど高く出やすい（選択の偏り）ので、全ハーネス平均（8つすべてがそろった構成だけ）と並べて、名前とそろった数を添えた別の列に出す（2026-12-20 決定。独立レビューの指摘による）。
 - コードエージェントは1本の会話で数万トークンの文脈を使うので、paperapp 向けに調整した推論サーバ設定（16並列で文脈を分け合う）とは別に、コード向けの設定（並列を減らし文脈を広く取る）が要る見込みである。
 - **Harbor の結果取り込み（`localbench-harbor-import`）**：コードベンチは Harbor（v0.30.0）で実行し、出力されたジョブディレクトリ（`config.json`、`result.json`、`lock.json`、各試行の `result.json`）を `localbench-harbor-import` で `results/<bench_id>/<run_id>.json` へ変換する。LocalBench 側は Harbor 本体に依存せず、JSON を直接読む。
   - **合格率（`pass_rate`）**：分母はジョブで指定した課題数（`result.json` の `n_total_trials` を優先）。無効（`reward_valid=False` や未完了試行）、例外あり、時間切れの試行はすべて分母に含めて不合格とし、`invalid`、`errors`（時間切れ以外の例外）、`timeouts`（`AgentTimeoutError` などの時間切れ例外）の件数を別に残す。Harbor 本体の平均は `reward_valid=False` を分母からも除くため、ここが Harbor の標準集計と異なる。
   - **所要時間（`time_per_task_min`）**：試行ごとの `agent_execution` の終了 − 開始の平均（分）。時刻が無い試行は平均から除き、除いた件数を `time_missing` に残す。
-  - **トークン数（`input_tokens`、`output_tokens`、`cache_tokens`）**：各試行の `agent_result` から合計（`total`）、値がある試行あたりの平均（`per_task`）、欠損件数（`missing`）を残す。`tool_error_rate` は定義が未定のため今は入れず、表では空欄にする。
+  - **トークン数（`input_tokens`、`output_tokens`、`cache_tokens`）**：各試行の `agent_result` から合計（`total`）、値がある試行あたりの平均（`per_task`）、欠損件数（`missing`）を残す。
+  - **ツール呼び出し失敗率（`tool_error_rate`）**：各試行の `agent/trajectory.json`（ATIF 形式）から、ハーネスごとの明示的な印だけを使って集計する（実装は `src/localbench/codebench/tool_errors.py`）。出力本文から「エラーらしい」と推測する判定は行わない。
+  - **比較の範囲（注意）**：失敗の意味はハーネスごとに違う。Claude Code・Codex・pi はシェルのコマンドが0以外で終わった場合（修正前のテストの失敗など、普段の作業でも起こるもの）も失敗と記録し、opencode・DeepSeek Harness はツール自体の実行エラーだけを記録する。そのためこの値はハーネス間の比較には使わず、同じハーネスの中でモデルや推論サーバ設定を比べるときだけ使う（2026-12-20）。
+    - 分母（`tool_calls`）は `source == "agent"` ステップの `tool_calls` 総数、分子（`tool_errors`）はそのうち対応する結果があり失敗の印を持つ件数とする。対応する結果が無い呼び出しは分子に入れず `tool_results_missing` に数え、軌跡ファイルが無い試行は数えず `tool_trajectory_missing` に件数を残す。試行ごとの `per_task` にも `tool_calls` と `tool_errors` を残す。
+    - `tool_error_rule` には適用した規則名（判定不可のハーネスは `"unsupported"`）を記録する。`tool_error_rate` は判定可能かつ `tool_calls > 0` のとき `tool_errors / tool_calls`、それ以外（判定不可または呼び出し0件）は `null` とする。判定不可のハーネスでは `tool_errors` も `null` にし、README の表では `tool_error_rule == "unsupported"` のときだけ「判定不可」、それ以外の `null` は「—」と出して未計測と区別する。
+
+| ハーネス ID | 判定 | 根拠（Harbor v0.30.0 / 独自エージェント） |
+|---|---|---|
+| `claude-code` | 可 | `claude_code.py:972-988, 1021-1072, 1864-1878, 1944-1952, 1991-2001`（結果の `extra.tool_result_is_error`、呼び出しの `extra.tool_use_is_error`・`extra.status`、孤立結果ステップの `extra.tool_result_is_error`・`extra.status`） |
+| `codex` | 可 | `codex.py:936-944, 1245-1256, 1317-1334, 1785, 1825, 1835, 1857`（ステップの `extra.tool_call_details.<call_id>.status`・`metadata.exit_code`、単一呼び出しステップの `extra.status`・`extra.tool_metadata.exit_code`）。プレーンテキスト出力で `metadata` や失敗 `status` が付かない場合は検出対象外 |
+| `deepseek-harness` | 可 | `deepseek_harness.py:1157-1187`（結果の `extra.status` と `extra.error`） |
+| `opencode` | 可 | `opencode.py:662, 676-688`（結果の `extra.error`） |
+| `pi` | 可 | `pi.py:1072-1081`（結果の `extra.is_error`） |
+| `antigravity-sdk` | 不可 | `src/localbench/codebench/harbor_agents.py:267-290`（`AntigravitySdkLocal` は `tool_calls` と `observation.results` に失敗の印を書かない） |
+| `hermes-agent` | 不可 | `src/localbench/codebench/harbor_agents.py:569-608`・`hermes.py:484-521`（`HermesLocal` が継承する変換処理は失敗の印を書かない） |
+| `mini-swe-agent` | 不可 | `mini_swe_agent.py:143, 211-215, 253-259, 400-412`（失敗の印を書かない） |
 
 ### コードベンチのハーネス
 

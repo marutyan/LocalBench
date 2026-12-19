@@ -47,6 +47,10 @@ _TASK_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 # 候補探索でテスト格納ディレクトリとみなす階層名。
 _TEST_DIR_NAMES = frozenset({"test", "tests", "__tests__"})
 
+# pytest のテスト収集と設定に影響するファイル名。採点時にテストディレクトリの外にあるこれらを
+# solution_commit の版へ戻し、エージェントが設定や conftest を書き換えて合格するのを防ぐ。
+_TEST_CONFIG_NAMES = ("conftest.py", "pytest.ini", ".pytest.ini", "tox.ini", "setup.cfg", "pyproject.toml")
+
 # 候補探索でディレクトリ名に関わらずテストファイルとみなす命名パターン。
 _TEST_FILE_RES = (
     re.compile(r"^test_.+\.py$"),
@@ -410,12 +414,45 @@ def _read_blob_from_commit(repo: Path, commit: str, rel_path: str) -> tuple[byte
     return content, file_mode
 
 
-def _extract_commit_tree(repo: Path, commit: str, dest: Path) -> None:
-    """`git archive` で指定 commit のツリーを .git 無しで dest へ展開する。"""
-    archive_bytes = _git_bytes(repo, ["archive", "--format=tar", commit])
+def _extract_commit_tree(repo: Path, commit: str, dest: Path, paths: Sequence[str] = ()) -> None:
+    """`git archive` で指定 commit のツリー（paths を渡せばその部分だけ）を .git 無しで dest へ展開する。"""
+    pathspecs = [f":(top,literal){path}" for path in paths]
+    archive_bytes = _git_bytes(repo, ["archive", "--format=tar", commit, *(["--", *pathspecs] if paths else [])])
     dest.mkdir(parents=True, exist_ok=True)
     with tarfile.open(fileobj=io.BytesIO(archive_bytes), mode="r:") as tf:
         tf.extractall(dest, filter="data")
+
+
+def _path_exists_in_commit(repo: Path, commit: str, rel_path: str) -> bool:
+    """指定 commit にファイルまたはディレクトリとして rel_path が存在するかを返す。"""
+    return bool(_git_text(repo, ["ls-tree", commit, "--", rel_path]).strip())
+
+
+def protected_test_paths(test_files: Sequence[str]) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """採点時に solution_commit の版へ戻すテストディレクトリと、テスト設定ファイルの候補を決める。
+
+    ディレクトリは各テストファイルの最も外側のテスト格納ディレクトリ（tests/ など）で、中の conftest.py・
+    __init__.py・補助ファイルごと戻す。設定ファイルはリポジトリ直下からテストファイルまでの各階層にある
+    _TEST_CONFIG_NAMES で、存在しないものは採点時に消す対象になる。
+    """
+    dirs: set[str] = set()
+    for rel in test_files:
+        parents = PurePosixPath(rel).parts[:-1]
+        for index, part in enumerate(parents):
+            if part.lower() in _TEST_DIR_NAMES:
+                dirs.add(PurePosixPath(*parents[: index + 1]).as_posix())
+                break
+
+    files: set[str] = set()
+    for rel in test_files:
+        parents = PurePosixPath(rel).parts[:-1]
+        for depth in range(len(parents) + 1):
+            directory = PurePosixPath(*parents[:depth]).as_posix() if depth else ""
+            # 保護ディレクトリの中はディレクトリごと戻すので、個別のファイルとしては扱わない。
+            if any(directory == d or directory.startswith(f"{d}/") for d in dirs):
+                break
+            files.update(f"{directory}/{name}" if directory else name for name in _TEST_CONFIG_NAMES)
+    return tuple(sorted(dirs)), tuple(sorted(files))
 
 
 def _build_solution_patch(
@@ -479,9 +516,14 @@ def render_dockerfile(spec: TaskSpec) -> str:
     return "\n".join(lines) + "\n"
 
 
-def render_test_sh(spec: TaskSpec) -> str:
-    """隠しテストを作業場所へ上書きし、test_command の成否で reward.txt を書く tests/test.sh を作る。"""
+def render_test_sh(spec: TaskSpec, protected_present: Sequence[str] = (), protected_absent: Sequence[str] = ()) -> str:
+    """保護対象と隠しテストを作業場所へ戻し、test_command の成否で reward.txt を書く tests/test.sh を作る。
+
+    protected_present は solution_commit にあり tests/protected/ から戻すパス、protected_absent は
+    solution_commit に無いので消すパス（エージェントが足した conftest.py など）。
+    """
     # 環境変数でパスを差し替え可能にし、Docker 無しのホスト模擬検証でも同じスクリプトをそのまま実行できるようにする。
+    config_names = " ".join(shlex.quote(name) for name in _TEST_CONFIG_NAMES)
     lines = [
         "#!/bin/bash",
         "set -euo pipefail",
@@ -496,9 +538,34 @@ def render_test_sh(spec: TaskSpec) -> str:
         'REWARD_FILE="$(cd "$(dirname "$REWARD_FILE")" && pwd -P)/$(basename "$REWARD_FILE")"',
         "",
         'cd "$WORKDIR"',
+        'WORKDIR="$(pwd -P)"',
         "",
-        "# 隠しテストを solution_commit の版で作業場所へ上書きする",
+        "# 作業場所より上の階層に pytest の設定や conftest があると収集が変わるため、見つけたら不合格にする",
+        'dir="$(dirname "$WORKDIR")"',
+        "while true; do",
+        f"  for name in {config_names}; do",
+        '    if [ -e "$dir/$name" ]; then',
+        '      echo "作業場所の外にテスト設定がある: $dir/$name" >&2',
+        '      echo 0 > "$REWARD_FILE"',
+        "      exit 0",
+        "    fi",
+        "  done",
+        '  [ "$dir" = "/" ] && break',
+        '  dir="$(dirname "$dir")"',
+        "done",
+        "",
+        "# テストディレクトリとテスト設定を solution_commit の版へ戻し、無かったものは消す",
     ]
+    for rel_path in protected_present:
+        parent = PurePosixPath(rel_path).parent.as_posix()
+        quoted_rel = shlex.quote(rel_path)
+        lines.append(f'rm -rf "$WORKDIR/"{quoted_rel}')
+        if parent != ".":
+            lines.append(f'mkdir -p "$WORKDIR/"{shlex.quote(parent)}')
+        lines.append(f'cp -a "$TESTS_DIR/protected/"{quoted_rel} "$WORKDIR/"{quoted_rel}')
+    for rel_path in protected_absent:
+        lines.append(f'rm -rf "$WORKDIR/"{shlex.quote(rel_path)}')
+    lines.extend(["", "# 隠しテストを solution_commit の版で作業場所へ上書きする"])
     for rel_path in spec.test_files:
         parent = PurePosixPath(rel_path).parent.as_posix()
         quoted_rel = shlex.quote(rel_path)
@@ -569,6 +636,10 @@ def generate_task(spec: TaskSpec, out_dir: Path, *, force: bool = False) -> Path
     # 書き込みを始める前にテストファイルの実在と非テスト差分の有無をすべて確かめる。
     hidden_tests = [(rel, *_read_blob_from_commit(repo, solution_sha, rel)) for rel in spec.test_files]
     solution_patch = _build_solution_patch(repo, base_sha, solution_sha, spec.test_files)
+    protected_dirs, protected_files = protected_test_paths(spec.test_files)
+    protected = [*protected_dirs, *protected_files]
+    protected_present = [path for path in protected if _path_exists_in_commit(repo, solution_sha, path)]
+    protected_absent = [path for path in protected if path not in protected_present]
 
     out_dir.mkdir(parents=True, exist_ok=True)
     # 途中失敗で壊れたディレクトリや既存課題の喪失が起きないよう一時ディレクトリで構築してから差し替える。
@@ -585,8 +656,10 @@ def generate_task(spec: TaskSpec, out_dir: Path, *, force: bool = False) -> Path
         tests_dir = staging_dir / "tests"
         tests_dir.mkdir()
         test_sh_path = tests_dir / "test.sh"
-        test_sh_path.write_text(render_test_sh(spec), encoding="utf-8")
+        test_sh_path.write_text(render_test_sh(spec, protected_present, protected_absent), encoding="utf-8")
         test_sh_path.chmod(0o755)
+        if protected_present:
+            _extract_commit_tree(repo, solution_sha, tests_dir / "protected", protected_present)
         for rel, content, mode in hidden_tests:
             dst = tests_dir / "files" / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
