@@ -368,6 +368,23 @@ def _mean_metric(records: Sequence[RunRecord], key: str) -> float | None:
     return sum(values) / len(values) if values else None
 
 
+def _weighted_time_per_task(records: Sequence[RunRecord]) -> float | None:
+    """1課題の時間（分）を、ベンチごとの実測件数（total − time_missing）で重み付けして平均する。
+
+    ベンチごとの平均を単純に平均すると、時間の欠損が多いベンチの少数の値が過大に効くため。
+    """
+    weighted_sum = 0.0
+    measured = 0
+    for record in records:
+        m = record.metrics
+        if m.get("time_per_task_min") is None:
+            continue
+        count = int(m["total"]) - int(m.get("time_missing") or 0)
+        weighted_sum += m["time_per_task_min"] * count
+        measured += count
+    return weighted_sum / measured if measured > 0 else None
+
+
 def _tool_error_rate_cell(measured: Sequence[RunRecord]) -> str:
     """コードベンチの記録列から「ツール呼び出し失敗率」列の文字列を返す。
 
@@ -424,7 +441,7 @@ def coding_table(
                 *prefix,
                 f"[{harness.name}]({harness.rel_path})" if harness else (f"`{harness_id}`" if harness_id else _NA),
                 *([_pass_cell(r) for r in records] if harness_id else [_NA] * len(benches)),
-                _fmt(_mean_metric(measured, "time_per_task_min")),
+                _fmt(_weighted_time_per_task(measured)),
                 _tool_error_rate_cell(measured),
                 _fmt(point.get("decode_tps")),
             ]

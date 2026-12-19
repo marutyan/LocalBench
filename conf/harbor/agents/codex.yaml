@@ -10,5 +10,9 @@ kwargs:
   # 推論サーバの文脈長を Codex の config.toml に渡す
   config:
     model_context_window: "{context_window}"
+    # 利用統計の送信と起動時の更新確認を止める。Codex 0.179.0 には出力上限の設定項目が無い
+    analytics:
+      enabled: false
+    check_for_update_on_startup: false
 env:
   OPENAI_API_KEY: sk-local

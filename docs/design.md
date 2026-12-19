@@ -90,18 +90,40 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
 - **残る危険**：テストディレクトリの外にあり、正解の変更にも含まれる入力（paperbot の `config/*.yaml` など）は戻せないので、エージェントがテストに合わせて書き換えうる。仮想環境（`.venv`）の中の pytest 本体やプラグイン、`sitecustomize.py` の書き換えも防げない。pytest 以外のテストの仕組みは対象にしていない。
 - **確認の結果**（2026-12-20、emma）：20問（paperapp 10、paperbot 10）のすべてで、ネットワーク無しのコンテナで何もしなければ reward 0、正解の差分を当てれば 1 になり、Harbor の `-a oracle` で 1、`-a nop` で 0 になった。テスト設定だけを書き換える改ざん（テストディレクトリへの `conftest.py` の追加と、`pytest.ini` で失敗を合格に変える plugin を読ませる変更）を新しい採点で6問に加え、すべて 0 になった。同じ改ざんは、対策前の採点で作った同じ変更の課題4問ではすべて 1 になった。
 - 課題は3種類：SWE-bench Verified の一部（`conf/bench/code_swebench_verified.yaml`、`harbor_dataset` に sha256 で固定）、Terminal-Bench 2.0 の一部（`conf/bench/code_terminal_bench.yaml`、`harbor_dataset` に sha256 で固定）、自前課題（`conf/bench/code_own_tasks.yaml`、`harbor_path` に `~/.local/share/localbench/own-tasks` を指定）。`task_ids` が null で `--limit` も無い場合は、全問を誤って実行しないよう実行を拒む。
+- SWE-bench Verified の除外7問のうち `scikit-learn__scikit-learn-14710` は、Harbor の adapter の README（`adapters/swebench/README.md`）に、Harbor のクラウド環境（Daytona）で時間切れになったという観測に基づく事前除外である。同じ README には、ローカルの Docker では 390.49 秒で成功した記録もある。emma では確かめていないが、2026-12-20 に合意した選び方を保つため除外したままにする。残り6問は正解のパッチでも失敗すると記録された課題である。
 - 課題の時間制限は課題ごとの既定値を使い、各ベンチ設定の `agent_timeout_multiplier`（既定 `1.0`）で倍率を変えられるようにする。同時実行数は `-n 1` で1課題ずつ進める。
 - paperapp は private なので、自前課題の中身はこのリポジトリに置かず、emma 上の `harbor_path` に作って Harbor へ渡す。
 - **Harbor の導入と隔離**：Harbor は LocalBench の依存に入れず、`localbench-harness install` でハーネスと同じく `<harness_root>/harbor/<版>` の専用仮想環境へ入れる（`~/.local/bin` へ書く `uv tool install` は使わない）。実行時は `HOME` と `XDG_*` を `host.harbor_home`（`~/.local/share/localbench/harbor/home`）へ向け、`HARBOR_TELEMETRY=off` を必ず付け、本物のホームの dotfiles や `~/.local/bin` を参照させない。Docker のイメージ認証だけ `DOCKER_CONFIG=/home/emma/.docker` で元の場所を使い、ジョブ出力は `harbor_home` の外の `host.harbor_jobs_dir`（`~/.local/share/localbench/harbor/jobs`）へ書く。
+- **課題コンテナの通信条件**：課題コンテナの network は Harbor の既定の `public` のまま使う。ハーネスの導入（npm・pip・install.sh の取得）と SWE-bench の採点（依存の導入）に外部への通信が要るため。emma のホスト側で課題コンテナから届く待ち受けは ssh の22番と計測用ポート（`host.code_server_port`）だけで、tailscale 側の待ち受けはインターフェースに結び付いていて届かないことを 2026-12-20 に確かめた。残る危険は、エージェントが外部へ通信できること（公開課題の解答の検索や、課題の中身の外部送信）である。
 - **推論サーバの待ち受けとコンテナからの接続**：既存の `conf/server/` は `127.0.0.1`・自動ポートのままにし、`localbench-code` の中だけで設定の写しを作って `host.docker_bridge_host`（`172.17.0.1`）と `host.code_server_port`（`18181`）へ上書きする。tailscale 側へ開くため `0.0.0.0` では待ち受けない。Harbor には `conf/harbor/hostgw.yaml` を `--extra-docker-compose` で必ず渡し、コンテナ内からは `http://host.docker.internal:18181` へ接続する。2026-12-20 に emma で、Docker の既定のネットワークと独自のネットワークの両方のコンテナから `host.docker.internal`（host-gateway）経由で 172.17.0.1 の待ち受けへ届くことを確かめた。ufw の設定変更は要らない。
-- **ハーネスごとの Harbor 設定**：`conf/harbor/agents/<ハーネス>.yaml` に1つずつ置く。6つは Harbor の組み込みエージェントを使い、Hermes Agent と Antigravity SDK は `localbench.codebench.harbor_agents` の独自クラスを import path で指定する（Harbor から import できるよう `PYTHONPATH` に LocalBench の `src` を足す）。文脈長は推論サーバ設定から `context_window` で計算して渡す。
-- **実行と結果取り込み**：ロック → 本番サービス停止 → `llama-server` 起動 → ハーネスごとに `harbor run` と取り込み関数呼び出し → `llama-server` 停止 → 本番サービス復帰、の順に進める（SIGTERM・SIGHUP でも復帰を通す）。`--dry-run` は本番を止めずにコマンドと環境変数を表示する。
+- **ハーネスごとの Harbor 設定**：`conf/harbor/agents/<ハーネス>.yaml` に1つずつ置く。6つは Harbor の組み込みエージェントを使い、Hermes Agent と Antigravity SDK は `localbench.codebench.harbor_agents` の独自クラスを import path で指定する（Harbor から import できるよう `PYTHONPATH` に LocalBench の `src` を足す）。`kwargs`（`--ak`）と `env`（`--ae`）の `{context_window}` と `{max_output}` は、推論サーバ設定から `context_window` で計算した文脈長と、出力上限 8192 に置き換える。
+- **ハーネスの条件をそろえる範囲**（2026-12-20）：Harbor v0.30.0 のソースと各ハーネスの導入済みの版で存在を確かめた設定項目だけを使い、文脈長と出力上限 8192 をそろえる。そろえられない項目は、ハーネスの既定の動作を評価に含めるものとして扱う。温度はどのハーネスにも指定せず、各ハーネスの既定に任せる。利用統計や更新確認など、課題に不要な外部通信を止める設定があるハーネスでは、それも渡す。
+
+| ハーネス | 文脈長 | 出力上限 8192 | 止めている不要な通信 |
+|---|---|---|---|
+| Claude Code | `CLAUDE_CODE_MAX_CONTEXT_TOKENS`（認識しないモデル ID `local` に効く） | `CLAUDE_CODE_MAX_OUTPUT_TOKENS` | `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`（Harbor も設定） |
+| Codex | `config.model_context_window` | **そろえられない**（0.179.0 に設定項目が無い） | `analytics.enabled=false`、`check_for_update_on_startup=false` |
+| opencode | `opencode_config` の `limit.context` | `limit.output` | `OPENCODE_DISABLE_AUTOUPDATE=1` |
+| pi | `context_window` | `max_output_tokens` | `PI_SKIP_VERSION_CHECK=1`（`PI_OFFLINE` は fd・ripgrep の取得も止めるので使わない） |
+| DeepSeek Harness | `context_window` | `max_tokens` | `DSH_TELEMETRY_DISABLED=1`（Harbor も OpenTelemetry の plugin を止める） |
+| mini-SWE-agent | `config.model.context_window` | `max_tokens` | `LITELLM_LOCAL_MODEL_COST_MAP=True`（費用表の取得） |
+| Hermes Agent | `context_length`（独自クラスが `config.yaml` に書く） | `HERMES_MAX_TOKENS` | 該当する設定なし |
+| Antigravity SDK | **そろえられない**（独自クラスが `LocalOpenAIAgentConfig` に渡していない） | **そろえられない** | 未確認 |
+
+- **Hermes Agent の版**：Harbor の Hermes は `install.sh` に `--branch <version>` を渡して git から導入する（`hermes.py:287-300`）。PyPI の 0.19.0 に当たる tag `v2026.7.20`（commit `3ef6bbd201263d354fd83ec55b3c306ded2eb72a`、tag の注記は "Hermes Agent v0.19.0 (2026.7.20)"、その commit の `pyproject.toml` の version は 0.19.0）を `version` に指定する。`install.sh` 自体は Harbor が `main` から取得するので固定されていない。
+- **課題名の照合**：本計測の前に、`harbor_dataset` を `harbor datasets download --export` で `host.harbor_datasets_dir/<名前>@sha256-<digest>/` へ取得し（取得済みなら使い回す）、各課題の `task.toml` の `[task] name` とベンチ設定の `task_ids` が `n_tasks` 件すべて1対1で一致することを確かめる。一致しなければ本番サービスを止める前に終える。Harbor は `-i` の一部が一致しなくても残りだけを実行するため。digest をディレクトリ名に含め、別の版の取得物と取り違えないようにする。自前課題（`harbor_path`）は対象外。
+- **実行と結果取り込み**：課題名の照合 → ロック → 本番サービス停止 → `llama-server` 起動 → ハーネスごとに `harbor run` と取り込み関数呼び出し → `llama-server` 停止 → 本番サービス復帰、の順に進める（SIGTERM・SIGHUP でも復帰を通す）。`--dry-run` は本番を止めずにコマンドと環境変数を表示する。
+- **ジョブ名**：`<実行ID>__<重み ID>__<推論サーバ設定 ID>__<ハーネス ID>__<ベンチ ID>`。実行 ID は秒までの日時と6桁の16進乱数で、同じ秒に投入した別の構成とも重ならない。Harbor は同名のジョブディレクトリがあると完了済みの試行を再利用するので、同名のディレクトリがあれば `--resume <実行ID>` を付けない限り失敗させる。取り込んだ記録の `run_id` にはジョブ名を使う。
+- **正式な結果の条件**：取り込んだ記録の `status` は次のとおりで、README の表は `ok` だけを使う。個々の試行の例外・時間切れは `ok` のまま分母に残す（不合格として数える）。手動取り込み（`localbench-harbor-import`）も同じ判定を行い、試走かどうかはジョブの `config.json` の `datasets[].n_tasks`（`-l`）から読む。
+  - `trial`：`--limit` を付けた試走。
+  - `incomplete`：`harbor run` が0以外で終わった、ジョブ直下の `result.json` に `finished_at` が無い、ベンチ設定に `task_ids` が無い、または実際の試行の課題名がベンチ設定の `task_ids` と一致しない（重複、欠け、予定外、件数が `n_tasks` と違う）。理由は記録の `error` に残す。
+- **自動取り込みの記録に残す実行条件**：`production_paused`（実際に本番を止めたか）、`base_model_id`、`config`（Hydra で解決した設定の全体に、`job_dir` と Harbor の `config.json` を加えたもの）、`environment`（`engine_commit`、`localbench_commit`、`harbor_version`、`dataset_ref`、`trial`、`limit`、`started_at`）。
 - 記録する値：課題ごとの合否（合格率）、1課題の時間、ツール呼び出しの失敗率、使ったトークン数。計測結果には使ったハーネスを `harness_id` として残す。
 - README の「コーディングエージェント」の表は1行が「重み × 推論サーバ設定 × ハーネス」。まだ測っていない構成は空欄で出す。主表の「code」と総合には、事前に決めた基準のハーネス（mini-SWE-agent。`conf/report.yaml` の `code_reference_harness`）の、3つのコードベンチの合格率の平均を使う。最良のハーネスの値は、試したハーネスが多い構成ほど高く出やすい（選択の偏り）ので、全ハーネス平均（8つすべてがそろった構成だけ）と並べて、名前とそろった数を添えた別の列に出す（2026-12-20 決定。独立レビューの指摘による）。
 - コードエージェントは1本の会話で数万トークンの文脈を使うので、paperapp 向けに調整した推論サーバ設定（16並列で文脈を分け合う）とは別に、コード向けの設定（並列を減らし文脈を広く取る）が要る見込みである。
 - **Harbor の結果取り込み（`localbench-harbor-import`）**：コードベンチは Harbor（v0.30.0）で実行し、出力されたジョブディレクトリ（`config.json`、`result.json`、`lock.json`、各試行の `result.json`）を `localbench-harbor-import` で `results/<bench_id>/<run_id>.json` へ変換する。LocalBench 側は Harbor 本体に依存せず、JSON を直接読む。
   - **合格率（`pass_rate`）**：分母はジョブで指定した課題数（`result.json` の `n_total_trials` を優先）。無効（`reward_valid=False` や未完了試行）、例外あり、時間切れの試行はすべて分母に含めて不合格とし、`invalid`、`errors`（時間切れ以外の例外）、`timeouts`（`AgentTimeoutError` などの時間切れ例外）の件数を別に残す。Harbor 本体の平均は `reward_valid=False` を分母からも除くため、ここが Harbor の標準集計と異なる。
-  - **所要時間（`time_per_task_min`）**：試行ごとの `agent_execution` の終了 − 開始の平均（分）。時刻が無い試行は平均から除き、除いた件数を `time_missing` に残す。
+  - **所要時間（`time_per_task_min`）**：試行ごとの `agent_execution` の終了 − 開始の平均（分）。時刻が無い試行は平均から除き、除いた件数を `time_missing` に残す。README の表の「1課題の時間」は、ベンチごとの値を実測件数（`total − time_missing`）で重み付けして平均する。
   - **トークン数（`input_tokens`、`output_tokens`、`cache_tokens`）**：各試行の `agent_result` から合計（`total`）、値がある試行あたりの平均（`per_task`）、欠損件数（`missing`）を残す。
   - **ツール呼び出し失敗率（`tool_error_rate`）**：各試行の `agent/trajectory.json`（ATIF 形式）から、ハーネスごとの明示的な印だけを使って集計する（実装は `src/localbench/codebench/tool_errors.py`）。出力本文から「エラーらしい」と推測する判定は行わない。
   - **比較の範囲（注意）**：失敗の意味はハーネスごとに違う。Claude Code・Codex・pi はシェルのコマンドが0以外で終わった場合（修正前のテストの失敗など、普段の作業でも起こるもの）も失敗と記録し、opencode・DeepSeek Harness はツール自体の実行エラーだけを記録する。そのためこの値はハーネス間の比較には使わず、同じハーネスの中でモデルや推論サーバ設定を比べるときだけ使う（2026-12-20）。

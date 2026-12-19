@@ -19,7 +19,7 @@ from typing import Any
 from omegaconf import OmegaConf
 
 from localbench import hostinfo
-from localbench.codebench.harbor_results import import_harbor_job
+from localbench.codebench.harbor_results import STATUS_OK, import_harbor_job, load_harbor_job_config
 from localbench.codebench.tool_errors import UNSUPPORTED_RULE
 from localbench.records import RunRecord
 from localbench.report.catalog import load_harnesses, load_servers, load_weights
@@ -30,31 +30,20 @@ _DEFAULT_CONF_DIR = _REPO_ROOT / "conf"
 _DEFAULT_RESULTS_DIR = _REPO_ROOT / "results"
 
 
-def _load_code_bench_ids(conf_dir: Path) -> list[str]:
-    """conf/bench/*.yaml のうち、種別が code のベンチ ID を昇順で返す。"""
-    ids: list[str] = []
+def _load_code_benches(conf_dir: Path) -> dict[str, dict[str, Any]]:
+    """conf/bench/*.yaml のうち種別が code のベンチ設定を、ベンチ ID をキーにして返す。"""
+    benches: dict[str, dict[str, Any]] = {}
     for path in sorted((conf_dir / "bench").glob("*.yaml")):
         data = OmegaConf.to_container(OmegaConf.load(path), resolve=True)
         if isinstance(data, dict) and data.get("kind") == "code" and data.get("id"):
-            ids.append(str(data["id"]))
-    return ids
+            benches[str(data["id"])] = data
+    return benches
 
 
 def _require_known(label: str, value: str, known: list[str]) -> None:
     """指定された ID が conf/ に存在することを確かめ、無ければ候補を示して止める。"""
     if value not in known:
         raise ValueError(f"{label} が conf/ に無い: {value}（あるもの: {', '.join(known)}）")
-
-
-def _load_harbor_job_config(job_dir: Path) -> dict[str, Any] | None:
-    """記録の控えに含めるため、ジョブ直下の config.json があれば dict として読む。"""
-    if not job_dir.is_dir():
-        return None
-    path = job_dir / "config.json"
-    if not path.is_file():
-        return None
-    data = json.loads(path.read_text(encoding="utf-8"))
-    return data if isinstance(data, dict) else None
 
 
 def format_summary(record: RunRecord, saved_path: Path) -> str:
@@ -75,6 +64,7 @@ def format_summary(record: RunRecord, saved_path: Path) -> str:
         tool_text += f" (軌跡欠損 {m['tool_trajectory_missing']})"
     lines = [
         f"保存した: {saved_path}",
+        f"状態: {record.status}" + (f"（表には出さない: {record.error}）" if record.status != STATUS_OK else ""),
         f"結果: {m['passed']}/{m['total']} ({pct:.1f}%) | "
         f"無効 {m['invalid']} | 例外 {m['errors']} | 時間切れ {m['timeouts']} | "
         f"1課題 {time_text} | ツール失敗 {tool_text}",
@@ -129,11 +119,11 @@ def run_cli(args: argparse.Namespace) -> tuple[RunRecord, Path]:
     weights_by_id = {w.id: w for w in load_weights(conf_dir)}
     servers_by_id = {s.id: s for s in load_servers(conf_dir)}
     harnesses_by_id = {h.id: h for h in load_harnesses(conf_dir)}
-    code_bench_ids = _load_code_bench_ids(conf_dir)
+    code_benches = _load_code_benches(conf_dir)
 
     _require_known("重み ID", args.weights, sorted(weights_by_id))
     _require_known("推論サーバ設定 ID", args.server, sorted(servers_by_id))
-    _require_known("コードベンチ ID", args.bench, code_bench_ids)
+    _require_known("コードベンチ ID", args.bench, sorted(code_benches))
     _require_known("ハーネス ID", args.harness, sorted(harnesses_by_id))
 
     base_model_id = args.base_model or weights_by_id[args.weights].base_model_id
@@ -141,11 +131,14 @@ def run_cli(args: argparse.Namespace) -> tuple[RunRecord, Path]:
     job_dir = args.job_dir.expanduser()
 
     record_config: dict[str, Any] = {"job_dir": str(job_dir)}
-    harbor_config = _load_harbor_job_config(job_dir)
+    harbor_config = load_harbor_job_config(job_dir)
     if harbor_config is not None:
         record_config["harbor_config"] = harbor_config
 
     environment = {"localbench_commit": hostinfo.git_commit(_REPO_ROOT)}
+    bench = code_benches[args.bench]
+    # 自動取り込みと同じく、ベンチ設定の task_ids・n_tasks と照合して正式な結果かを判定する。
+    # 試走かどうかはジョブの config.json の datasets[].n_tasks（-l）から読む
     return import_harbor_job(
         job_dir,
         args.results_dir.expanduser(),
@@ -155,6 +148,8 @@ def run_cli(args: argparse.Namespace) -> tuple[RunRecord, Path]:
         server_id=args.server,
         bench_id=args.bench,
         harness_id=args.harness,
+        expected_task_ids=bench.get("task_ids"),
+        expected_n_tasks=bench.get("n_tasks"),
         host_id=args.host,
         production_paused=bool(args.production_paused),
         environment=environment,

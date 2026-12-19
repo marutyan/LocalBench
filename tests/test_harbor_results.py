@@ -11,7 +11,7 @@ import pytest
 from omegaconf import OmegaConf
 
 from localbench.codebench import cli as codebench_cli
-from localbench.codebench.harbor_results import import_harbor_job, summarize_harbor_job
+from localbench.codebench.harbor_results import import_harbor_job, judge_job_status, summarize_harbor_job
 from localbench.records import load_records
 from localbench.report import tables
 from localbench.report.catalog import load_harnesses, load_servers, load_weights
@@ -20,6 +20,10 @@ from localbench.report.catalog import load_harnesses, load_servers, load_weights
 CONF_DIR = Path(__file__).resolve().parents[1] / "conf"
 # 試行時刻の基準となる UTC 時刻
 BASE_TIME = datetime(2026, 12, 20, 0, 0, 0, tzinfo=UTC)
+# 偽の20問ジョブの課題名（予定した課題の集合として照合に使う）
+TWENTY_TASKS = [f"task-{i:02d}" for i in range(1, 21)]
+# conf/bench/code_swebench_verified.yaml に固定した20問
+SWE_TASK_IDS = OmegaConf.to_container(OmegaConf.load(CONF_DIR / "bench" / "code_swebench_verified.yaml"))["task_ids"]
 
 
 def _write_json(path: Path, payload: dict[str, Any]) -> None:
@@ -42,7 +46,8 @@ def _trial_payload(
     include_agent_result: bool = True,
 ) -> dict[str, Any]:
     """Harbor v0.30.0 の TrialResult モデルに合わせた最小の試行 JSON を組み立てる。"""
-    trial_name = f"{task_name}__trial"
+    # Harbor の試行名と同じく、組織名（swe-bench/ など）を除いた課題名から作る
+    trial_name = f"{task_name.split('/')[-1]}__trial"
     agent_execution = None
     if duration_s is not None:
         agent_execution = {
@@ -96,8 +101,27 @@ def _trial_payload(
     }
 
 
-def _create_twenty_task_job(job_dir: Path) -> Path:
-    """合格 12・不合格 3・無効 1・例外 2・時間切れ 2 の計 20 試行を持つ偽ジョブを作る。"""
+def _write_finished_job_result(job_dir: Path, n_total: int) -> None:
+    """Harbor が最後まで終えたジョブと同じく、finished_at のあるジョブ直下の result.json を書く。"""
+    _write_json(
+        job_dir / "result.json",
+        {
+            "schema_version": 1,
+            "id": "00000000-0000-0000-0000-000000000098",
+            "started_at": "2026-12-20T00:00:00",
+            "finished_at": "2026-12-20T01:00:00",
+            "n_total_trials": n_total,
+            "stats": {},
+        },
+    )
+
+
+def _create_twenty_task_job(job_dir: Path, task_names: list[str] | None = None) -> Path:
+    """合格 12・不合格 3・無効 1・例外 2・時間切れ 2 の計 20 試行を持つ偽ジョブを作る。
+
+    task_names を渡すと、20 試行の課題名をその順に置き換える（既定は task-01〜task-20）。
+    """
+    names = task_names or TWENTY_TASKS
     _write_json(
         job_dir / "config.json",
         {
@@ -107,7 +131,7 @@ def _create_twenty_task_job(job_dir: Path) -> Path:
             "n_samples": 1,
             "n_concurrent_trials": 1,
             "agents": [{"name": "claude-code", "model_name": "openai/local"}],
-            "datasets": [{"name": "swebench-verified", "n_tasks": 20}],
+            "datasets": [{"name": "swebench-verified", "n_tasks": None}],
             "tasks": [],
         },
     )
@@ -148,7 +172,7 @@ def _create_twenty_task_job(job_dir: Path) -> Path:
     for i in range(1, 13):
         trials.append(
             _trial_payload(
-                f"task-{i:02d}",
+                names[i - 1],
                 reward=1.0,
                 reward_valid=True,
                 duration_s=120,
@@ -161,7 +185,7 @@ def _create_twenty_task_job(job_dir: Path) -> Path:
     for i in range(13, 16):
         trials.append(
             _trial_payload(
-                f"task-{i:02d}",
+                names[i - 1],
                 reward=0.0,
                 reward_valid=True,
                 duration_s=180,
@@ -173,7 +197,7 @@ def _create_twenty_task_job(job_dir: Path) -> Path:
     # 1 件: 例外なしの無効試行（verifier_result なし、時間・トークンなし）
     trials.append(
         _trial_payload(
-            "task-16",
+            names[15],
             reward=None,
             reward_valid=False,
             duration_s=None,
@@ -183,7 +207,7 @@ def _create_twenty_task_job(job_dir: Path) -> Path:
     # 1 件: 例外かつ reward_valid=False（verifier が 1.0 を返していても不合格。キャッシュは欠損）
     trials.append(
         _trial_payload(
-            "task-17",
+            names[16],
             reward=1.0,
             reward_valid=False,
             duration_s=120,
@@ -197,7 +221,7 @@ def _create_twenty_task_job(job_dir: Path) -> Path:
     # 1 件: 例外かつ reward_valid=True（Harbor の規約で reward_valid=True でも例外ありなので不合格）
     trials.append(
         _trial_payload(
-            "task-18",
+            names[17],
             reward=1.0,
             reward_valid=True,
             duration_s=None,
@@ -209,7 +233,7 @@ def _create_twenty_task_job(job_dir: Path) -> Path:
     # 1 件: 時間切れ（AgentTimeoutError。Harbor では reward_valid=True かつ reward=1 になり得るが不合格）
     trials.append(
         _trial_payload(
-            "task-19",
+            names[18],
             reward=1.0,
             reward_valid=True,
             duration_s=300,
@@ -223,7 +247,7 @@ def _create_twenty_task_job(job_dir: Path) -> Path:
     # 1 件: 検証の時間切れ（VerifierTimeoutError。reward_valid=False）
     trials.append(
         _trial_payload(
-            "task-20",
+            names[19],
             reward=None,
             reward_valid=False,
             duration_s=300,
@@ -313,6 +337,8 @@ def test_imported_record_renders_in_coding_table(tmp_path: Path) -> None:
         server_id="gemma4-llamacpp-mxfp4-code-np1",
         bench_id="code-swebench-verified",
         harness_id="claude-code",
+        expected_task_ids=TWENTY_TASKS,
+        expected_n_tasks=20,
         host_id="emma",
         production_paused=True,
         created_at="2026-12-20T01:00:00+09:00",
@@ -325,6 +351,8 @@ def test_imported_record_renders_in_coding_table(tmp_path: Path) -> None:
     )
     assert record.bench_id == "code-swebench-verified"
     assert record.harness_id == "claude-code"
+    assert record.status == "ok"
+    assert record.error is None
 
     loaded = load_records(results_dir)
     rows = tables.group_by_config(loaded)
@@ -467,7 +495,7 @@ def test_cli_imports_job_resolves_conf_and_prints_summary(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    job_dir = _create_twenty_task_job(tmp_path / "jobs" / "swebench-gemma4-claude")
+    job_dir = _create_twenty_task_job(tmp_path / "jobs" / "swebench-gemma4-claude", SWE_TASK_IDS)
     results_dir = tmp_path / "results"
 
     codebench_cli.main(
@@ -491,6 +519,7 @@ def test_cli_imports_job_resolves_conf_and_prints_summary(
     )
 
     out = capsys.readouterr().out
+    assert "状態: ok" in out
     assert "12/20 (60.0%)" in out
     assert "無効 3" in out
     assert "例外 2" in out
@@ -503,6 +532,7 @@ def test_cli_imports_job_resolves_conf_and_prints_summary(
     assert records[0].base_model_id == "gemma4-26b-a4b-it"
     assert records[0].engine_id == "llamacpp-20261207"
     assert records[0].production_paused is True
+    assert records[0].status == "ok"
 
 
 def test_cli_rejects_unknown_bench_id(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -575,6 +605,7 @@ def test_summarize_and_import_aggregates_tool_errors_and_renders_percentage(tmp_
         _claude_trajectory([("c1", False), ("c2", True), ("c3", False), ("c4", None)]),
     )
     # task-03: trajectory.json なし
+    _write_finished_job_result(job_dir, 3)
 
     results_dir = tmp_path / "results"
     record, _ = import_harbor_job(
@@ -586,6 +617,8 @@ def test_summarize_and_import_aggregates_tool_errors_and_renders_percentage(tmp_
         server_id="gemma4-llamacpp-mxfp4-code-np1",
         bench_id="code-swebench-verified",
         harness_id="claude-code",
+        expected_task_ids=["task-01", "task-02", "task-03"],
+        expected_n_tasks=3,
         created_at="2026-12-20T03:00:00+09:00",
     )
 
@@ -632,6 +665,7 @@ def test_zero_tool_calls_returns_none_rate_and_dash_in_table(tmp_path: Path) -> 
             ],
         },
     )
+    _write_finished_job_result(job_dir, 1)
 
     results_dir = tmp_path / "results"
     record, _ = import_harbor_job(
@@ -643,6 +677,8 @@ def test_zero_tool_calls_returns_none_rate_and_dash_in_table(tmp_path: Path) -> 
         server_id="gemma4-llamacpp-mxfp4-code-np1",
         bench_id="code-swebench-verified",
         harness_id="claude-code",
+        expected_task_ids=["task-01"],
+        expected_n_tasks=1,
         created_at="2026-12-20T03:10:00+09:00",
     )
 
@@ -694,6 +730,7 @@ def test_unsupported_harness_returns_none_rate_and_renders_unsupported_in_table(
         },
     )
     # task-02 は軌跡ファイルなし
+    _write_finished_job_result(job_dir, 2)
 
     results_dir = tmp_path / "results"
     record, _ = import_harbor_job(
@@ -705,6 +742,8 @@ def test_unsupported_harness_returns_none_rate_and_renders_unsupported_in_table(
         server_id="gemma4-llamacpp-mxfp4-code-np1",
         bench_id="code-swebench-verified",
         harness_id="mini-swe-agent",
+        expected_task_ids=["task-01", "task-02"],
+        expected_n_tasks=2,
         created_at="2026-12-20T03:20:00+09:00",
     )
 
@@ -767,7 +806,10 @@ def test_cli_summary_formats_tool_error_rate_and_unsupported(
             "2026-12-20T04:00:00+09:00",
         ]
     )
-    assert "ツール失敗 25.0% (1/4)" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "ツール失敗 25.0% (1/4)" in out
+    # 1問だけのジョブは本計測の20問と一致しないので、表に出さない記録として残す
+    assert "状態: incomplete" in out
 
     codebench_cli.main(
         [
@@ -789,3 +831,107 @@ def test_cli_summary_formats_tool_error_rate_and_unsupported(
         ]
     )
     assert "ツール失敗 判定不可" in capsys.readouterr().out
+
+
+def test_judge_job_status_separates_trial_and_incomplete_jobs(tmp_path: Path) -> None:
+    job_dir = _create_twenty_task_job(tmp_path / "jobs" / "full")
+    metrics = summarize_harbor_job(job_dir, harness_id="claude-code")
+    assert metrics["job_finished"] is True
+    assert metrics["job_task_limit"] is None
+
+    # 予定の20問がそろい、Harbor も正常終了したジョブだけが ok。例外・時間切れの試行は不合格として残る
+    assert judge_job_status(metrics, expected_task_ids=TWENTY_TASKS, expected_n_tasks=20, harbor_returncode=0) == (
+        "ok",
+        None,
+    )
+    assert judge_job_status(metrics, expected_task_ids=TWENTY_TASKS, expected_n_tasks=20, limit=20) == (
+        "trial",
+        "--limit 20 の試走",
+    )
+    assert judge_job_status(metrics, expected_task_ids=TWENTY_TASKS, expected_n_tasks=20, harbor_returncode=1) == (
+        "incomplete",
+        "harbor run が終了コード 1 で終わった",
+    )
+    assert judge_job_status(metrics, expected_task_ids=None, expected_n_tasks=20) == (
+        "incomplete",
+        "ベンチ設定に task_ids が無く、予定した課題の集合を確かめられない",
+    )
+    other = [*TWENTY_TASKS[:19], "task-99"]
+    assert judge_job_status(metrics, expected_task_ids=other, expected_n_tasks=20) == (
+        "incomplete",
+        "予定した課題の試行が無い（1 件）: task-99; 予定に無い課題の試行がある: task-20",
+    )
+
+
+def test_judge_job_status_detects_limit_unfinished_and_duplicates(tmp_path: Path) -> None:
+    # 手動取り込みでは --limit を知らないので、config.json の datasets[].n_tasks（-l）から試走と判定する
+    limited = tmp_path / "jobs" / "limited"
+    trial = _trial_payload("task-01", reward=1.0, reward_valid=True, duration_s=60)
+    _write_json(limited / trial["trial_name"] / "result.json", trial)
+    _write_json(limited / "config.json", {"agents": [{"name": "claude-code"}], "datasets": [{"n_tasks": 1}]})
+    _write_finished_job_result(limited, 1)
+    metrics = summarize_harbor_job(limited, harness_id="claude-code")
+    status, error = judge_job_status(metrics, expected_task_ids=TWENTY_TASKS, expected_n_tasks=20)
+    assert status == "trial"
+    assert error is not None and error.startswith("--limit 1 の試走; ")
+
+    # finished_at の無い result.json は中断したジョブなので incomplete
+    unfinished = tmp_path / "jobs" / "unfinished"
+    _write_json(unfinished / trial["trial_name"] / "result.json", trial)
+    _write_json(
+        unfinished / "result.json",
+        {"started_at": "2026-12-20T00:00:00", "finished_at": None, "n_total_trials": 1, "stats": {}},
+    )
+    metrics = summarize_harbor_job(unfinished, harness_id="claude-code")
+    assert judge_job_status(metrics, expected_task_ids=["task-01"], expected_n_tasks=1) == (
+        "incomplete",
+        "Harbor のジョブが完了していない（result.json に finished_at が無い）",
+    )
+
+    # 同じ課題の試行が2つあるジョブ（2試行で予定は2問）は incomplete
+    duplicated = tmp_path / "jobs" / "duplicated"
+    for suffix in ("a", "b"):
+        payload = _trial_payload("task-01", reward=1.0, reward_valid=True, duration_s=60)
+        payload["trial_name"] = f"task-01__{suffix}"
+        _write_json(duplicated / payload["trial_name"] / "result.json", payload)
+    _write_finished_job_result(duplicated, 2)
+    metrics = summarize_harbor_job(duplicated, harness_id="claude-code")
+    assert judge_job_status(metrics, expected_task_ids=["task-01", "task-02"], expected_n_tasks=2) == (
+        "incomplete",
+        "同じ課題の試行が重複している: task-01; 予定した課題の試行が無い（1 件）: task-02",
+    )
+
+
+def test_later_trial_run_does_not_replace_official_result_in_table(tmp_path: Path) -> None:
+    results_dir = tmp_path / "results"
+    common = {
+        "weights_id": "gemma4-26b-a4b-it-mxfp4",
+        "base_model_id": "gemma4-26b-a4b-it",
+        "engine_id": "llamacpp-20261207",
+        "server_id": "gemma4-llamacpp-mxfp4-code-np1",
+        "bench_id": "code-swebench-verified",
+        "harness_id": "claude-code",
+        "expected_task_ids": TWENTY_TASKS,
+        "expected_n_tasks": 20,
+    }
+    full = _create_twenty_task_job(tmp_path / "jobs" / "full")
+    import_harbor_job(full, results_dir, created_at="2026-12-20T01:00:00+09:00", **common)
+
+    # 後から1問だけ合格した試走を取り込んでも、表は正式な 12/20 のまま
+    trial_job = tmp_path / "jobs" / "trial"
+    trial = _trial_payload("task-01", reward=1.0, reward_valid=True, duration_s=60)
+    _write_json(trial_job / trial["trial_name"] / "result.json", trial)
+    _write_finished_job_result(trial_job, 1)
+    record, _ = import_harbor_job(trial_job, results_dir, created_at="2026-12-20T02:00:00+09:00", limit=1, **common)
+    assert record.status == "trial"
+
+    rows = tables.group_by_config(load_records(results_dir))
+    report_cfg = OmegaConf.to_container(OmegaConf.load(CONF_DIR / "report.yaml"), resolve=True)
+    table = tables.coding_table(
+        rows,
+        {w.id: w for w in load_weights(CONF_DIR)},
+        {s.id: s for s in load_servers(CONF_DIR)},
+        {h.id: h for h in load_harnesses(CONF_DIR)},
+        report_cfg,
+    )
+    assert "| 60% (12/20) | — | — |" in table.splitlines()[2]

@@ -121,6 +121,52 @@ def test_coding_table_shows_unmeasured_configs_as_blank_and_one_row_per_harness(
     assert "50% (10/20)" in lines[2] and "25% (5/20)" in lines[3]
 
 
+def test_coding_table_weights_time_per_task_by_measured_trials():
+    cfg = {**REPORT_CFG, "code_benches": [{"id": "code-a", "label": "A"}, {"id": "code-b", "label": "B"}]}
+    # code-a は20件すべて実測で平均10分、code-b は19件が欠損し実測1件で1分。
+    # 単純平均なら 5.5 分だが、実測21件の加重平均は (10*20 + 1*1) / 21 = 9.571… → 9.6 分
+    records = [
+        _record(
+            "a",
+            "code-a",
+            {"pass_rate": 0.5, "passed": 10, "total": 20, "time_per_task_min": 10.0, "time_missing": 0},
+            harness="h1",
+        ),
+        _record(
+            "a",
+            "code-b",
+            {"pass_rate": 0.0, "passed": 0, "total": 20, "time_per_task_min": 1.0, "time_missing": 19},
+            harness="h1",
+        ),
+    ]
+    lines = tables.coding_table(tables.group_by_config(records), {}, {}, {}, cfg).splitlines()
+    assert "| 50% (10/20) | 0% (0/20) | 9.6 |" in lines[2]
+
+
+def test_group_by_config_ignores_trial_and_incomplete_records():
+    records = [
+        _code("h1", "code-a", 10),
+        _record(
+            "a",
+            "code-a",
+            {"pass_rate": 1.0, "passed": 1, "total": 1},
+            created_at="2026-12-20T00:00:00+09:00",
+            status="trial",
+            harness="h1",
+        ),
+        _record(
+            "a",
+            "code-a",
+            {"pass_rate": 1.0, "passed": 3, "total": 3},
+            created_at="2026-12-21T00:00:00+09:00",
+            status="incomplete",
+            harness="h1",
+        ),
+    ]
+    rows = tables.group_by_config(records)
+    assert rows[0].code[("h1", "code-a")].metrics["passed"] == 10
+
+
 def test_coding_table_distinguishes_tool_error_rate_unsupported_and_unmeasured():
     cfg = {**REPORT_CFG, "code_benches": [{"id": "code-a", "label": "A"}]}
     records = [
