@@ -18,7 +18,7 @@ from hydra import compose, initialize_config_dir
 from omegaconf import DictConfig, OmegaConf
 
 from localbench import cli as bench_cli
-from localbench import hostinfo
+from localbench import hostinfo, lock
 from localbench.engines import build_server
 from localbench.harness import adapters, smoke
 from localbench.harness import install as inst
@@ -95,7 +95,7 @@ def check(harness_ids: list[str], overrides: list[str], timeout_s: int) -> list[
     pause = ProductionPause(cfg.host.production_services) if cfg.pause_production else contextlib.nullcontext()
     outcomes: dict[str, dict[str, Any]] = {}
     engine_stats: dict[str, Any] = {}
-    with pause:
+    with lock.exclusive(cfg.host.lock_file), pause:
         bench_cli._check_gpus_free(str(cfg.server.cuda_visible_devices))
         try:
             server.start()

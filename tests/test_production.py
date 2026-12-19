@@ -54,3 +54,17 @@ def test_failed_stop_restores_already_stopped_services():
     with pytest.raises(RuntimeError), ProductionPause(["runner", "llm"], run=fake):
         pass
     assert fake.active == {"runner", "llm"}
+
+
+def test_exclusive_lock_blocks_a_second_holder(tmp_path):
+    import fcntl
+
+    from localbench.lock import exclusive
+
+    lock_file = tmp_path / "run.lock"
+    with exclusive(lock_file), lock_file.open("a+") as other:
+        # 別の持ち主はロックを取れない
+        with pytest.raises(BlockingIOError):
+            fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with lock_file.open("a+") as other:
+        fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)

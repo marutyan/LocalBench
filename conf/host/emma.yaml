@@ -21,3 +21,5 @@ production_services:
 harness_root: ~/.local/share/localbench/harnesses
 # npm のハーネスを動かす LocalBench 専用の Node.js（fnm や dotfiles 側の Node は使わない）
 node_version: 24.24.0
+# 計測を1つずつ順に動かすためのロックファイル。GPU と本番サービスの停止を、複数の担当で同時に使わないようにする
+lock_file: ~/.local/share/localbench/run.lock

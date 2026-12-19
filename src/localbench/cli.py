@@ -18,7 +18,7 @@ import hydra
 from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig, OmegaConf
 
-from localbench import hostinfo
+from localbench import hostinfo, lock
 from localbench.benches import build_bench
 from localbench.engines import build_server
 from localbench.production import ProductionPause
@@ -95,7 +95,7 @@ def run(cfg: DictConfig) -> RunRecord:
     pause = ProductionPause(cfg.host.production_services) if cfg.pause_production else contextlib.nullcontext()
     server = build_server(cfg.server, cfg.weights.path, output_dir / "llama-server.log")
     try:
-        with pause:
+        with lock.exclusive(cfg.host.lock_file), pause:
             _check_gpus_free(str(cfg.server.cuda_visible_devices))
             try:
                 server.start()
