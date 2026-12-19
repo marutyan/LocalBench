@@ -1,0 +1,15 @@
+# 計測を行うマシン。GPU・保存先・計測中に止める本番サービスを持つ。
+id: emma
+# 一軍の重みを置く増設SSD（WD Blue SN5100, PCIe Gen4 x4）
+models_root: /mnt/models
+gpus:
+  - {index: 0, name: RTX 5080, vram_gib: 16}
+  - {index: 1, name: Quadro RTX 8000, vram_gib: 48}
+# 計測中に止める systemd --user のサービス。この順に止め、逆順に戻す。
+# LLMを使うワーカーを先に止め、LLM本体を後に止めることで、処理途中の失敗を防ぐ。
+production_services:
+  - actions-runner-paperbot
+  - paperapp-worker
+  - paperapp-translation-worker
+  - gemma4-llm
+  - paperapp-plamo-translate

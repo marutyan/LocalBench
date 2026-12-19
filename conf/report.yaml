@@ -1,0 +1,20 @@
+# README の一覧表の作り方。localbench-report が読む（計測の設定には含まれない）。
+
+# 総合スコアに使う用途・コードの採点と重み。すべてそろった構成だけ総合を出す
+composite_weights:
+  code: 1
+  paperapp: 1
+  paperbot: 1
+
+# 主表に出す速度の代表条件（Artificial Analysis の見出しの値に相当）
+headline_speed:
+  input_tokens: 4096
+  concurrency: 1
+
+# 主表に並べる公称値の列。キーは conf/base_model/*.yaml の published.scores のキー
+published_columns:
+  - {key: livecodebench_v6, label: "LCB v6"}
+  - {key: gpqa_diamond, label: "GPQA◇"}
+  - {key: hle, label: "HLE"}
+  - {key: swe_bench_pro, label: "SWE-bench Pro"}
+  - {key: mmlu_pro, label: "MMLU-Pro"}

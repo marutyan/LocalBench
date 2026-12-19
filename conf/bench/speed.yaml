@@ -1,0 +1,12 @@
+# prefill と decode の速度を、入力長と同時実行数ごとに測る。
+# 入力はトークン数を正確にそろえた合成文で、プロンプトキャッシュは使わない。
+id: speed
+kind: speed
+input_tokens: [512, 4096, 16384, 32768]
+output_tokens: 256
+concurrency: [1, 4]
+# 各条件を何回測り、中央値を取るか
+repeats: 3
+# 計測前に一度だけ流す、読み込み直後の遅さを除くためのリクエスト
+warmup_requests: 1
+request_timeout_s: 900

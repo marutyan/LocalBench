@@ -1,0 +1,9 @@
+# RTX 5080 (sm_120) と Quadro RTX 8000 (sm_75) の両方のカーネルを持つビルド。2枚に分けて載せる構成で使う。
+id: llamacpp-master
+kind: llamacpp
+binary: /home/emma/PrivateDev/llamacpp-master/build/bin/llama-server
+source_dir: /home/emma/PrivateDev/llamacpp-master
+env: {}
+host: 127.0.0.1
+port: 18080
+startup_timeout_s: 600

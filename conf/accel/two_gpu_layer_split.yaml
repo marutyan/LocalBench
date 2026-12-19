@@ -1,0 +1,11 @@
+# RTX 5080 と Quadro RTX 8000 に層を分けて載せる。比率は VRAM 容量 16:48 に合わせた初期値。
+id: two-gpu-layer-split
+cuda_visible_devices: "0,1"
+args:
+  n-gpu-layers: 999
+  flash-attn: "on"
+  ctx-size: 36864
+  parallel: 4
+  kv-unified: true
+  split-mode: layer
+  tensor-split: "16,48"

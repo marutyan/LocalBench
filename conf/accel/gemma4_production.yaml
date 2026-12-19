@@ -1,0 +1,13 @@
+# 本番の gemma4-llm.service と同じ起動設定（2026-12-19 時点）。本番の速度をそのまま測るために使う。
+id: gemma4-production
+cuda_visible_devices: "0"
+args:
+  n-gpu-layers: 999
+  flash-attn: "on"
+  parallel: 16
+  kv-unified: true
+  ctx-size: 81920
+  cache-type-k: q4_0
+  cache-type-v: q4_0
+  cache-reuse: 256
+  reasoning: "off"

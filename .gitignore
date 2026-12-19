@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Hydraが実行ごとに作るログと設定の控え。結果の正本は results/ に置く
+outputs/
+multirun/
+
+# 秘密情報
+.env
+.env.*
+!.env.example

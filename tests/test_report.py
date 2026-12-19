@@ -1,0 +1,97 @@
+"""記録と conf から README の表が作れること、総合と並び順の規則を確かめる。"""
+
+from pathlib import Path
+
+import pytest
+
+from localbench.records import RunRecord
+from localbench.report import tables
+from localbench.report.catalog import load_base_models, load_weights
+from localbench.report.cli import END_MARKER, START_MARKER, replace_between_markers
+
+CONF = Path(__file__).resolve().parents[1] / "conf"
+REPORT_CFG = {
+    "composite_weights": {"code": 1, "paperapp": 1, "paperbot": 1},
+    "headline_speed": {"input_tokens": 4096, "concurrency": 1},
+    "published_columns": [{"key": "livecodebench_v6", "label": "LCB v6"}],
+}
+
+
+def _record(weights_id, bench, metrics, created_at="2026-12-19T00:00:00+09:00", status="ok"):
+    return RunRecord(
+        run_id=f"{weights_id}-{bench}-{created_at}",
+        created_at=created_at,
+        status=status,
+        weights_id=weights_id,
+        base_model_id="",
+        engine_id="eng",
+        accel_id="acc",
+        bench_id=bench,
+        host_id="emma",
+        production_paused=True,
+        metrics=metrics,
+    )
+
+
+def _speed(decode):
+    point = {
+        "input_tokens": 4096,
+        "concurrency": 1,
+        "status": "ok",
+        "prefill_tps": 1000.0,
+        "decode_tps": decode,
+        "ttft_s": 0.5,
+        "aggregate_output_tps": decode,
+    }
+    return {"points": [point]}
+
+
+def test_catalog_resolves_base_model_and_published_scores():
+    weights = {w.id: w for w in load_weights(CONF)}
+    bases = load_base_models(CONF)
+    w = weights["gemma4-26b-a4b-it-mxfp4"]
+    assert w.base_model_id == "gemma4-26b-a4b-it"
+    assert bases[w.base_model_id]["published"]["scores"]["livecodebench_v6"] == 77.1
+
+
+def test_group_keeps_latest_ok_record_per_bench():
+    rows = tables.group_by_config(
+        [
+            _record("a", "speed", _speed(10.0), created_at="2026-12-01T00:00:00+09:00"),
+            _record("a", "speed", _speed(20.0), created_at="2026-12-02T00:00:00+09:00"),
+            _record("a", "speed", _speed(99.0), created_at="2026-12-03T00:00:00+09:00", status="failed"),
+        ]
+    )
+    assert len(rows) == 1
+    assert rows[0].latest["speed"].metrics["points"][0]["decode_tps"] == 20.0
+
+
+def test_composite_requires_all_scores():
+    full = [_record("a", b, {"score": s}) for b, s in [("code", 60), ("paperapp", 90), ("paperbot", 30)]]
+    row = tables.group_by_config(full)[0]
+    assert tables.composite_score(row, REPORT_CFG["composite_weights"]) == pytest.approx(60)
+    partial = tables.group_by_config(full[:2])[0]
+    assert tables.composite_score(partial, REPORT_CFG["composite_weights"]) is None
+
+
+def test_leaderboard_orders_by_decode_when_no_composite_and_shows_published():
+    weights = {w.id: w for w in load_weights(CONF)}
+    bases = load_base_models(CONF)
+    rows = tables.group_by_config(
+        [
+            _record("gemma4-26b-a4b-it-mxfp4", "speed", _speed(50.0)),
+            _record("qwen38-flash-next-ud-iq4_xs", "speed", _speed(25.0)),
+        ]
+    )
+    text = tables.leaderboard(rows, weights, bases, REPORT_CFG)
+    lines = text.splitlines()
+    assert "Gemma 4 26B-A4B-it" in lines[2] and "77.1" in lines[2]
+    assert "Qwen3.8-Flash-Next" in lines[3] and "91.9" in lines[3]
+
+
+def test_replace_between_markers_keeps_surrounding_text_and_rejects_missing_markers():
+    text = f"前\n{START_MARKER}\n古い表\n{END_MARKER}\n後\n"
+    out = replace_between_markers(text, "新しい表")
+    assert out == f"前\n{START_MARKER}\n新しい表\n{END_MARKER}\n後\n"
+    with pytest.raises(ValueError):
+        replace_between_markers("目印なし", "表")

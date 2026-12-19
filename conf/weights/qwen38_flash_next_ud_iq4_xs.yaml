@@ -1,0 +1,16 @@
+# 旧本番(paperapp)の重み。手元は3分割だが、配布元は現在4分割で、同じファイルか確認できていない（要確認）。
+defaults:
+  - /base_model@base_model: qwen38_flash_next
+
+id: qwen38-flash-next-ud-iq4_xs
+hf_repo: unsloth/Qwen3.8-Flash-Next-GGUF
+files:
+  - Qwen3.8-Flash-Next-UD-IQ4_XS-00001-of-00003.gguf
+  - Qwen3.8-Flash-Next-UD-IQ4_XS-00002-of-00003.gguf
+  - Qwen3.8-Flash-Next-UD-IQ4_XS-00003-of-00003.gguf
+quant: UD-IQ4_XS
+size_gb: 93.6
+sha256: null
+location: local
+path: /home/emma/PrivateDev/models/gguf/qwen38-flash-next/UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00001-of-00003.gguf
+tags: []

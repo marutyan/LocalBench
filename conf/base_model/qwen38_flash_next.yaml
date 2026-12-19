@@ -1,0 +1,27 @@
+# 量子化前の元モデルと、配布元が発表した公称ベンチ値。公称値は元モデルの値であり、量子化した重みの実測値ではない。
+id: qwen38-flash-next
+name: Qwen3.8-Flash-Next
+hf_repo: Qwen/Qwen3.8-Flash-Next
+# 125B（うち 6B が活性）。別に n-gram embedding 51B と MTP 4B を持つ
+params_total_b: 125
+params_active_b: 6
+context_k: 256
+license: qwen-community-1.0
+published:
+  source: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+  checked_on: 2026-12-19
+  # temp=1.0, top_p=0.95, 256K context, thinking 有効（カードの脚注より）
+  scores:
+    livecodebench_v6: 91.9
+    gpqa_diamond: 91.7
+    hle: 35.9
+    swe_bench_pro: 62.5
+    swe_bench_multilingual: 81.0
+    deepswe_1_1: 58.7
+    ifbench: 81.3
+    toolathlon_verified: 73.5
+  notes:
+    hle: "GPT-4o で採点。ツールの有無はカードに記載なし"
+    swe_bench_pro: "Claude Code ハーネス"
+    swe_bench_multilingual: "mini-SWE-agent ハーネス"
+    deepswe_1_1: "Claude Code と mini-SWE-agent の高い方"

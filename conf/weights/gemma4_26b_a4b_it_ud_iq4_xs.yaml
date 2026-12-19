@@ -1,0 +1,13 @@
+# unsloth 配布の Dynamic 量子化。sha256 が HF の LFS oid と一致することを 2026-12-19 に確認した。
+defaults:
+  - /base_model@base_model: gemma4_26b_a4b_it
+
+id: gemma4-26b-a4b-it-ud-iq4_xs
+hf_repo: unsloth/gemma-4-26B-A4B-it-GGUF
+files: [gemma-4-26B-A4B-it-UD-IQ4_XS.gguf]
+quant: UD-IQ4_XS
+size_gb: 13.6
+sha256: babd1e389d386352f71600765d37390f7dc993fbfad6725caccf996ffe34aecf
+location: local
+path: /home/emma/PrivateDev/models/gguf/model-swap-20261114/gemma4-26b-a4b-ud-q4_k_xl/gemma-4-26B-A4B-it-UD-IQ4_XS.gguf
+tags: []

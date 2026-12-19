@@ -1,0 +1,10 @@
+# 本番の gemma4-llm と同じ llama.cpp のビルド（commit 8e821c729, 2026-12-06）。RTX 5080 (sm_120) 専用。
+id: llamacpp-20261207
+kind: llamacpp
+binary: /home/emma/PrivateDev/llamacpp-20261207/build/bin/llama-server
+source_dir: /home/emma/PrivateDev/llamacpp-20261207
+env:
+  LD_LIBRARY_PATH: /home/emma/PrivateDev/cuda-13.0/lib64
+host: 127.0.0.1
+port: 18080
+startup_timeout_s: 600

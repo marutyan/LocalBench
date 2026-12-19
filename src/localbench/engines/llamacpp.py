@@ -1,0 +1,122 @@
+"""llama.cpp の llama-server を子プロセスとして起動・停止する。"""
+
+from __future__ import annotations
+
+import logging
+import os
+import subprocess
+import time
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+from localbench import hostinfo
+
+log = logging.getLogger(__name__)
+
+
+def build_command(binary: str, model_path: str, host: str, port: int, args: Mapping[str, Any]) -> list[str]:
+    """llama-server の起動コマンドを組み立てる。
+
+    args は長いオプション名をキーに持つ。値が true ならフラグだけ、false または null なら指定しない。
+    """
+    command = [binary, "--model", model_path, "--host", host, "--port", str(port), "--no-webui"]
+    for key, value in args.items():
+        if value is None or value is False:
+            continue
+        command.append(f"--{key}")
+        if value is not True:
+            command.append(str(value))
+    return command
+
+
+# 設定から llama-server を起動し、/health が 200 を返すまで待つ。読み込み時間とピークRSSも記録する。
+class LlamaCppServer:
+    def __init__(
+        self,
+        engine_cfg: Mapping[str, Any],
+        accel_cfg: Mapping[str, Any],
+        model_path: str,
+        log_path: Path,
+    ) -> None:
+        self._engine = engine_cfg
+        self._accel = accel_cfg
+        self._model_path = model_path
+        self._log_path = log_path
+        self._process: subprocess.Popen | None = None
+        self._stats: dict[str, Any] = {}
+        self.base_url = f"http://{engine_cfg['host']}:{engine_cfg['port']}"
+
+    def command(self) -> list[str]:
+        return build_command(
+            self._engine["binary"],
+            self._model_path,
+            self._engine["host"],
+            int(self._engine["port"]),
+            self._accel["args"],
+        )
+
+    def start(self) -> None:
+        env = {
+            **os.environ,
+            **{k: str(v) for k, v in self._engine.get("env", {}).items()},
+            # nvidia-smi と同じ番号でGPUを選ぶ
+            "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
+            "CUDA_VISIBLE_DEVICES": str(self._accel["cuda_visible_devices"]),
+        }
+        command = self.command()
+        self._stats["command"] = command
+        log.info("llama-server を起動: %s", " ".join(command))
+        self._log_path.parent.mkdir(parents=True, exist_ok=True)
+        log_file = self._log_path.open("w")
+        started = time.monotonic()
+        self._process = subprocess.Popen(command, env=env, stdout=log_file, stderr=subprocess.STDOUT)
+        self._wait_until_ready(started, float(self._engine["startup_timeout_s"]))
+        self._stats["load_s"] = round(time.monotonic() - started, 2)
+        self._stats["gpu_memory_used_mib_after_load"] = hostinfo.gpu_memory_used_mib()
+
+    def _wait_until_ready(self, started: float, timeout_s: float) -> None:
+        while time.monotonic() - started < timeout_s:
+            assert self._process is not None
+            if self._process.poll() is not None:
+                raise RuntimeError(
+                    f"llama-server が起動中に終了した (code={self._process.returncode})。"
+                    f"ログ: {self._log_path}\n{self._log_tail()}"
+                )
+            try:
+                if httpx.get(f"{self.base_url}/health", timeout=2).status_code == 200:
+                    return
+            except httpx.TransportError:
+                pass
+            time.sleep(1)
+        raise TimeoutError(f"llama-server が {timeout_s} 秒以内に起動しなかった。ログ: {self._log_path}")
+
+    def _log_tail(self, lines: int = 20) -> str:
+        return "\n".join(self._log_path.read_text(errors="replace").splitlines()[-lines:])
+
+    def _peak_rss_mib(self) -> int | None:
+        # Linux の VmHWM はプロセス開始からの最大常駐メモリ。CPU側へ逃がした重みの量の目安になる
+        assert self._process is not None
+        status = Path(f"/proc/{self._process.pid}/status")
+        if not status.exists():
+            return None
+        for line in status.read_text().splitlines():
+            if line.startswith("VmHWM:"):
+                return int(line.split()[1]) // 1024
+        return None
+
+    def stop(self) -> None:
+        if self._process is None or self._process.poll() is not None:
+            return
+        self._stats["peak_rss_mib"] = self._peak_rss_mib()
+        self._process.terminate()
+        try:
+            self._process.wait(timeout=60)
+        except subprocess.TimeoutExpired:
+            self._process.kill()
+            self._process.wait()
+
+    def stats(self) -> dict[str, Any]:
+        return dict(self._stats)

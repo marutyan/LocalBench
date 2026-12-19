@@ -1,0 +1,60 @@
+"""conf/ にある重みと元モデルの一覧を読む。README の重み一覧と公称値の正本はここ。"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from omegaconf import OmegaConf
+
+
+# README に出す重みの情報。conf/weights/*.yaml の1ファイルに対応する
+@dataclass(frozen=True)
+class WeightsInfo:
+    id: str
+    base_model_id: str
+    hf_repo: str | None
+    quant: str
+    size_gb: float
+    location: str
+    sha256: str | None
+    tags: list[str]
+
+
+def _base_model_file(weights_yaml: dict[str, Any]) -> str:
+    # 重みの設定は defaults の "/base_model@base_model: <ファイル名>" で元モデルを指す
+    for entry in weights_yaml.get("defaults", []):
+        if isinstance(entry, dict) and "/base_model@base_model" in entry:
+            return entry["/base_model@base_model"]
+    raise ValueError(f"元モデルの指定が無い: {weights_yaml.get('id')}")
+
+
+def load_base_models(conf_dir: Path) -> dict[str, dict[str, Any]]:
+    """元モデルの id から、その設定（公称値を含む）を引ける dict を返す。"""
+    models = {}
+    for path in sorted((conf_dir / "base_model").glob("*.yaml")):
+        data = OmegaConf.to_container(OmegaConf.load(path), resolve=True)
+        models[data["id"]] = data
+    return models
+
+
+def load_weights(conf_dir: Path) -> list[WeightsInfo]:
+    """conf/weights/*.yaml をすべて読み、元モデルの id を解決して返す。"""
+    file_to_id = {p.stem: OmegaConf.load(p)["id"] for p in (conf_dir / "base_model").glob("*.yaml")}
+    weights = []
+    for path in sorted((conf_dir / "weights").glob("*.yaml")):
+        data = OmegaConf.to_container(OmegaConf.load(path), resolve=True)
+        weights.append(
+            WeightsInfo(
+                id=data["id"],
+                base_model_id=file_to_id[_base_model_file(data)],
+                hf_repo=data.get("hf_repo"),
+                quant=data["quant"],
+                size_gb=float(data["size_gb"]),
+                location=data["location"],
+                sha256=data.get("sha256"),
+                tags=list(data.get("tags") or []),
+            )
+        )
+    return weights
