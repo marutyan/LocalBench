@@ -86,6 +86,19 @@ uv run localbench-tune sweep conf/tune/<model>.yaml --promote-per-role --harness
 bash scripts/tune-model.sh conf/tune/<model>.yaml --harness claude-code --harness codex
 ```
 
+### 自前課題の生成
+
+自分のリポジトリ（paperapp、paperbot など）で過去に merge した変更から、Harbor（v0.30.0）形式の評価課題を作る。対象リポジトリは private なので、課題の仕様 YAML も生成した課題ディレクトリも、このリポジトリには置かずリポジトリ外へ出力する。
+
+```bash
+# どこでも: テストを変更した過去の変更（merge commit・通常 commit の両方）から仕様 YAML の雛形を出す
+uv run localbench-own-tasks candidates ~/PrivateDev/paperapp --limit 20 > /tmp/own-tasks.yaml
+
+# 雛形の instruction と test_command（必要に応じて docker_base・setup）を記入したあと、
+# リポジトリ外の出力先へ Harbor 形式の課題ディレクトリを生成する（上書きは --force）
+uv run localbench-own-tasks generate /tmp/own-tasks.yaml --out ~/.local/share/localbench/own-tasks
+```
+
 ## 一覧表
 
 以下は `uv run localbench-report` が自動で書き換える。手で編集しない。

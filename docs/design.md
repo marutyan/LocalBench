@@ -78,7 +78,8 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
 今後はコーディングエージェントとしての活用を主な用途にする（2026-12-19 決定）。
 
 - 課題は3種類：SWE-bench Verified の一部（20問）、Terminal-Bench の一部（20問）、自前課題（paperapp・paperbot で過去に merge した変更から20問）。設定は `conf/bench/code_*.yaml`。
-- paperapp は private なので、自前課題の中身はこのリポジトリに置かず、emma 上で実行時に作る。
+- paperapp は private なので、自前課題の中身（仕様 YAML と生成した課題ディレクトリ）はこのリポジトリに置かず、実行環境のリポジトリ外ディレクトリへ作る。
+- 自前課題の探索と生成は `localbench-own-tasks`（`src/localbench/codebench/own_tasks.py`）で行う。`candidates <repo>` で first-parent 上のテスト変更を含む commit（merge commit と通常 commit の両方）から仕様 YAML の雛形を出し、`generate <spec.yaml> --out <dir> [--force]` で Harbor v0.30.0 形式の課題ディレクトリ（`task.toml`、`instruction.md`、`.git` 履歴を除いた `environment/`、隠しテストと採点スクリプトの `tests/`、oracle 確認用の `solution/`）を書き出す。
 - 記録する値：課題ごとの合否（合格率）、1課題の時間、ツール呼び出しの失敗率、使ったトークン数。計測結果には使ったハーネスを `harness_id` として残す。
 - README の「コーディングエージェント」の表は1行が「重み × 推論サーバ設定 × ハーネス」。まだ測っていない構成は空欄で出す。主表の「code」は、全コードベンチがそろったハーネスのうち合格率の平均が最も高いものの値とする。
 - コードエージェントは1本の会話で数万トークンの文脈を使うので、paperapp 向けに調整した推論サーバ設定（16並列で文脈を分け合う）とは別に、コード向けの設定（並列を減らし文脈を広く取る）が要る見込みである。
