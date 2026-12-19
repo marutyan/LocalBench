@@ -345,7 +345,9 @@ def coding_table(
             info.quant if info else _NA,
             _server_cell(servers.get(row.server_id), row.server_id),
         ]
-        harness_ids = sorted({h for h, _ in row.code}) or [None]
+        # 接続確認など、コードベンチ以外の記録しか無いハーネスは行に出さない
+        bench_ids = {b["id"] for b in benches}
+        harness_ids = sorted({h for h, b in row.code if b in bench_ids}) or [None]
         for harness_id in harness_ids:
             records = [row.code.get((harness_id, b["id"])) for b in benches] if harness_id else []
             measured = [r for r in records if r is not None]

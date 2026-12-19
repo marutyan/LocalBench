@@ -49,14 +49,42 @@ def _probe(bin_path: Path, env: dict[str, str]) -> str:
     return "起動失敗"
 
 
+def _run_check(ids: list[str], overrides: list[str], timeout_s: int) -> None:
+    # 計測と同じく、SIGTERM や ssh 切断でも本番サービスの再開とサーバの停止を通す
+    import logging
+    import signal
+
+    from localbench.cli import _raise_on_signal
+    from localbench.harness.check import check
+
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, _raise_on_signal)
+    logging.basicConfig(level=logging.INFO, format="[%(asctime)s][%(name)s][%(levelname)s] - %(message)s")
+    for record in check(ids, overrides, timeout_s):
+        m = record.metrics
+        result = "合格" if m.get("passed") else ("未対応" if m.get("status") == "skipped" else "不合格")
+        print(f"{record.harness_id:<18} {result:<4} {m.get('duration_s', '-')}秒 {m.get('reason', '')[:200]}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="localbench-harness", description=__doc__.splitlines()[0])
     parser.add_argument("--host", default="emma")
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("install", "status"):
+    for name in ("install", "status", "check"):
         p = sub.add_parser(name)
         p.add_argument("ids", nargs="*", help="ハーネス ID（省略時は全部）")
+    sub.choices["check"].add_argument(
+        "-o",
+        "--override",
+        action="append",
+        default=[],
+        help="Hydra の上書き（例: -o server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1）",
+    )
+    sub.choices["check"].add_argument("--timeout", type=int, default=600, help="1ハーネスあたりの上限（秒）")
     args = parser.parse_args()
+    if args.command == "check":
+        _run_check(args.ids, args.override, args.timeout)
+        return
 
     host, harnesses = _load(args.host)
     root = Path(host["harness_root"]).expanduser()

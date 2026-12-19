@@ -34,12 +34,19 @@ class HarnessLayout:
     bin_path: Path | None
 
 
-def sandbox_env(root: Path, node_dir: Path | None) -> dict[str, str]:
-    """本物のホームの設定ファイルを読み書きさせないための環境変数を作る。"""
-    home = root / SANDBOX_HOME
+def sandbox_env(
+    root: Path, node_dir: Path | None, home: Path | None = None, extra_path: Path | None = None
+) -> dict[str, str]:
+    """本物のホームの設定ファイルを読み書きさせないための環境変数を作る。
+
+    home を省くと導入用の共通ホーム（harness_root/_home）を使う。課題の実行では、実行ごとの一時ホームを渡す。
+    """
+    home = home or root / SANDBOX_HOME
     path = ["/usr/local/bin", "/usr/bin", "/bin"]
     if node_dir is not None:
         path.insert(0, str(node_dir / "bin"))
+    if extra_path is not None:
+        path.insert(0, str(extra_path))
     return {
         "HOME": str(home),
         "XDG_CONFIG_HOME": str(home / ".config"),
