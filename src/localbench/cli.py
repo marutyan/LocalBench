@@ -27,8 +27,8 @@ log = logging.getLogger(__name__)
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
-def _raise_on_sigterm(signum: int, frame: object) -> None:
-    # SIGTERM でも finally を通し、本番サービスの再開とエンジンの停止を確実に行う
+def _raise_on_signal(signum: int, frame: object) -> None:
+    # SIGTERM や ssh 切断(SIGHUP)でも finally を通し、本番サービスの再開とエンジンの停止を確実に行う
     raise SystemExit(f"signal {signum}")
 
 
@@ -88,7 +88,8 @@ def run(cfg: DictConfig) -> RunRecord:
 
 @hydra.main(config_path="../../conf", config_name="config", version_base=None)
 def main(cfg: DictConfig) -> None:
-    signal.signal(signal.SIGTERM, _raise_on_sigterm)
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, _raise_on_signal)
     record = run(cfg)
     if record.status != "ok":
         raise SystemExit(1)
