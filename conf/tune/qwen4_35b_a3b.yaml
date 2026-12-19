@@ -111,3 +111,21 @@ candidates:
       model-draft: /mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/mtp-Qwen4-35B-A3B-Q8_0.gguf
       spec-draft-n-max: 2
       n-gpu-layers-draft: 999
+
+  - id: qwen4-q4kxl-unified-kvq8-dflash2-ja-lora-np4
+    name: Qwen4-35B 非検閲UD-Q4_K_XL・2GPU統合・4並列・KV q8_0・DFlash2・日本語補正LoRA
+    role: unified_ja
+    vram_budget_mib: {"0": 15900, "1": 45200}
+    args:
+      parallel: 4
+      kv-unified: true
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      split-mode: layer
+      tensor-split: "16,32"
+      spec-type: draft-dflash2
+      model-draft: /mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/dflash-Qwen4-35B-A3B-Q8_0.gguf
+      spec-draft-n-max: 15
+      n-gpu-layers-draft: 999
+      lora: /mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/qwen4-35b-a3b-multilingual-fix.gguf

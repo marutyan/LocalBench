@@ -1,0 +1,14 @@
+# OS-Software 配布の Swift-Qwen4-35B-A3B 非検閲（Heretic）GSQ-RCO IQ3_S 版（コア 16.6GB + n-gram 11.5GB）。
+defaults:
+  - /base_model@base_model: qwen4_35b_a3b
+
+id: swift-qwen4-35b-a3b-heretic-iq3s
+hf_repo: OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF
+files:
+  - Swift-Qwen4-35B-A3B-Uncensored-Heretic-GSQ-RCO-IQ3_S-00001-of-00002.gguf
+  - Swift-Qwen4-35B-A3B-Uncensored-Heretic-GSQ-RCO-IQ3_S-00002-of-00002.gguf
+quant: GSQ-RCO-IQ3_S
+size_gb: 28.1
+sha256: 99bca265590f6f8ac4b1331099be876920d4d73b0e901417c88dd4e593e90b61
+location: local
+tags: [非検閲, 高速化派生]

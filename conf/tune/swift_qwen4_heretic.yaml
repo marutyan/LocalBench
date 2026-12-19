@@ -1,0 +1,71 @@
+# Swift-Qwen4-35B-A3B 非検閲 Heretic GSQ-RCO IQ3_S (28.1GB) の探索定義。
+weights: swift_qwen4_35b_a3b_heretic_iq3s
+engine: llamacpp_20261219
+probe:
+  input_tokens: [4096]
+  output_tokens: 256
+  concurrency: [1]
+  repeats: 1
+  warmup_requests: 1
+  request_timeout_s: 300
+base:
+  cuda_visible_devices: "0,1"
+  args:
+    n-gpu-layers: 999
+    flash-attn: "on"
+    cache-reuse: 256
+    jinja: true
+    alias: local
+    fit: "off"
+candidates:
+  - id: swift-qwen4-iq3s-b2-kvq8-dflash2
+    name: Swift-Qwen4 非検閲IQ3_S・2GPU(B2)・KV q8_0・DFlash2
+    role: coding_b2
+    vram_budget_mib: {"0": 15900, "1": 29500}
+    args:
+      parallel: 1
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      split-mode: layer
+      tensor-split: "16,28"
+      spec-type: draft-dflash2
+      model-draft: /mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/dflash-Qwen4-35B-A3B-Q8_0.gguf
+      spec-draft-n-max: 15
+      n-gpu-layers-draft: 999
+
+  - id: swift-qwen4-iq3s-b2-kvq8-nospec
+    name: Swift-Qwen4 非検閲IQ3_S・2GPU(B2)・KV q8_0・投機なし
+    role: coding_b2
+    vram_budget_mib: {"0": 15900, "1": 29500}
+    args:
+      parallel: 1
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      split-mode: layer
+      tensor-split: "16,28"
+
+  - id: swift-qwen4-iq3s-b1-gpu1-kvq8
+    name: Swift-Qwen4 非検閲IQ3_S・GPU1(B1)・KV q8_0
+    role: coding_b1
+    cuda_visible_devices: "1"
+    vram_budget_mib: {"1": 45200}
+    args:
+      parallel: 1
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+
+  - id: swift-qwen4-iq3s-unified-kvq8-np4
+    name: Swift-Qwen4 非検閲IQ3_S・2GPU統合・4並列・KV q8_0
+    role: unified
+    vram_budget_mib: {"0": 15900, "1": 45200}
+    args:
+      parallel: 4
+      kv-unified: true
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      split-mode: layer
+      tensor-split: "16,32"

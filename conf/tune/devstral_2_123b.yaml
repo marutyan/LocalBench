@@ -1,0 +1,58 @@
+# Devstral 2 123B Instruct 2512 UD-IQ3_XXS (49.0GB dense) の探索定義。2GPU 統合型で全層収容。
+weights: devstral_2_123b_ud_iq3_xxs
+engine: llamacpp_20261219
+probe:
+  input_tokens: [4096]
+  output_tokens: 256
+  concurrency: [1]
+  repeats: 1
+  warmup_requests: 1
+  request_timeout_s: 300
+base:
+  cuda_visible_devices: "0,1"
+  args:
+    n-gpu-layers: 999
+    flash-attn: "on"
+    cache-reuse: 256
+    jinja: true
+    alias: local
+    fit: "off"
+candidates:
+  - id: devstral2-123b-iq3xxs-unified-kvq8-np4
+    name: Devstral 2 123B IQ3_XXS・2GPU統合・4並列・KV q8_0
+    role: unified
+    vram_budget_mib: {"0": 15900, "1": 45200}
+    args:
+      parallel: 4
+      kv-unified: true
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      split-mode: layer
+      tensor-split: "16,44"
+
+  - id: devstral2-123b-iq3xxs-unified-kvq4-np4
+    name: Devstral 2 123B IQ3_XXS・2GPU統合・4並列・KV q4_0
+    role: unified
+    vram_budget_mib: {"0": 15900, "1": 45200}
+    args:
+      parallel: 4
+      kv-unified: true
+      ctx-size: 81920
+      cache-type-k: q4_0
+      cache-type-v: q4_0
+      split-mode: layer
+      tensor-split: "16,44"
+
+  - id: devstral2-123b-iq3xxs-b2-kvq8-cpu12
+    name: Devstral 2 123B IQ3_XXS・2GPU(B2)・12層CPU・KV q8_0
+    role: coding_b2
+    vram_budget_mib: {"0": 15900, "1": 29500}
+    args:
+      n-gpu-layers: 76
+      parallel: 1
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      split-mode: layer
+      tensor-split: "16,28"
