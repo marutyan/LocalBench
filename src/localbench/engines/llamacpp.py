@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import socket
 import subprocess
 import time
 from collections.abc import Mapping
@@ -32,6 +33,13 @@ def build_command(binary: str, model_path: str, host: str, port: int, args: Mapp
     return command
 
 
+def free_port(host: str) -> int:
+    """host で今空いている TCP ポートを OS に選ばせて返す。計測用サーバが本番や他のプロセスと衝突しないようにする。"""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind((host, 0))
+        return sock.getsockname()[1]
+
+
 # 設定から llama-server を起動し、/health が 200 を返すまで待つ。読み込み時間とピークRSSも記録する。
 class LlamaCppServer:
     def __init__(
@@ -47,14 +55,16 @@ class LlamaCppServer:
         self._log_path = log_path
         self._process: subprocess.Popen | None = None
         self._stats: dict[str, Any] = {}
-        self.base_url = f"http://{engine_cfg['host']}:{engine_cfg['port']}"
+        # port が 0 なら空いているポートを選ぶ
+        self._port = int(engine_cfg["port"]) or free_port(engine_cfg["host"])
+        self.base_url = f"http://{engine_cfg['host']}:{self._port}"
 
     def command(self) -> list[str]:
         return build_command(
             self._engine["binary"],
             self._model_path,
             self._engine["host"],
-            int(self._engine["port"]),
+            self._port,
             self._accel["args"],
         )
 

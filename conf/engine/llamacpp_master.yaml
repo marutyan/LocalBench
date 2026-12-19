@@ -5,5 +5,6 @@ binary: /home/emma/PrivateDev/llamacpp-master/build/bin/llama-server
 source_dir: /home/emma/PrivateDev/llamacpp-master
 env: {}
 host: 127.0.0.1
-port: 18080
+# 0 は起動時に空いているポートを自動で選ぶ
+port: 0
 startup_timeout_s: 600
