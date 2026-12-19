@@ -161,10 +161,47 @@ opencode、pi、DeepSeek Harness、mini-SWE-agent、Hermes Agent、Claude Code�
   - `-a localbench.codebench.harbor_agents:AntigravitySdkLocal`：Harbor 標準の `antigravity-sdk` は Gemini API 専用で `LocalOpenAIAgentConfig` を使わないため、`BaseInstalledAgent` を継承して uv script を `/installed-agent/run_agent.py` へ配置し、OpenAI chat completions でローカル接続する（版は `--ak version=...`、既定 `0.1.24`）。
   - `-a localbench.codebench.harbor_agents:HermesLocal`：Harbor 標準の `hermes` は `config.yaml` に文脈長を書かず、Hermes Agent は 64,000 未満のモデルを起動時に拒否する（`llama-server` の報告値を自動で読めない場合がある）。標準の `Hermes` を継承し、`config.yaml` の `model.context_length`（`--ak context_length=...`、既定 `81920`）を足す。
 
+### ManimBench（解説動画、`localbench-manim`）
+
+1つのローカル LLM に、解説動画を作る手順（構成案、台本、事実確認、Manim の場面のコード、試し描き、見た目の確認）を指示役から最後まで同じモデルで行わせ、できた台本と場面のコードから動画を作る。モデルの性能と合わせて、音声合成（TTS）モデルも比べる。
+
+ユーザーが決めたこと:
+
+- 題材は Vision Transformer（ViT、arXiv 2010.11929）だけで、全モデルで同じにする。
+- LLM、音声合成、描画、結合はすべて emma で行う。
+- ハーネスは、補助Agentを起動できるもの1つとし、Claude Code（版は `conf/harness/claude_code.yaml`）を使う。
+- 動画のファイル名は `<重みID>_<TTS ID>.mp4` にし、Google Drive の指定のフォルダへ置く。フォルダ ID は公開しないので、emma の非公開ファイル（`~/.local/share/localbench/manimbench/drive.json`）から読む。
+- 所要時間と使ったトークン数などを記録する。
+- 基準の TTS は Irodori-TTS v4.1-Small（声 irodori-v3-clear）で、ほかの TTS は `conf/tts/` に足す。
+
+既定値（ベンチを統括する担当が決め、`conf/bench/manim_vit.yaml` に置く）:
+
+- 一次資料は手元に置いた ViT の論文 PDF とページの画像だけにする。Claude Code の WebSearch と WebFetch は外し、プロンプトでも Web を使わないよう指示する。
+- 構成案はユーザーの承認を待たず、指示役のモデルが自分で決めて `outline.md` に残す。
+- 実画像は、ライセンスを確かめた写真を課題一式に1〜2枚だけ用意して渡す。
+- LLM の工程は、見た目の確認（試し描きと一覧画像の確認）までとする。音声合成、1080p・30fps の仕上げの描画、結合、品質確認、Drive への保存は実行役が行う。同じ台本と場面のコードを TTS ごとに描き直すので、TTS だけを比べられる。
+- LLM の工程の時間の上限は 8 時間とし、超えたら止めて incomplete として記録する。時間切れの成果物からは動画を作らない（`--skip-llm` で明示すれば作れる）。
+- モデルが画像を読めない場合は、読めなかったことを報告に書いて先へ進める（失敗にしない）。
+
+課題一式（Skill を作り替えたもの、プロンプト、一次資料、Manim と TTS の環境）は emma の非公開の置き場（`~/.local/share/localbench/manimbench/`）に置き、このリポジトリには置き場のパスと `bundle.json` の sha256 だけを書く。
+
+1回の実行の流れ:
+
+1. 排他ロックを取り、本番サービスを止め、llama-server を 127.0.0.1 の空いたポートで `--metrics` を付けて起動する。
+2. 置き場の `runs/<実行ID>/` に作業場所を作る。Skill を一時ホームの `.claude/skills/` へ写し、一次資料を `video/materials/` へ読み取り専用で写す。
+3. Claude Code を `-p`、stream-json、権限の確認なしで、`video/` を作業ディレクトリにして動かす。設定の置き場は一時ホームにし、普段の設定を読ませない。
+4. llama-server を止め、成果物を実行役が自分で検査する（モデルの申告は使わない）: 台本の検査と読み上げ文の検査の終了コード、見積もりの長さ、場面と cue の数、全場面に場面のファイルがあるか、試し描きのある場面の数。
+5. TTS ごとに `video/` を写し、音声合成、仕上げの描画、結合と品質確認を行う。モデルが一時ホームの Skill を書き換えても結果が変わらないよう、検査と描画と結合には課題一式の側のスクリプトを使う。
+6. 本番サービスを戻し、できた動画を Drive へ送って md5 を照合する。rclone の remote か非公開ファイルが無いときは送らず、動画を emma に残して理由を記録する。
+7. 記録を `results/manimbench/` に保存する。
+
+記録には、重み、推論サーバ設定、Claude Code の版、課題一式の版、LLM 工程の経過時間、llama-server が数えた入力トークン数（キャッシュから再利用した分を除く）と生成トークン数、Claude Code の報告する使用量とターン数、ツール呼び出しの数と補助Agentを起動した数、検査の結果、TTS ごとの合成・描画・結合の時間、動画の長さ、品質確認の合否、Drive への転送の結果を残す。status は、LLM の工程が完走して動画が1本以上できれば ok、時間切れか動画が0本なら incomplete、実行役の失敗は failed とする。TTS を後から足すときは `--skip-llm <実行ID>` で前の実行の `video/` から TTS 以降だけを行い、LLM の工程の値は前の記録から写す。
+
 ## 一覧表（README）
 
 Artificial Analysis の一覧表にならい、`uv run localbench-report` が `results/` と `conf/` から作る。
 
+- **解説動画（ManimBench）**：1行が「重み × 推論サーバ設定 × TTS」。動画の Drive のリンクは載せず、ファイル名だけを出す。
 - **総合ランキング**：1行が1構成。総合（コード・paperapp・paperbot の重み付き平均。すべてそろった構成だけ）の降順、総合が無いものは decode の速い順に並べる。速度の代表値は入力 4096 トークン・同時実行 1。公称値の列も並べる。
 - **重みの一覧**：計測前のものも含めた全ての重み。
 - **公称ベンチ**：元モデルごとの公称値と出典。
