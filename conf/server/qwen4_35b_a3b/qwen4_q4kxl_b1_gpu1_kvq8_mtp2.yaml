@@ -1,0 +1,29 @@
+# Qwen4-35B-A3B 非検閲 UD-Q4_K_XL の GPU1(B1) 構成（Gemma 4 を GPU0 に温存し MTP(n=2) を使用）。
+defaults:
+- /engine@engine: llamacpp_20261219
+id: qwen4-q4kxl-b1-gpu1-kvq8-mtp2
+name: Qwen4-35B 非検閲UD-Q4_K_XL・GPU1(B1)・KV q8_0・MTP(n=2)
+status: candidate
+for_weights:
+- qwen4-35b-a3b-abliterated-ud-q4k-xl
+cuda_visible_devices: '1'
+args:
+  n-gpu-layers: 999
+  flash-attn: 'on'
+  cache-reuse: 256
+  jinja: true
+  alias: local
+  fit: 'off'
+  threads: 12
+  parallel: 1
+  ctx-size: 81920
+  cache-type-k: q8_0
+  cache-type-v: q8_0
+  spec-type: draft-mtp
+  model-draft: /mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/mtp-Qwen4-35B-A3B-Q8_0.gguf
+  spec-draft-n-max: 2
+  n-gpu-layers-draft: 999
+provenance:
+  decided_on: '2026-12-20'
+  report: null
+  summary: 'DFlash2 は長文脈で失速するため、GPU1 単独(B1)でも MTP(n=2) で再検証する候補。'
