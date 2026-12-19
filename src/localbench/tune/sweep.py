@@ -183,6 +183,21 @@ def _resolve_weights_and_engine(
     return hcfg, wcfg, ecfg, bm_file
 
 
+def build_harness_check_command(harness_ids: Sequence[str], weights_name: str, server_ref: str) -> list[str]:
+    """localbench-harness check の呼び出しコマンドを組み立てる（1回のサーバ起動でまとめて確かめる）。"""
+    return [
+        "uv",
+        "run",
+        "localbench-harness",
+        "check",
+        *harness_ids,
+        "-o",
+        f"weights={weights_name}",
+        "-o",
+        f"server={server_ref}",
+    ]
+
+
 def _candidate_server_rel_stem(candidate: Mapping[str, Any]) -> str:
     if candidate.get("server_file"):
         return str(candidate["server_file"])
@@ -312,17 +327,8 @@ def run_sweep(
                 ]
                 log.info("フル速度ベンチ実行: %s", " ".join(cmd))
                 subprocess.run(cmd, cwd=repo_root, check=True)
-            for harness_id in harnesses or []:
-                hcmd = [
-                    "uv",
-                    "run",
-                    "localbench-harness",
-                    "check",
-                    "--harness",
-                    harness_id,
-                    f"weights={spec['weights']}",
-                    f"server={bm_file}/{stem}",
-                ]
+            if harnesses:
+                hcmd = build_harness_check_command(harnesses, spec["weights"], f"{bm_file}/{stem}")
                 log.info("ハーネス接続確認: %s", " ".join(hcmd))
                 subprocess.run(hcmd, cwd=repo_root, check=False)
         subprocess.run(["uv", "run", "localbench-report"], cwd=repo_root, check=True)

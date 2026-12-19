@@ -1,0 +1,12 @@
+# unsloth 配布の Devstral-2-123B UD-IQ3_XXS（nvme0 へ置き /mnt/models からリンク。2GPU 全層収容）。
+defaults:
+  - /base_model@base_model: devstral_2_123b
+
+id: devstral-2-123b-ud-iq3-xxs
+hf_repo: unsloth/Devstral-2-123B-Instruct-2512-GGUF
+files: [Devstral-2-123B-Instruct-2512-UD-IQ3_XXS.gguf]
+quant: UD-IQ3_XXS
+size_gb: 49.0
+sha256: ef572cb3804ce6cdb89bad417758d2f47c85f4b442c5d84172650c0908bef8b0
+location: local
+tags: []

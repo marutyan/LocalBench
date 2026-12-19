@@ -1,0 +1,12 @@
+# Jpluethe 配布の Q4_K_M 量子化。
+defaults:
+  - /base_model@base_model: nemotron_cascade_3_30b_a3b
+
+id: nemotron-cascade-3-30b-a3b-q4km
+hf_repo: Jpluethe/Nemotron-Labs-Cascade-3-30B-A3B-GGUF
+files: [cascade-3-Q4_K_M.gguf]
+quant: Q4_K_M
+size_gb: 24.5
+sha256: bfd84c35ff27b8e539d92d7bc4af7541cf7aa506c1df13bf4ba03d75b930f7ec
+location: local
+tags: []

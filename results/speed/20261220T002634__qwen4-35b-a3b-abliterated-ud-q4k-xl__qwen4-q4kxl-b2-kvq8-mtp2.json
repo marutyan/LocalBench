@@ -1,0 +1,446 @@
+{
+  "run_id": "20261220T002634__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2",
+  "created_at": "2026-12-20T00:26:34+09:00",
+  "status": "ok",
+  "weights_id": "qwen4-35b-a3b-abliterated-ud-q4k-xl",
+  "base_model_id": "qwen4-35b-a3b",
+  "engine_id": "llamacpp-20261219",
+  "server_id": "qwen4-q4kxl-b2-kvq8-mtp2",
+  "bench_id": "speed",
+  "host_id": "emma",
+  "production_paused": true,
+  "environment": {
+    "gpus": [
+      {
+        "index": "0",
+        "name": "NVIDIA GeForce RTX 5080",
+        "uuid": "GPU-06d7ae1f-d3f8-b680-5d70-e532487fe7e7",
+        "driver": "580.178.04",
+        "memory_total_mib": "16303"
+      },
+      {
+        "index": "1",
+        "name": "Quadro RTX 8000",
+        "uuid": "GPU-e686a8ea-24dc-4cd0-e506-d9a6cd7c02d3",
+        "driver": "580.178.04",
+        "memory_total_mib": "49152"
+      }
+    ],
+    "engine_commit": "075e6c7",
+    "localbench_commit": "11a6800-dirty"
+  },
+  "engine_stats": {
+    "command": [
+      "/home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server",
+      "--model",
+      "/mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/Qwen4-35B-A3B-abliterated-UD-Q4_K_XL-00001-of-00002.gguf",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "41235",
+      "--no-webui",
+      "--n-gpu-layers",
+      "999",
+      "--flash-attn",
+      "on",
+      "--cache-reuse",
+      "256",
+      "--jinja",
+      "--alias",
+      "local",
+      "--fit",
+      "off",
+      "--threads",
+      "12",
+      "--parallel",
+      "1",
+      "--ctx-size",
+      "81920",
+      "--cache-type-k",
+      "q8_0",
+      "--cache-type-v",
+      "q8_0",
+      "--split-mode",
+      "layer",
+      "--tensor-split",
+      "16,28",
+      "--spec-type",
+      "draft-mtp",
+      "--model-draft",
+      "/mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/mtp-Qwen4-35B-A3B-Q8_0.gguf",
+      "--spec-draft-n-max",
+      "2",
+      "--n-gpu-layers-draft",
+      "999"
+    ],
+    "load_s": 7.09,
+    "gpu_memory_used_mib_after_load": {
+      "0": 9382,
+      "1": 18326
+    },
+    "peak_rss_mib": 24041
+  },
+  "metrics": {
+    "output_tokens": 256,
+    "points": [
+      {
+        "input_tokens": 512,
+        "concurrency": 1,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 2248.99,
+        "decode_tps": 166.7,
+        "ttft_s": 0.28,
+        "aggregate_output_tps": 140.98,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 512,
+                "prompt_tps": 2228.25,
+                "predicted_n": 256,
+                "decode_tps": 166.7,
+                "ttft_s": 0.285
+              }
+            ],
+            "wall_s": 1.816,
+            "aggregate_output_tps": 140.98
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 512,
+                "prompt_tps": 2248.99,
+                "predicted_n": 256,
+                "decode_tps": 166.14,
+                "ttft_s": 0.281
+              }
+            ],
+            "wall_s": 1.816,
+            "aggregate_output_tps": 140.94
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 512,
+                "prompt_tps": 2265.03,
+                "predicted_n": 256,
+                "decode_tps": 167.96,
+                "ttft_s": 0.279
+              }
+            ],
+            "wall_s": 1.798,
+            "aggregate_output_tps": 142.38
+          }
+        ]
+      },
+      {
+        "input_tokens": 512,
+        "concurrency": 4,
+        "skip_reason": "同時実行 4 が parallel 1 を超える",
+        "status": "skipped"
+      },
+      {
+        "input_tokens": 4096,
+        "concurrency": 1,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 3278.16,
+        "decode_tps": 159.06,
+        "ttft_s": 1.33,
+        "aggregate_output_tps": 87.29,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 3311.69,
+                "predicted_n": 256,
+                "decode_tps": 160.56,
+                "ttft_s": 1.287
+              }
+            ],
+            "wall_s": 2.876,
+            "aggregate_output_tps": 89.02
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 3278.16,
+                "predicted_n": 256,
+                "decode_tps": 159.06,
+                "ttft_s": 1.329
+              }
+            ],
+            "wall_s": 2.933,
+            "aggregate_output_tps": 87.29
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 3270.52,
+                "predicted_n": 256,
+                "decode_tps": 157.66,
+                "ttft_s": 1.336
+              }
+            ],
+            "wall_s": 2.954,
+            "aggregate_output_tps": 86.66
+          }
+        ]
+      },
+      {
+        "input_tokens": 4096,
+        "concurrency": 4,
+        "skip_reason": "同時実行 4 が parallel 1 を超える",
+        "status": "skipped"
+      },
+      {
+        "input_tokens": 16384,
+        "concurrency": 1,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 3439.32,
+        "decode_tps": 154.14,
+        "ttft_s": 4.94,
+        "aggregate_output_tps": 38.85,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 3432.27,
+                "predicted_n": 256,
+                "decode_tps": 153.46,
+                "ttft_s": 4.861
+              }
+            ],
+            "wall_s": 6.524,
+            "aggregate_output_tps": 39.24
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 3439.32,
+                "predicted_n": 256,
+                "decode_tps": 154.14,
+                "ttft_s": 4.966
+              }
+            ],
+            "wall_s": 6.621,
+            "aggregate_output_tps": 38.66
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 3446.79,
+                "predicted_n": 256,
+                "decode_tps": 154.85,
+                "ttft_s": 4.941
+              }
+            ],
+            "wall_s": 6.589,
+            "aggregate_output_tps": 38.85
+          }
+        ]
+      },
+      {
+        "input_tokens": 16384,
+        "concurrency": 4,
+        "skip_reason": "同時実行 4 が parallel 1 を超える",
+        "status": "skipped"
+      },
+      {
+        "input_tokens": 32768,
+        "concurrency": 1,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 3348.51,
+        "decode_tps": 152.42,
+        "ttft_s": 10.12,
+        "aggregate_output_tps": 21.75,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 32768,
+                "prompt_tps": 3348.51,
+                "predicted_n": 256,
+                "decode_tps": 152.42,
+                "ttft_s": 9.98
+              }
+            ],
+            "wall_s": 11.655,
+            "aggregate_output_tps": 21.97
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 32768,
+                "prompt_tps": 3349.23,
+                "predicted_n": 256,
+                "decode_tps": 151.62,
+                "ttft_s": 10.115
+              }
+            ],
+            "wall_s": 11.799,
+            "aggregate_output_tps": 21.7
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 32768,
+                "prompt_tps": 3343.48,
+                "predicted_n": 256,
+                "decode_tps": 155.53,
+                "ttft_s": 10.129
+              }
+            ],
+            "wall_s": 11.77,
+            "aggregate_output_tps": 21.75
+          }
+        ]
+      },
+      {
+        "input_tokens": 32768,
+        "concurrency": 4,
+        "skip_reason": "同時実行 4 が parallel 1 を超える",
+        "status": "skipped"
+      }
+    ]
+  },
+  "config": {
+    "host": {
+      "id": "emma",
+      "models_root": "/mnt/models",
+      "gdrive_remote": "gdrive",
+      "rclone_bin": "~/.local/bin/rclone",
+      "gpus": [
+        {
+          "index": 0,
+          "name": "RTX 5080",
+          "vram_gib": 16
+        },
+        {
+          "index": 1,
+          "name": "Quadro RTX 8000",
+          "vram_gib": 48
+        }
+      ],
+      "production_services": [
+        "actions-runner-paperbot",
+        "paperapp-worker",
+        "paperapp-translation-worker",
+        "gemma4-llm",
+        "paperapp-plamo-translate"
+      ],
+      "harness_root": "~/.local/share/localbench/harnesses",
+      "node_version": "24.24.0",
+      "lock_file": "~/.local/share/localbench/run.lock"
+    },
+    "weights": {
+      "base_model": {
+        "id": "qwen4-35b-a3b",
+        "name": "Qwen4-35B-A3B",
+        "hf_repo": "Qwen/Qwen4-35B-A3B",
+        "params_total_b": 35,
+        "params_active_b": 3,
+        "context_k": 1024,
+        "license": "apache-2.0",
+        "published": {
+          "source": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+          "checked_on": "2026-12-19",
+          "scores": {},
+          "notes": {
+            "scores": "ベンチ値はカードに画像（score.png）でしか載っていないため未転記"
+          }
+        }
+      },
+      "id": "qwen4-35b-a3b-abliterated-ud-q4k-xl",
+      "hf_repo": "SC117/Qwen4-35B-A3B-abliterated-UD-GGUF",
+      "files": [
+        "Qwen4-35B-A3B-abliterated-UD-Q4_K_XL-00001-of-00002.gguf",
+        "Qwen4-35B-A3B-abliterated-UD-Q4_K_XL-00002-of-00002.gguf"
+      ],
+      "quant": "UD-Q4_K_XL",
+      "size_gb": 36.2,
+      "sha256": "a61b69570bf33ed81ba1b6c43e634df5c3c89bcb9ac954b3b2c5f81b2060eb7d",
+      "location": "local",
+      "tags": [
+        "非検閲"
+      ],
+      "path": "/mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/Qwen4-35B-A3B-abliterated-UD-Q4_K_XL-00001-of-00002.gguf"
+    },
+    "server": {
+      "engine": {
+        "id": "llamacpp-20261219",
+        "kind": "llamacpp",
+        "binary": "/home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server",
+        "source_dir": "/home/emma/PrivateDev/llamacpp-20261219",
+        "env": {
+          "LD_LIBRARY_PATH": "/home/emma/PrivateDev/cuda-13.0/lib64"
+        },
+        "host": "127.0.0.1",
+        "port": 0,
+        "startup_timeout_s": 600
+      },
+      "id": "qwen4-q4kxl-b2-kvq8-mtp2",
+      "name": "Qwen4-35B 非検閲UD-Q4_K_XL・2GPU(B2)・KV q8_0・MTP(n=2)",
+      "status": "candidate",
+      "for_weights": [
+        "qwen4-35b-a3b-abliterated-ud-q4k-xl"
+      ],
+      "cuda_visible_devices": "0,1",
+      "args": {
+        "n-gpu-layers": 999,
+        "flash-attn": "on",
+        "cache-reuse": 256,
+        "jinja": true,
+        "alias": "local",
+        "fit": "off",
+        "threads": 12,
+        "parallel": 1,
+        "ctx-size": 81920,
+        "cache-type-k": "q8_0",
+        "cache-type-v": "q8_0",
+        "split-mode": "layer",
+        "tensor-split": "16,28",
+        "spec-type": "draft-mtp",
+        "model-draft": "/mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/mtp-Qwen4-35B-A3B-Q8_0.gguf",
+        "spec-draft-n-max": 2,
+        "n-gpu-layers-draft": 999
+      },
+      "provenance": {
+        "decided_on": "2026-12-20",
+        "report": null,
+        "summary": "スイープ qwen4_35b_a3b（role=coding_b2）で上位選定。プローブ実測 decode 156.97 tok/s / prefill 3292.83 tok/s / VRAM {'0': 9382, '1': 18326} MiB。"
+      }
+    },
+    "bench": {
+      "id": "speed",
+      "kind": "speed",
+      "input_tokens": [
+        512,
+        4096,
+        16384,
+        32768
+      ],
+      "output_tokens": 256,
+      "concurrency": [
+        1,
+        4
+      ],
+      "repeats": 3,
+      "warmup_requests": 1,
+      "request_timeout_s": 900
+    },
+    "results_dir": "results",
+    "pause_production": true
+  },
+  "error": null,
+  "harness_id": null
+}

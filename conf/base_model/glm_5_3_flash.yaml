@@ -1,0 +1,15 @@
+# Z.ai 公開のマルチモーダル MoE モデル（320B 総 / 18B 活性・MIT・1M 文脈）。
+id: glm-5.3-flash
+name: GLM-5.3-Flash
+hf_repo: zai-org/GLM-5.3-Flash
+params_total_b: 320
+params_active_b: 18
+context_k: 1024
+license: mit
+published:
+  source: https://huggingface.co/zai-org/GLM-5.3-Flash
+  checked_on: 2026-12-20
+  scores:
+    terminal_bench_4_1: 34.3
+  notes:
+    terminal_bench_4_1: "Mistral 5 Nano 公式カードの Mistral Vibe 評価表（Max 設定）の比較値"

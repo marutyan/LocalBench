@@ -78,3 +78,19 @@ def test_render_server_yaml_and_summary_markdown():
     }
     md = sweep.format_summary_markdown([item])
     assert "`demo-fast`" in md and "123.4" in md and "OK" in md
+
+
+def test_build_harness_check_command():
+    cmd = sweep.build_harness_check_command(["claude-code", "codex"], "demo_w", "demo_bm/demo_srv")
+    assert cmd == [
+        "uv",
+        "run",
+        "localbench-harness",
+        "check",
+        "claude-code",
+        "codex",
+        "-o",
+        "weights=demo_w",
+        "-o",
+        "server=demo_bm/demo_srv",
+    ]
