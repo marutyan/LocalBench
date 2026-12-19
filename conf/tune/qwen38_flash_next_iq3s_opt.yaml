@@ -1,0 +1,81 @@
+# Qwen3.8-Flash-Next Abliterated IQ3_S の第2段階最適化（GPU0 空き VRAM の活用と moe-cache 拡大）。
+weights: qwen38_flash_next_gsq_rco_abliterated_iq3s
+engine: llamacpp_20261219
+probe:
+  input_tokens: [4096]
+  output_tokens: 256
+  concurrency: [1]
+  repeats: 1
+  warmup_requests: 1
+  request_timeout_s: 300
+base:
+  cuda_visible_devices: "0,1"
+  args:
+    n-gpu-layers: 999
+    flash-attn: "on"
+    cache-reuse: 256
+    jinja: true
+    alias: local
+    fit: "off"
+    threads: 12
+    batch-size: 2048
+    ubatch-size: 1024
+    parallel: 4
+    kv-unified: true
+    ctx-size: 81920
+    cache-type-k: q8_0
+    cache-type-v: q8_0
+    split-mode: layer
+    spec-type: draft-mtp
+    model-draft: /mnt/models/qwen38-flash-next-gsq-rco-abliterated-iq3s/mtp-Qwen3.8-Flash-Next-Q8_0.gguf
+    spec-draft-n-max: 2
+    n-gpu-layers-draft: 999
+candidates:
+  - id: qwen38fn-iq3s-u-nc10-c6g-ts2044
+    name: Qwen3.8FN 非検閲IQ3_S・2GPU統合・MoE 10層CPU・Cache 6GB・ts 20,44・MTP
+    role: unified_opt
+    vram_budget_mib: {"0": 15900, "1": 45200}
+    args:
+      tensor-split: "20,44"
+      n-cpu-moe: 10
+      moe-cache-mib: 6144
+
+  - id: qwen38fn-iq3s-u-nc8-c6g-ts2242
+    name: Qwen3.8FN 非検閲IQ3_S・2GPU統合・MoE 8層CPU・Cache 6GB・ts 22,42・MTP
+    role: unified_opt
+    vram_budget_mib: {"0": 15900, "1": 45200}
+    args:
+      tensor-split: "22,42"
+      n-cpu-moe: 8
+      moe-cache-mib: 6144
+
+  - id: qwen38fn-iq3s-u-nc8-c8g-ts2242-q4kv
+    name: Qwen3.8FN 非検閲IQ3_S・2GPU統合・MoE 8層CPU・Cache 8GB・KV q4・MTP
+    role: unified_opt_q4
+    vram_budget_mib: {"0": 15900, "1": 45200}
+    args:
+      cache-type-k: q4_0
+      cache-type-v: q4_0
+      tensor-split: "22,42"
+      n-cpu-moe: 8
+      moe-cache-mib: 8192
+
+  - id: qwen38fn-iq3s-u-nc12-c4g-mtp3
+    name: Qwen3.8FN 非検閲IQ3_S・2GPU統合・MoE 12層CPU・Cache 4GB・MTP(n=3)
+    role: unified_opt
+    vram_budget_mib: {"0": 15900, "1": 45200}
+    args:
+      tensor-split: "16,44"
+      n-cpu-moe: 12
+      moe-cache-mib: 4096
+      spec-draft-n-max: 3
+
+  - id: qwen38fn-iq3s-u-nc12-c4g-t8
+    name: Qwen3.8FN 非検閲IQ3_S・2GPU統合・MoE 12層CPU・Cache 4GB・8スレ・MTP
+    role: unified_opt
+    vram_budget_mib: {"0": 15900, "1": 45200}
+    args:
+      tensor-split: "16,44"
+      n-cpu-moe: 12
+      moe-cache-mib: 4096
+      threads: 8
