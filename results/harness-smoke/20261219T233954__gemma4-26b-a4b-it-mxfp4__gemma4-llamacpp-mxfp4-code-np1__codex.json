@@ -1,0 +1,187 @@
+{
+  "run_id": "20261219T233954__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__codex",
+  "created_at": "2026-12-19T23:39:54+09:00",
+  "status": "ok",
+  "weights_id": "gemma4-26b-a4b-it-mxfp4",
+  "base_model_id": "gemma4-26b-a4b-it",
+  "engine_id": "llamacpp-20261207",
+  "server_id": "gemma4-llamacpp-mxfp4-code-np1",
+  "bench_id": "harness-smoke",
+  "host_id": "emma",
+  "production_paused": true,
+  "environment": {
+    "engine_commit": "8e821c729",
+    "localbench_commit": "5136ea9",
+    "harness_version": "0.179.0"
+  },
+  "engine_stats": {
+    "command": [
+      "/home/emma/PrivateDev/llamacpp-20261207/build/bin/llama-server",
+      "--model",
+      "/mnt/models/gemma4-26b-a4b-it-mxfp4/gemma-4-26B-A4B-it-MXFP4.gguf",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "34169",
+      "--no-webui",
+      "--n-gpu-layers",
+      "999",
+      "--flash-attn",
+      "on",
+      "--parallel",
+      "1",
+      "--ctx-size",
+      "81920",
+      "--cache-type-k",
+      "q4_0",
+      "--cache-type-v",
+      "q4_0",
+      "--cache-reuse",
+      "256",
+      "--alias",
+      "local"
+    ],
+    "load_s": 3.21,
+    "gpu_memory_used_mib_after_load": {
+      "0": 14700,
+      "1": 1
+    },
+    "peak_rss_mib": 13810
+  },
+  "metrics": {
+    "status": "ok",
+    "passed": 1,
+    "total": 1,
+    "pass_rate": 1.0,
+    "reason": "テストが通った",
+    "exit_code": 0,
+    "duration_s": 6.4,
+    "run_dir": "/home/emma/.local/share/localbench/harnesses/_runs/20261219T233954/codex"
+  },
+  "config": {
+    "host": {
+      "id": "emma",
+      "models_root": "/mnt/models",
+      "gdrive_remote": "gdrive",
+      "rclone_bin": "~/.local/bin/rclone",
+      "gpus": [
+        {
+          "index": 0,
+          "name": "RTX 5080",
+          "vram_gib": 16
+        },
+        {
+          "index": 1,
+          "name": "Quadro RTX 8000",
+          "vram_gib": 48
+        }
+      ],
+      "production_services": [
+        "actions-runner-paperbot",
+        "paperapp-worker",
+        "paperapp-translation-worker",
+        "gemma4-llm",
+        "paperapp-plamo-translate"
+      ],
+      "harness_root": "~/.local/share/localbench/harnesses",
+      "node_version": "24.24.0",
+      "lock_file": "~/.local/share/localbench/run.lock"
+    },
+    "weights": {
+      "base_model": {
+        "id": "gemma4-26b-a4b-it",
+        "name": "Gemma 4 26B-A4B-it",
+        "hf_repo": "google/gemma-4-26B-A4B-it",
+        "params_total_b": 25.2,
+        "params_active_b": 3.8,
+        "context_k": 256,
+        "license": "apache-2.0",
+        "published": {
+          "source": "https://huggingface.co/google/gemma-4-26B-A4B-it",
+          "checked_on": "2026-12-19",
+          "scores": {
+            "livecodebench_v6": 77.1,
+            "gpqa_diamond": 82.3,
+            "hle": 8.7,
+            "mmlu_pro": 82.6,
+            "aime_2026": 88.3,
+            "tau2": 68.2,
+            "codeforces_elo": 1718
+          },
+          "notes": {
+            "hle": "HLE no tools の値"
+          }
+        }
+      },
+      "id": "gemma4-26b-a4b-it-mxfp4",
+      "hf_repo": null,
+      "files": [
+        "gemma-4-26B-A4B-it-MXFP4.gguf"
+      ],
+      "quant": "MXFP4",
+      "size_gb": 14.0,
+      "sha256": "cdd9779e9d9dc5efaa238461b9b45459f225b5427e55226393370ec5fa0d8932",
+      "location": "local",
+      "tags": [],
+      "path": "/mnt/models/gemma4-26b-a4b-it-mxfp4/gemma-4-26B-A4B-it-MXFP4.gguf"
+    },
+    "server": {
+      "engine": {
+        "id": "llamacpp-20261207",
+        "kind": "llamacpp",
+        "binary": "/home/emma/PrivateDev/llamacpp-20261207/build/bin/llama-server",
+        "source_dir": "/home/emma/PrivateDev/llamacpp-20261207",
+        "env": {
+          "LD_LIBRARY_PATH": "/home/emma/PrivateDev/cuda-13.0/lib64"
+        },
+        "host": "127.0.0.1",
+        "port": 0,
+        "startup_timeout_s": 600
+      },
+      "id": "gemma4-llamacpp-mxfp4-code-np1",
+      "name": "llama.cpp MXFP4・コード向け1並列・文脈80K",
+      "status": "candidate",
+      "for_weights": [
+        "gemma4-26b-a4b-it-mxfp4"
+      ],
+      "cuda_visible_devices": "0",
+      "args": {
+        "n-gpu-layers": 999,
+        "flash-attn": "on",
+        "parallel": 1,
+        "ctx-size": 81920,
+        "cache-type-k": "q4_0",
+        "cache-type-v": "q4_0",
+        "cache-reuse": 256,
+        "alias": "local"
+      },
+      "provenance": {
+        "decided_on": "2026-12-19",
+        "report": null,
+        "summary": "ハーネスの接続確認のために置いた初期設定。最適化はしていない。"
+      }
+    },
+    "bench": {
+      "id": "speed",
+      "kind": "speed",
+      "input_tokens": [
+        512,
+        4096,
+        16384,
+        32768
+      ],
+      "output_tokens": 256,
+      "concurrency": [
+        1,
+        4
+      ],
+      "repeats": 3,
+      "warmup_requests": 1,
+      "request_timeout_s": 900
+    },
+    "results_dir": "results",
+    "pause_production": true
+  },
+  "error": null,
+  "harness_id": "codex"
+}

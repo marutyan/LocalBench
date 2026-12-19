@@ -37,8 +37,22 @@ def load_config(overrides: list[str]) -> DictConfig:
         return compose("config", overrides=overrides)
 
 
+def context_window(server_args: dict[str, Any]) -> int:
+    """1本の会話に使える文脈長。KV を共有しない設定では、ctx-size をスロット数で割った値になる。"""
+    ctx_size = int(server_args["ctx-size"])
+    if server_args.get("kv-unified"):
+        return ctx_size
+    return ctx_size // int(server_args.get("parallel") or 1)
+
+
 def run_one(
-    harness: dict[str, Any], root: Path, node_dir: Path | None, run_dir: Path, base_url: str, timeout_s: int
+    harness: dict[str, Any],
+    root: Path,
+    node_dir: Path | None,
+    run_dir: Path,
+    base_url: str,
+    timeout_s: int,
+    window: int,
 ) -> dict[str, Any]:
     """1つのハーネスに最小の課題を解かせ、合否と所要時間を返す。"""
     where = inst.layout(root, harness)
@@ -47,14 +61,21 @@ def run_one(
     home, workdir = run_dir / "home", run_dir / "work"
     home.mkdir(parents=True, exist_ok=True)
     test_sha = smoke.create(workdir)
-    ctx = adapters.RunContext(where.bin_path, where.prefix, home, workdir, base_url, "local", smoke.PROMPT)
+    ctx = adapters.RunContext(where.bin_path, where.prefix, home, workdir, base_url, "local", smoke.PROMPT, window)
     invocation = adapters.ADAPTERS[harness["id"]](ctx)
     env = {**inst.sandbox_env(root, node_dir, home=home, extra_path=where.prefix / "bin"), **invocation.env}
     (run_dir / "invocation.json").write_text(adapters.describe(invocation))
     started = time.monotonic()
     try:
         result = subprocess.run(
-            invocation.command, cwd=workdir, env=env, capture_output=True, text=True, timeout=timeout_s
+            invocation.command,
+            cwd=workdir,
+            env=env,
+            # 標準入力を待つハーネス（Codex など）が止まらないよう、空の入力を渡す
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=timeout_s,
         )
         exit_code, stdout, stderr = result.returncode, result.stdout, result.stderr
     except subprocess.TimeoutExpired as exc:
@@ -94,6 +115,7 @@ def check(harness_ids: list[str], overrides: list[str], timeout_s: int) -> list[
     server = build_server(cfg.server, cfg.weights.path, runs_dir / "llama-server.log")
     pause = ProductionPause(cfg.host.production_services) if cfg.pause_production else contextlib.nullcontext()
     outcomes: dict[str, dict[str, Any]] = {}
+    window = context_window(OmegaConf.to_container(cfg.server.args, resolve=True))
     engine_stats: dict[str, Any] = {}
     with lock.exclusive(cfg.host.lock_file), pause:
         bench_cli._check_gpus_free(str(cfg.server.cuda_visible_devices))
@@ -103,7 +125,7 @@ def check(harness_ids: list[str], overrides: list[str], timeout_s: int) -> list[
                 log.info("接続確認: %s", harness["id"])
                 try:
                     outcomes[harness["id"]] = run_one(
-                        harness, root, node_dir, runs_dir / harness["id"], server.base_url, timeout_s
+                        harness, root, node_dir, runs_dir / harness["id"], server.base_url, timeout_s, window
                     )
                 except Exception:
                     outcomes[harness["id"]] = {"status": "error", "reason": traceback.format_exc()[-1500:]}

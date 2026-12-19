@@ -149,3 +149,8 @@ def test_every_server_targets_existing_weights():
     weight_ids = {w.id for w in load_weights(CONF)}
     for server in load_servers(CONF):
         assert set(server.for_weights or []) <= weight_ids, server.id
+
+
+def test_config_details_handles_rows_with_only_harness_records():
+    rows = tables.group_by_config([_code("h1", "harness-smoke", 1, total=1)])
+    assert "| `a` | `srv` |" in tables.config_details(rows)

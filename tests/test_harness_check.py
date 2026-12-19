@@ -27,6 +27,7 @@ def _ctx(tmp_path: Path) -> adapters.RunContext:
         base_url="http://127.0.0.1:5555",
         model="local",
         prompt=smoke.PROMPT,
+        context_window=81920,
     )
 
 
@@ -44,4 +45,19 @@ def test_codex_writes_its_config_only_under_run_home(tmp_path):
     assert inv.env == {"CODEX_HOME": str(config.parent)}
     text = config.read_text()
     assert 'base_url = "http://127.0.0.1:5555/v1"' in text and 'wire_api = "responses"' in text
-    assert inv.command[inv.command.index("--sandbox") + 1] == "workspace-write"
+    # codex exec は承認の依頼を自動で却下するので、依頼を出さない設定にする
+    assert text.index('approval_policy = "never"') < text.index("[model_providers.localbench]")
+
+
+def test_every_adapter_keeps_its_files_and_env_inside_run_home(tmp_path):
+    home = tmp_path / "home"
+    for harness_id, adapter in adapters.ADAPTERS.items():
+        home.mkdir(exist_ok=True)
+        before = set(tmp_path.rglob("*"))
+        inv = adapter(_ctx(tmp_path))
+        created = set(tmp_path.rglob("*")) - before
+        assert all(home in p.parents for p in created), harness_id
+        for key, value in inv.env.items():
+            if value.startswith("/"):
+                assert value.startswith(str(home)), (harness_id, key)
+        assert smoke.PROMPT in inv.command or smoke.PROMPT in inv.command[-5:], harness_id

@@ -4,12 +4,13 @@ name: pi
 homepage: https://github.com/earendil-works/pi
 api: openai-chat
 # 旧パッケージ @mariozechner/pi-coding-agent は非推奨で、現在は @earendil-works の名前で配布されている
-connect: ~/.pi/agent/models.json にローカルの接続先を登録する
+connect: "PI_CODING_AGENT_DIR/models.json の providers に baseUrl と api: openai-completions を書く"
 install:
   kind: npm
   package: "@earendil-works/pi-coding-agent"
   version: 1.10.0
   bin: pi
-headless_command: null
-status: installed
+# 対話画面なしで1課題を実行する方法は src/localbench/harness/adapters.py に実装してある
+headless_command: adapters
+status: connected
 notes: 推論モデルへ developer ロールを送るため、対応しないサーバでは compat 設定が要ることがある。

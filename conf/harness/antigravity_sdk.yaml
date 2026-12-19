@@ -3,13 +3,14 @@ id: antigravity-sdk
 name: Antigravity SDK
 homepage: https://antigravity.google/docs/sdk/local-models/
 api: openai-chat
-connect: LocalOpenAIAgentConfig(base_url=..., model=...)
+connect: "LocalOpenAIAgentConfig(base_url=..., model=...)"
 install:
   kind: pip
   package: google-antigravity
   version: 0.1.24
   # ライブラリなのでコマンドは無い
   bin: null
-headless_command: null
-status: installed
+# 対話画面なしで1課題を実行する方法は src/localbench/harness/adapters.py に実装してある
+headless_command: adapters
+status: connected
 notes: CLI をローカルへつなぐ非公式の gateway もあるが、認証の周りに割り込むため使わない。

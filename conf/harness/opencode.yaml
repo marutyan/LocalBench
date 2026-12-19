@@ -3,12 +3,13 @@ id: opencode
 name: opencode
 homepage: https://opencode.ai
 api: openai-chat
-connect: 設定ファイルの provider に OpenAI 互換の baseURL を書く（要確認）
+connect: "XDG_CONFIG_HOME/opencode/opencode.json の provider に @ai-sdk/openai-compatible と baseURL を書く（1.19.6 は V1 形式）"
 install:
   kind: npm
   package: opencode-ai
   version: 1.19.6
   bin: opencode
-headless_command: null
-status: installed
+# 対話画面なしで1課題を実行する方法は src/localbench/harness/adapters.py に実装してある
+headless_command: adapters
+status: connected
 notes: null

@@ -3,12 +3,13 @@ id: codex
 name: Codex CLI
 homepage: https://developers.openai.com/codex
 api: openai-responses
-connect: config.toml の [model_providers.<名前>] に base_url を書き、プロファイルで選ぶ（--oss の標準は Ollama と LM Studio だけ）
+connect: "config.toml の [model_providers.<名前>] に base_url を書き、プロファイルで選ぶ（--oss の標準は Ollama と LM Studio だけ）"
 install:
   kind: npm
   package: "@openai/codex"
   version: 0.179.0
   bin: codex
-headless_command: null
-status: installed
-notes: 文脈は 64k 以上が推奨されている（Ollama の案内）。
+# 対話画面なしで1課題を実行する方法は src/localbench/harness/adapters.py に実装してある
+headless_command: adapters
+status: connected
+notes: 文脈は 64k 以上が推奨されている。emma では AppArmor が OS サンドボックスを拒否するので danger-full-access で動かし、隔離は一時ホームと一時作業ディレクトリで行う。

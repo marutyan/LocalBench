@@ -34,6 +34,10 @@ uv run localbench -m weights=gemma4_26b_a4b_it_ud_q4_k_xl,gemma4_26b_a4b_it_ud_i
 uv run localbench-harness install
 uv run localbench-harness status
 
+# emma で: 各ハーネスをローカルの推論サーバにつなぎ、最小の課題（calc.py のバグ修正）を解かせて採点する。
+# 計測と同じく本番サービスを止め、終わったら戻す。結果は results/harness-smoke/ に残る
+uv run localbench-harness check -o server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1
+
 # どこでも: results/ から下の一覧表を作り直す
 uv run localbench-report
 ```
@@ -104,14 +108,14 @@ bash scripts/tune-model.sh conf/tune/<model>.yaml --harness claude-code --harnes
 
 | ハーネス | 接続する API | ローカルへのつなぎ方 | 状態 | 設定 |
 |---|---|---|---|---|
-| [Antigravity SDK](https://antigravity.google/docs/sdk/local-models/) | `openai-chat` | LocalOpenAIAgentConfig(base_url=..., model=...) | 導入済み | [設定](conf/harness/antigravity_sdk.yaml) |
-| [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | `anthropic-messages` | 環境変数 ANTHROPIC_BASE_URL に llama-server の URL（/v1 を付けない）、ANTHROPIC_AUTH_TOKEN に空でない任意の値 | 導入済み | [設定](conf/harness/claude_code.yaml) |
-| [Codex CLI](https://developers.openai.com/codex) | `openai-responses` | config.toml の [model_providers.<名前>] に base_url を書き、プロファイルで選ぶ（--oss の標準は Ollama と LM Studio だけ） | 導入済み | [設定](conf/harness/codex.yaml) |
-| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | `openai-chat` | 要確認（ローカルの OpenAI 互換の接続先で動かせるか未確認） | 導入済み | [設定](conf/harness/deepseek_harness.yaml) |
-| [Hermes Agent](https://github.com/NousResearch/hermes-agent) | `openai-chat` | 要確認 | 導入済み | [設定](conf/harness/hermes_agent.yaml) |
-| [mini-SWE-agent](https://github.com/SWE-agent/mini-swe-agent) | `openai-chat` | 要確認 | 導入済み | [設定](conf/harness/mini_swe_agent.yaml) |
-| [opencode](https://opencode.ai) | `openai-chat` | 設定ファイルの provider に OpenAI 互換の baseURL を書く（要確認） | 導入済み | [設定](conf/harness/opencode.yaml) |
-| [pi](https://github.com/earendil-works/pi) | `openai-chat` | ~/.pi/agent/models.json にローカルの接続先を登録する | 導入済み | [設定](conf/harness/pi.yaml) |
+| [Antigravity SDK](https://antigravity.google/docs/sdk/local-models/) | `openai-chat` | LocalOpenAIAgentConfig(base_url=..., model=...) | 接続確認済み | [設定](conf/harness/antigravity_sdk.yaml) |
+| [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | `anthropic-messages` | 環境変数 ANTHROPIC_BASE_URL に llama-server の URL（/v1 を付けない）、ANTHROPIC_AUTH_TOKEN に空でない任意の値 | 接続確認済み | [設定](conf/harness/claude_code.yaml) |
+| [Codex CLI](https://developers.openai.com/codex) | `openai-responses` | config.toml の [model_providers.<名前>] に base_url を書き、プロファイルで選ぶ（--oss の標準は Ollama と LM Studio だけ） | 接続確認済み | [設定](conf/harness/codex.yaml) |
+| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | `openai-chat` | headless プロファイルに、llm-pi-ai の providers と agent-default-model を上書きするパッチを --patch で重ねる | 接続確認済み | [設定](conf/harness/deepseek_harness.yaml) |
+| [Hermes Agent](https://github.com/NousResearch/hermes-agent) | `openai-chat` | HERMES_HOME/config.yaml の model に provider: custom と base_url を書く（文脈 64K 以上が必須） | 接続確認済み | [設定](conf/harness/hermes_agent.yaml) |
+| [mini-SWE-agent](https://github.com/SWE-agent/mini-swe-agent) | `openai-chat` | YAML で model.model_kwargs.api_base を指定し、-c mini.yaml -c <その YAML> で重ねる（MSWEA_CONFIGURED=1 が必須） | 接続確認済み | [設定](conf/harness/mini_swe_agent.yaml) |
+| [opencode](https://opencode.ai) | `openai-chat` | XDG_CONFIG_HOME/opencode/opencode.json の provider に @ai-sdk/openai-compatible と baseURL を書く（1.19.6 は V1 形式） | 接続確認済み | [設定](conf/harness/opencode.yaml) |
+| [pi](https://github.com/earendil-works/pi) | `openai-chat` | PI_CODING_AGENT_DIR/models.json の providers に baseUrl と api: openai-completions を書く | 接続確認済み | [設定](conf/harness/pi.yaml) |
 
 ### 推論サーバ設定
 
