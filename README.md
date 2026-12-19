@@ -75,6 +75,12 @@ emma（RTX 5080 16GB + Quadro RTX 8000 48GB、RAM 124GB）で動かすローカ�
 
 </details>
 
+### 解説動画（ManimBench）
+
+1つのローカル LLM に、Vision Transformer の解説動画の構成案、台本、事実確認、Manim の場面のコード、見た目の確認までを Claude Code の上で通しで行わせ、できた台本と場面から TTS ごとに動画を作った結果。1行が「重み × 推論サーバ設定 × TTS」。トークンは llama-server が数えた値で、入力はキャッシュから再利用した分を除く。動画は Google Drive の保存先フォルダに動画ファイルの名前で置く。
+
+まだ計測していない。
+
 ### 詳細一覧・カタログ
 
 <details><summary>総合ランキング（全 31 構成・基準ハーネス / 公称値つき）</summary>

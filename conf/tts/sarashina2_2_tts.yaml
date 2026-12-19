@@ -1,0 +1,7 @@
+# Sarashina2.2-TTS。基準と同じ参照音声（irodori-v3-clear）で読み上げる。
+# 実行するスクリプトと仮想環境は課題一式の tts/<id>/ にある（synthesize.sh）。
+id: sarashina2.2-tts
+name: Sarashina2.2-TTS（声 irodori-v3-clear）
+hf_url: https://huggingface.co/sbintuitions/sarashina2.2-tts
+# 音声合成に使う GPU（nvidia-smi の番号）。Quadro RTX 8000 で fp32 で動かす前提に統一する。llama-server を止めた後に使うので、LLM と取り合わない
+cuda_visible_devices: "1"

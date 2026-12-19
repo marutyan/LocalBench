@@ -369,3 +369,47 @@ def test_model_summary_table_picks_best_per_weight_and_does_not_mix_configs():
     assert "G0:8000, G1:16000" in lines[2]
     assert lines[2].endswith("| — |")  # srv-slow の接続確認を混ぜない
     assert "`srv-w2`" in lines[3] and "110.0" in lines[3] and "CC ○ / CX ×" in lines[3]
+
+
+def _manim(created_at, tts, status="ok", weights_id="a", llm_elapsed=5400.0):
+    llm = {
+        "elapsed_s": llm_elapsed,
+        "server_tokens": {"tokens_predicted": 123456, "prompt_tokens": 2345678},
+        "claude": {"subagent_launches": 7},
+    }
+    record = _record(weights_id, "manimbench", {"llm": llm, "tts": tts}, created_at=created_at, status=status)
+    record.harness_id = "claude-code"
+    return record
+
+
+def test_manim_table_has_one_row_per_weights_server_and_tts():
+    done = {
+        "status": "ok",
+        "video_s": 754.4,
+        "synth": {"elapsed_s": 300.0},
+        "render": {"elapsed_s": 1800.0},
+        "qa": {"passed": False, "failed_checks": ["av_diff"]},
+        "video_file": "a_tts-1.mp4",
+    }
+    records = [
+        _manim("2026-12-20T00:00:00+09:00", {"tts-1": {"status": "failed", "reason": "古い"}}),
+        _manim("2026-12-21T00:00:00+09:00", {"tts-1": done}),
+        # TTS だけを後から足した記録
+        _manim("2026-12-22T00:00:00+09:00", {"tts-2": {"status": "failed", "reason": "音声合成が失敗"}}),
+        # 時間切れは載せ、実行役の失敗は載せない
+        _manim("2026-12-20T00:00:00+09:00", {"tts-1": {"status": "skipped", "reason": "時間切れ"}}, "incomplete", "b"),
+        _manim("2026-12-23T00:00:00+09:00", {"tts-1": done}, "failed", "c"),
+    ]
+    lines = tables.manim_table(records, ["manimbench"], {}).splitlines()
+    assert len(lines) == 2 + 3
+    row = lines[2]
+    assert row.startswith("| `a` | `srv` | `tts-1` | ○ | 12:34 | 90.0 | 123,456 | 2,345,678 | 7 | 5.0 | 30.0 |")
+    assert "不合格（av_diff）" in row and "`a_tts-1.mp4`" in row
+    assert "| `tts-2` | ×（音声合成が失敗） |" in lines[3]
+    assert lines[4].startswith("| `b` | `srv` | `tts-1` | ×（時間切れ） |")
+
+
+def test_manim_records_stay_out_of_config_rows():
+    record = _manim("2026-12-21T00:00:00+09:00", {"tts-1": {"status": "ok"}})
+    entries = tables.latest_manim_entries([record, _record("a", "speed", _speed(10.0))], ["manimbench"])
+    assert [(r.bench_id, tts_id) for r, tts_id, _ in entries] == [("manimbench", "tts-1")]

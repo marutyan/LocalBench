@@ -30,7 +30,11 @@ def render(repo_root: Path) -> str:
     servers = load_servers(conf_dir)
     servers_by_id = {s.id: s for s in servers}
     harnesses = load_harnesses(conf_dir)
-    rows = tables.group_by_config(load_records(repo_root / "results"))
+    # ManimBench の記録は1つに複数の TTS の結果を持つので、構成ごとの表とは分けて別の表にする
+    manim_ids = [b["id"] for b in report_cfg.get("manim_benches", [])]
+    records = load_records(repo_root / "results")
+    rows = tables.group_by_config([r for r in records if r.bench_id not in manim_ids])
+    manim_records = [r for r in records if r.bench_id in manim_ids]
     head = report_cfg["headline_speed"]
     has_code = tables.has_code_bench_results(rows, report_cfg)
     coding_section: list[str]
@@ -69,6 +73,16 @@ def render(repo_root: Path) -> str:
         "### コーディングエージェント（本番ベンチ）",
         "",
         *coding_section,
+        "",
+        "### 解説動画（ManimBench）",
+        "",
+        "1つのローカル LLM に、Vision Transformer の解説動画の構成案、台本、事実確認、Manim の場面のコード、"
+        "見た目の確認までを Claude Code の上で通しで行わせ、できた台本と場面から TTS ごとに動画を作った結果。"
+        "1行が「重み × 推論サーバ設定 × TTS」。トークンは llama-server が数えた値で、"
+        "入力はキャッシュから再利用した分を除く。"
+        "動画は Google Drive の保存先フォルダに動画ファイルの名前で置く。",
+        "",
+        tables.manim_table(manim_records, manim_ids, servers_by_id) if manim_records else "まだ計測していない。",
         "",
         "### 詳細一覧・カタログ",
         "",
