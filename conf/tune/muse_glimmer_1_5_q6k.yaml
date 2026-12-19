@@ -1,0 +1,95 @@
+# Muse Glimmer 1.5 30B Uncensored Q6_K（AtomicChat 非検閲・高精度版）の探索定義。
+weights: muse_glimmer_1_5_30b_uncensored_q6k
+engine: llamacpp_20261219
+probe:
+  input_tokens: [4096]
+  output_tokens: 256
+  concurrency: [1]
+  repeats: 1
+  warmup_requests: 1
+  request_timeout_s: 300
+base:
+  cuda_visible_devices: "0,1"
+  args:
+    n-gpu-layers: 999
+    flash-attn: "on"
+    cache-reuse: 256
+    jinja: true
+    alias: local
+    fit: "off"
+candidates:
+  - id: muse15-q6k-b2-kvq8-dflash
+    name: Muse Glimmer 1.5 非検閲Q6_K・2GPU(B2)・KV q8_0・DFlash2
+    role: coding_b2
+    vram_budget_mib: {"0": 15900, "1": 29500}
+    args:
+      parallel: 1
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      split-mode: layer
+      tensor-split: "16,28"
+      spec-type: draft-dflash
+      model-draft: /mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+      spec-draft-n-max: 15
+      n-gpu-layers-draft: 999
+
+  - id: muse15-q6k-b2-kvq4-dflash
+    name: Muse Glimmer 1.5 非検閲Q6_K・2GPU(B2)・KV q4_0・DFlash2
+    role: coding_b2
+    vram_budget_mib: {"0": 15900, "1": 29500}
+    args:
+      parallel: 1
+      ctx-size: 81920
+      cache-type-k: q4_0
+      cache-type-v: q4_0
+      split-mode: layer
+      tensor-split: "16,28"
+      spec-type: draft-dflash
+      model-draft: /mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+      spec-draft-n-max: 15
+      n-gpu-layers-draft: 999
+
+  - id: muse15-q6k-b1-gpu1-kvq8-dflash
+    name: Muse Glimmer 1.5 非検閲Q6_K・GPU1(B1)・KV q8_0・DFlash2
+    role: coding_b1
+    cuda_visible_devices: "1"
+    vram_budget_mib: {"1": 45200}
+    args:
+      parallel: 1
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      spec-type: draft-dflash
+      model-draft: /mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+      spec-draft-n-max: 15
+      n-gpu-layers-draft: 999
+
+  - id: muse15-q6k-b2-kvq8-nospec
+    name: Muse Glimmer 1.5 非検閲Q6_K・2GPU(B2)・KV q8_0・投機なし
+    role: coding_b2
+    vram_budget_mib: {"0": 15900, "1": 29500}
+    args:
+      parallel: 1
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      split-mode: layer
+      tensor-split: "16,28"
+
+  - id: muse15-q6k-unified-kvq8-dflash-np4
+    name: Muse Glimmer 1.5 非検閲Q6_K・2GPU統合・4並列・KV q8_0・DFlash2
+    role: unified
+    vram_budget_mib: {"0": 15900, "1": 45200}
+    args:
+      parallel: 4
+      kv-unified: true
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      split-mode: layer
+      tensor-split: "16,32"
+      spec-type: draft-dflash
+      model-draft: /mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+      spec-draft-n-max: 15
+      n-gpu-layers-draft: 999

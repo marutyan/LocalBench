@@ -1,0 +1,131 @@
+# Muse Glimmer 1.5 30B INT4-Q4_K（Meta公式 + DFlash-2 + 任意で非検閲LoRA）の探索定義。
+weights: muse_glimmer_1_5_30b_int4_q4k
+engine: llamacpp_20261219
+probe:
+  input_tokens: [4096]
+  output_tokens: 256
+  concurrency: [1]
+  repeats: 1
+  warmup_requests: 1
+  request_timeout_s: 300
+base:
+  cuda_visible_devices: "0,1"
+  args:
+    n-gpu-layers: 999
+    flash-attn: "on"
+    cache-reuse: 256
+    jinja: true
+    alias: local
+    fit: "off"
+candidates:
+  # --- 分離共存型 B2（GPU0 5080 + GPU1 残り ~29GB） ---
+  - id: muse15-int4-b2-kvq8-dflash
+    name: Muse Glimmer 1.5 INT4・2GPU(B2)・KV q8_0・DFlash2
+    role: coding_b2
+    vram_budget_mib: {"0": 15900, "1": 29500}
+    args:
+      parallel: 1
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      split-mode: layer
+      tensor-split: "16,28"
+      spec-type: draft-dflash
+      model-draft: /mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+      spec-draft-n-max: 15
+      n-gpu-layers-draft: 999
+
+  - id: muse15-int4-b2-kvq8-dflash-lora
+    name: Muse Glimmer 1.5 INT4・2GPU(B2)・KV q8_0・DFlash2・非検閲LoRA
+    role: coding_b2_unc
+    vram_budget_mib: {"0": 15900, "1": 29500}
+    args:
+      parallel: 1
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      split-mode: layer
+      tensor-split: "16,28"
+      spec-type: draft-dflash
+      model-draft: /mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+      spec-draft-n-max: 15
+      n-gpu-layers-draft: 999
+      lora: /mnt/models/muse-glimmer-1.5-30b-int4-q4k/Muse-Glimmer-1.5-30B-Uncensored-LoRA.gguf
+
+  - id: muse15-int4-b2-kvq8-dflash-n8
+    name: Muse Glimmer 1.5 INT4・2GPU(B2)・KV q8_0・DFlash2(n=8)
+    role: coding_b2
+    vram_budget_mib: {"0": 15900, "1": 29500}
+    args:
+      parallel: 1
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      split-mode: layer
+      tensor-split: "16,28"
+      spec-type: draft-dflash
+      model-draft: /mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+      spec-draft-n-max: 8
+      n-gpu-layers-draft: 999
+
+  - id: muse15-int4-b2-kvq8-nospec
+    name: Muse Glimmer 1.5 INT4・2GPU(B2)・KV q8_0・投機なし
+    role: coding_b2
+    vram_budget_mib: {"0": 15900, "1": 29500}
+    args:
+      parallel: 1
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      split-mode: layer
+      tensor-split: "16,28"
+
+  - id: muse15-int4-b2-kvq4-dflash
+    name: Muse Glimmer 1.5 INT4・2GPU(B2)・KV q4_0・DFlash2
+    role: coding_b2
+    vram_budget_mib: {"0": 15900, "1": 29500}
+    args:
+      parallel: 1
+      ctx-size: 81920
+      cache-type-k: q4_0
+      cache-type-v: q4_0
+      split-mode: layer
+      tensor-split: "16,28"
+      spec-type: draft-dflash
+      model-draft: /mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+      spec-draft-n-max: 15
+      n-gpu-layers-draft: 999
+
+  # --- 分離共存型 B1（GPU1 RTX 8000 単体、GPU0 Gemma 4 維持） ---
+  - id: muse15-int4-b1-gpu1-kvq8-dflash
+    name: Muse Glimmer 1.5 INT4・GPU1(B1)・KV q8_0・DFlash2
+    role: coding_b1
+    cuda_visible_devices: "1"
+    vram_budget_mib: {"1": 45200}
+    args:
+      parallel: 1
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      spec-type: draft-dflash
+      model-draft: /mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+      spec-draft-n-max: 15
+      n-gpu-layers-draft: 999
+
+  # --- 統合型（GPU0+1 で paperapp+paperbot+coding 兼用、PLaMo のみ残す） ---
+  - id: muse15-int4-unified-kvq8-dflash-np4
+    name: Muse Glimmer 1.5 INT4・2GPU統合・4並列・KV q8_0・DFlash2
+    role: unified
+    vram_budget_mib: {"0": 15900, "1": 45200}
+    args:
+      parallel: 4
+      kv-unified: true
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      split-mode: layer
+      tensor-split: "16,32"
+      spec-type: draft-dflash
+      model-draft: /mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+      spec-draft-n-max: 15
+      n-gpu-layers-draft: 999
