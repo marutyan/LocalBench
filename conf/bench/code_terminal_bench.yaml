@@ -1,7 +1,10 @@
-# Terminal-Bench の一部をハーネスに解かせ、検証スクリプトの合否で採点する（未実装。版は実装時に決める）。
+# Terminal-Bench 2.0 の一部を Harbor でハーネスに解かせ、検証スクリプトの合否で採点する。
 id: code-terminal-bench
 kind: code
 suite: terminal-bench
+harbor_dataset: terminal-bench/terminal-bench-2@sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e99d078b
 n_tasks: 20
 task_ids: null
+# 課題の既定タイムアウトに対する倍率
+agent_timeout_multiplier: 1.0
 timeout_min_per_task: 30

@@ -28,15 +28,26 @@ uv run localbench weights=gemma4_26b_a4b_it_mxfp4 server=gemma4_26b_a4b_it/llama
 # emma で: 複数の構成をまとめて測る（Hydra の multirun）
 uv run localbench -m weights=gemma4_26b_a4b_it_ud_q4_k_xl,gemma4_26b_a4b_it_ud_iq4_xs server=generic/baseline_gpu0
 
-# emma で: コーディングエージェントのハーネスを導入する（版は conf/harness/ で固定）。
+# emma で: コーディングエージェントのハーネスと Harbor を導入する（版は conf/harness/ と conf/tool/ で固定）。
 # 導入先は ~/.local/share/localbench/harnesses だけで、HOME やキャッシュもその中へ向けるので、
 # dotfiles で管理している ~/.claude、~/.codex、~/.gemini、~/.local/bin などには影響しない
 uv run localbench-harness install
+uv run localbench-harness install harbor
 uv run localbench-harness status
 
 # emma で: 各ハーネスをローカルの推論サーバにつなぎ、最小の課題（calc.py のバグ修正）を解かせて採点する。
 # 計測と同じく本番サービスを止め、終わったら戻す。結果は results/harness-smoke/ に残る
 uv run localbench-harness check -o server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1
+
+# どこでも: Harbor で実行するコマンドと環境変数を事前に確かめる（本番サービスは止めない）
+uv run localbench-code run claude-code -o bench=code_swebench_verified \
+  -o server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1 --limit 1 --dry-run
+
+# emma で: Harbor でコードベンチを実行する（本番サービスを止め、172.17.0.1:18181 で推論サーバを立て、終わったら戻す）。
+# task_ids が未設定のベンチは --limit N が必須。実行前に emma の ufw で Docker の bridge から
+# 172.17.0.1:18181 への受信を許可しておく必要がある見込み（ufw の設定は利用者が行う）
+uv run localbench-code run claude-code codex -o bench=code_swebench_verified \
+  -o server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1 --limit 1
 
 # どこでも: results/ から下の一覧表を作り直す
 uv run localbench-report

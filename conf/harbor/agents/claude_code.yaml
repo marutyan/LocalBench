@@ -1,0 +1,12 @@
+# Claude Code を Harbor 経由でローカルの llama-server（Anthropic Messages API）へつなぐ設定。
+id: claude-code
+agent: claude-code
+model: anthropic/local
+# Anthropic Messages API はクライアントが /v1/messages を付けるので末尾を空にする
+base_url_suffix: ""
+api_format: anthropic_messages
+api_key_name: ANTHROPIC_AUTH_TOKEN
+kwargs:
+  version: "2.1.353"
+env:
+  ANTHROPIC_AUTH_TOKEN: sk-local

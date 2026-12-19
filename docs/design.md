@@ -58,10 +58,15 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
 
 ### コードベンチ（コーディングエージェント）
 
-今後はコーディングエージェントとしての活用を主な用途にする（2026-12-19 決定）。
+今後はコーディングエージェントとしての活用を主な用途にする（2026-12-19 決定）。実行基盤には Harbor（`conf/tool/harbor.yaml` で v0.30.0 に固定）を使い、`localbench-code` で Docker コンテナ上の課題を順に回す。
 
-- 課題は3種類：SWE-bench Verified の一部（20問）、Terminal-Bench の一部（20問）、自前課題（paperapp・paperbot で過去に merge した変更から20問）。設定は `conf/bench/code_*.yaml`。
-- paperapp は private なので、自前課題の中身はこのリポジトリに置かず、emma 上で実行時に作る。
+- 課題は3種類：SWE-bench Verified の一部（`conf/bench/code_swebench_verified.yaml`、`harbor_dataset` に sha256 で固定）、Terminal-Bench 2.0 の一部（`conf/bench/code_terminal_bench.yaml`、`harbor_dataset` に sha256 で固定）、自前課題（`conf/bench/code_own_tasks.yaml`、`harbor_path` に `~/.local/share/localbench/own-tasks` を指定）。`task_ids` が null で `--limit` も無い場合は、全問を誤って実行しないよう実行を拒む。
+- 課題の時間制限は課題ごとの既定値を使い、各ベンチ設定の `agent_timeout_multiplier`（既定 `1.0`）で倍率を変えられるようにする。同時実行数は `-n 1` で1課題ずつ進める。
+- paperapp は private なので、自前課題の中身はこのリポジトリに置かず、emma 上の `harbor_path` に作って Harbor へ渡す。
+- **Harbor の導入と隔離**：Harbor は LocalBench の依存に入れず、`localbench-harness install` でハーネスと同じく `<harness_root>/harbor/<版>` の専用仮想環境へ入れる（`~/.local/bin` へ書く `uv tool install` は使わない）。実行時は `HOME` と `XDG_*` を `host.harbor_home`（`~/.local/share/localbench/harbor/home`）へ向け、`HARBOR_TELEMETRY=off` を必ず付け、本物のホームの dotfiles や `~/.local/bin` を参照させない。Docker のイメージ認証だけ `DOCKER_CONFIG=/home/emma/.docker` で元の場所を使い、ジョブ出力は `harbor_home` の外の `host.harbor_jobs_dir`（`~/.local/share/localbench/harbor/jobs`）へ書く。
+- **推論サーバの待ち受けとコンテナからの接続**：既存の `conf/server/` は `127.0.0.1`・自動ポートのままにし、`localbench-code` の中だけで設定の写しを作って `host.docker_bridge_host`（`172.17.0.1`）と `host.code_server_port`（`18181`）へ上書きする。tailscale 側へ開くため `0.0.0.0` では待ち受けない。Harbor には `conf/harbor/hostgw.yaml` を `--extra-docker-compose` で必ず渡し、コンテナ内からは `http://host.docker.internal:18181` へ接続する。emma の ufw で Docker の bridge から `172.17.0.1:18181` への受信を許可する必要がある見込みで、その ufw 設定は利用者が行う。
+- **ハーネスごとの Harbor 設定**：`conf/harbor/agents/<ハーネス>.yaml` に1つずつ置く。6つは Harbor の組み込みエージェントを使い、Hermes Agent と Antigravity SDK は `localbench.codebench.harbor_agents` の独自クラスを import path で指定する（Harbor から import できるよう `PYTHONPATH` に LocalBench の `src` を足す）。文脈長は推論サーバ設定から `context_window` で計算して渡す。
+- **実行と結果取り込み**：ロック → 本番サービス停止 → `llama-server` 起動 → ハーネスごとに `harbor run` と取り込み関数呼び出し → `llama-server` 停止 → 本番サービス復帰、の順に進める（SIGTERM・SIGHUP でも復帰を通す）。`--dry-run` は本番を止めずにコマンドと環境変数を表示する。
 - 記録する値：課題ごとの合否（合格率）、1課題の時間、ツール呼び出しの失敗率、使ったトークン数。計測結果には使ったハーネスを `harness_id` として残す。
 - README の「コーディングエージェント」の表は1行が「重み × 推論サーバ設定 × ハーネス」。まだ測っていない構成は空欄で出す。主表の「code」は、全コードベンチがそろったハーネスのうち合格率の平均が最も高いものの値とする。
 - コードエージェントは1本の会話で数万トークンの文脈を使うので、paperapp 向けに調整した推論サーバ設定（16並列で文脈を分け合う）とは別に、コード向けの設定（並列を減らし文脈を広く取る）が要る見込みである。

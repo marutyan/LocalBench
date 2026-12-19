@@ -1,8 +1,11 @@
-# SWE-bench Verified の一部をハーネスに解かせ、テストの合否で採点する（未実装）。
+# SWE-bench Verified の一部を Harbor でハーネスに解かせ、テストの合否で採点する。
 id: code-swebench-verified
 kind: code
 suite: swebench-verified
-# 問題の選び方は実装時に決め、選んだ問題の ID をここに固定する
+harbor_dataset: swe-bench/swe-bench-verified@sha256:b934b0cc3dc800fe945eaf9f1623329db97ee3133c706d20644524c7759fb341
+# 問題の選び方は利用者と決め、選んだ問題の ID をここに固定する
 n_tasks: 20
 task_ids: null
+# 課題の既定タイムアウトに対する倍率
+agent_timeout_multiplier: 1.0
 timeout_min_per_task: 30
