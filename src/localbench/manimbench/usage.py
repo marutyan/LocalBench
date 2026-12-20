@@ -151,7 +151,12 @@ def merge_stream_summaries(summaries: Sequence[Mapping[str, Any]]) -> dict[str, 
     last = summaries[-1] if summaries else {}
     return {
         "result": last.get("result"),
-        "num_turns": sum(int(s.get("num_turns") or 0) for s in summaries) if summaries else None,
+        # どれかの回のターン数が分からない（時間切れで result が無いなど）なら、合計も分からないので None にする
+        "num_turns": (
+            sum(int(s["num_turns"]) for s in summaries)
+            if summaries and all(s.get("num_turns") is not None for s in summaries)
+            else None
+        ),
         "tool_calls": sum(int(s.get("tool_calls") or 0) for s in summaries),
         "tool_calls_by_name": dict(sorted(by_name.items())),
         "subagent_launches": sum(int(s.get("subagent_launches") or 0) for s in summaries),

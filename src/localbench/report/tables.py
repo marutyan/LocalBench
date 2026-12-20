@@ -626,12 +626,18 @@ def manim_table(records: Sequence[RunRecord], bench_ids: Sequence[str], servers:
         llm = record.metrics.get("llm") or {}
         tokens = llm.get("server_tokens") or {}
         claude = llm.get("claude") or {}
-        done = entry.get("status") == "ok"
+        # 動画ができても、LLM の工程の成果物が足りなかった記録（incomplete）は完成としない
+        done = entry.get("status") == "ok" and record.status == "ok"
+        partial = entry.get("status") == "ok" and not done
         cells = [
             f"`{record.weights_id}`",
             _server_cell(servers.get(record.server_id), record.server_id),
             f"`{tts_id}`",
-            "○" if done else f"×（{entry.get('reason') or entry.get('status')}）",
+            "○"
+            if done
+            else "△（動画はあるが成果物が不足）"
+            if partial
+            else f"×（{entry.get('reason') or entry.get('status')}）",
             _mmss(entry.get("video_s")),
             _minutes(llm.get("elapsed_s")),
             _count(len(llm["stops"]) if "stops" in llm else None),

@@ -797,6 +797,8 @@ def run_llm_stage(
         return time_limit_s - prior_elapsed_s - (time.monotonic() - started)
 
     while True:
+        # 上限の確認と起動に同じ残り時間を使う（確認の後に期限を過ぎても負の時間で起動しない）
+        remaining = remaining_s()
         if attempts or resume_session is not None:
             end_reason = continuation_blocker(
                 last=attempts[-1] if attempts else None,
@@ -805,7 +807,7 @@ def run_llm_stage(
                 session=session,
                 used_continuations=prior_continuations + sum(a["kind"] == "continuation" for a in attempts),
                 max_continuations=max_continuations,
-                remaining_s=remaining_s(),
+                remaining_s=remaining,
             )
             if end_reason is not None:
                 break
@@ -819,11 +821,11 @@ def run_llm_stage(
         else:
             assert command is not None
             stem, name, current, kind = "claude", container_name, list(command), "initial"
-        log.info("LLM の工程（%s、%s）を始める。残りの時間 %.0f 秒", kind, stem, remaining_s())
+        log.info("LLM の工程（%s、%s）を始める。残りの時間 %.0f 秒", kind, stem, remaining)
         outcome = run_claude(
             current,
             paths.logs,
-            remaining_s(),
+            max(remaining, 1.0),
             container_name=name,
             docker_bin=docker_bin,
             cwd=cwd,
@@ -839,7 +841,17 @@ def run_llm_stage(
         with log_path.open() as lines:
             session = usage.session_id(lines) or session
         missing = check_missing() if check_missing else []
-        attempts.append({"kind": kind, "log": log_path.name, **outcome, "claude": claude, "missing_after": missing})
+        attempts.append(
+            {
+                "kind": kind,
+                "log": log_path.name,
+                **outcome,
+                "claude": claude,
+                "missing_after": missing,
+                # 前の実行の分を含めた、この回の検査が終わった時点の実時間（stops.after_s に使う）
+                "ended_after_s": round(prior_elapsed_s + time.monotonic() - started, 1),
+            }
+        )
     try:
         server_tokens: dict[str, Any] | None = usage.server_token_usage(before, fetch(server.base_url))
     except httpx.HTTPError as exc:
@@ -847,20 +859,21 @@ def run_llm_stage(
         log.error("工程の後の /metrics を読めなかった: %s", exc)
         server_tokens = None
     last: Mapping[str, Any] = attempts[-1] if attempts else {}
-    stops = []
-    elapsed = prior_elapsed_s
-    for attempt in attempts:
-        elapsed += attempt["elapsed_s"]
-        # モデルが自分で返答を終えた（終了コード 0）のに成果物が足りなかった回を「途中で止まった」として残す
-        if attempt["exit_code"] == 0 and not attempt["timed_out"] and attempt["missing_after"]:
-            stops.append({"after_s": round(elapsed, 1), "missing": attempt["missing_after"]})
+    # モデルが自分で返答を終えた（終了コード 0）のに成果物が足りなかった回を「途中で止まった」として残す
+    stops = [
+        {"after_s": a["ended_after_s"], "missing": a["missing_after"]}
+        for a in attempts
+        if a["exit_code"] == 0 and not a["timed_out"] and a["missing_after"]
+    ]
+    # 回の間の検査で時間の上限を超えた場合も時間切れとして扱い、描画へ進めない
+    timed_out = bool(last.get("timed_out")) or end_reason == "time_limit"
     return {
         "exit_code": last.get("exit_code"),
-        "timed_out": bool(last.get("timed_out")),
+        "timed_out": timed_out,
         "elapsed_s": round(time.monotonic() - started, 1),
         "time_limit_s": time_limit_s,
         # 完走は、時間切れでも異常終了でもなく、プロンプトが求める成果物がすべてそろったこと
-        "completed": bool(attempts) and last.get("exit_code") == 0 and not last.get("timed_out") and not missing,
+        "completed": bool(attempts) and last.get("exit_code") == 0 and not timed_out and not missing,
         "missing_deliverables": missing,
         "end_reason": end_reason,
         "continuations": sum(a["kind"] == "continuation" for a in attempts),
@@ -900,6 +913,8 @@ def merge_continued_llm(
                 "timed_out": previous.get("timed_out"),
                 "elapsed_s": previous.get("elapsed_s"),
                 "missing_after": list(previous_missing),
+                "ended_after_s": previous.get("elapsed_s"),
+                "result": (previous.get("claude") or {}).get("result"),
             }
         ]
     claude_parts = [c for c in (previous.get("claude"), continued.get("claude")) if c]
@@ -949,8 +964,9 @@ def continuation_condition_mismatches(source: RunRecord, ctx: RunContext) -> lis
     for key in _CONTINUATION_ENV_KEYS:
         if source.environment.get(key) != ctx.environment.get(key):
             mismatches.append(f"environment.{key}")
-    if (source.config or {}).get("server") != ctx.config.get("server"):
-        mismatches.append("config.server")
+    for key in ("weights", "server"):
+        if (source.config or {}).get(key) != ctx.config.get(key):
+            mismatches.append(f"config.{key}")
     source_bench = (source.config or {}).get("bench") or {}
     bench = ctx.config.get("bench") or {}
     mismatches += [f"config.bench.{key}" for key in _CONTINUATION_BENCH_KEYS if source_bench.get(key) != bench.get(key)]
@@ -1526,8 +1542,12 @@ def _check_workspace_matches(plan: Plan, source: RunRecord) -> None:
     latest = latest_claude_log(plan.paths.logs)
     if latest not in known_logs(source.metrics.get("llm") or {}):
         raise SystemExit(f"作業場所のログ {latest} が {source.run_id} の記録より新しい（別の続きが動いた）")
-    if latest_session_id(plan.paths.logs) is None:
+    session = latest_session_id(plan.paths.logs)
+    if session is None:
         raise SystemExit(f"前の実行のログに会話の ID が無い: {plan.paths.logs}")
+    # claude --resume は一時ホームの .claude/projects/<cwd>/<会話 ID>.jsonl を読む。無ければ起動前に止める
+    if not any((plan.paths.home / ".claude" / "projects").glob(f"*/{session}.jsonl")):
+        raise SystemExit(f"一時ホームに会話 {session} の履歴が無い: {plan.paths.home / '.claude' / 'projects'}")
 
 
 def _run_context(plan: Plan, environment: dict[str, Any]) -> RunContext:
@@ -1622,7 +1642,7 @@ def run_manimbench(plan: Plan) -> RunRecord:
     with lock.exclusive(drive_lock_path(cfg.host.lock_file)):
         if error is None:
             try:
-                _upload_all(plan, tts_entries)
+                _upload_all(plan, tts_entries, llm_completed=bool(llm and llm.get("completed")))
             except Exception:
                 error = traceback.format_exc()
                 log.error("Drive への転送で実行役が失敗した:\n%s", error)
@@ -1758,15 +1778,32 @@ def uploaded_by_other_server(
     return None
 
 
+def complete_video_uploaded(
+    records: Sequence[RunRecord], *, weights_id: str, server_id: str, tts_id: str
+) -> str | None:
+    """同じ重み・推論サーバ設定・TTS の、成果物がそろった（status ok）実行の動画が送り済みなら、その run_id を返す。
+
+    成果物が足りないまま作った動画で、同じファイル名の完成版を Drive 上で置き換えないために使う。
+    """
+    for record in records:
+        if (record.weights_id, record.server_id, record.status) != (weights_id, server_id, "ok"):
+            continue
+        entry = ((record.metrics or {}).get("tts") or {}).get(tts_id) or {}
+        if (entry.get("drive") or {}).get("uploaded"):
+            return record.run_id
+    return None
+
+
 def load_bench_records(results_dir: Path, bench_id: str) -> list[RunRecord]:
     """results/<bench_id>/ の記録をすべて読む。"""
     return [RunRecord(**json.loads(p.read_text())) for p in sorted((results_dir / bench_id).glob("*.json"))]
 
 
-def _upload_all(plan: Plan, entries: dict[str, dict[str, Any]]) -> None:
+def _upload_all(plan: Plan, entries: dict[str, dict[str, Any]], *, llm_completed: bool) -> None:
     """できた動画を Drive へ送る。送れない場合は理由を残す。本番を戻した後に行う。
 
     ManimBench は重みごとに推論サーバ設定を1つに決める方針で、別の設定で送り済みのファイル名は上書きしない。
+    LLM の工程が完走しなかった（成果物が足りない）動画は、完成版が送り済みなら上書きしない。
     """
     cfg = plan.cfg
     weights_id = cfg.weights.id
@@ -1778,6 +1815,15 @@ def _upload_all(plan: Plan, entries: dict[str, dict[str, Any]]) -> None:
         other = uploaded_by_other_server(records, weights_id=weights_id, server_id=cfg.server.id, tts_id=tts_id)
         if other is not None:
             reason = f"同じ名前の動画を別の推論サーバ設定 {other} の実行が送り済みなので上書きしない"
+            entry["drive"] = {"file_name": name, "uploaded": False, "md5_match": None, "reason": reason}
+            continue
+        complete = (
+            None
+            if llm_completed
+            else complete_video_uploaded(records, weights_id=weights_id, server_id=cfg.server.id, tts_id=tts_id)
+        )
+        if complete is not None:
+            reason = f"成果物が足りない実行の動画なので、送り済みの完成版（{complete}）を上書きしない"
             entry["drive"] = {"file_name": name, "uploaded": False, "md5_match": None, "reason": reason}
             continue
         if plan.drive_skip_reason or plan.drive_folder_id is None:

@@ -1438,11 +1438,54 @@ def test_continuation_condition_mismatches_compare_llm_conditions_only():
             **vars(ctx),
             "engine_id": "other",
             "environment": {**environment, "harness_version": "2.2"},
-            "config": {**ctx.config, "server": {"id": "s", "args": {"ctx-size": 65536}}},
+            "config": {
+                **ctx.config,
+                "weights": {"id": "w", "path": "/mnt/models/other"},
+                "server": {"id": "s", "args": {"ctx-size": 65536}},
+            },
         }
     )
     assert runner.continuation_condition_mismatches(source, changed) == [
         "engine_id",
         "environment.harness_version",
+        "config.weights",
         "config.server",
     ]
+
+
+def test_run_llm_stage_treats_time_limit_between_attempts_as_timed_out(tmp_path):
+    paths = runner.RunPaths(tmp_path)
+    paths.video.mkdir()
+    paths.logs.mkdir()
+
+    def slow_check():
+        time.sleep(0.6)
+        return ["REPORT.md"]
+
+    llm = runner.run_llm_stage(
+        _FakeServer(),
+        _echo_command(_init("s")),
+        paths,
+        0.5,
+        continue_command=lambda *args: _echo_command(_init("s")),
+        check_missing=slow_check,
+        max_continuations=5,
+        **_stage_kwargs(paths, iter([METRICS_BEFORE, METRICS_AFTER])),
+    )
+    assert llm["end_reason"] == "time_limit" and llm["timed_out"] is True and llm["completed"] is False
+    assert llm["stops"][0]["after_s"] >= 0.6
+
+
+def test_merge_stream_summaries_keeps_unknown_turns_unknown():
+    known = {"num_turns": 3, "tool_calls": 1}
+    assert usage.merge_stream_summaries([known, {"num_turns": 2}])["num_turns"] == 5
+    assert usage.merge_stream_summaries([known, {"num_turns": None}])["num_turns"] is None
+
+
+def test_complete_video_uploaded_protects_finished_video_from_partial_one():
+    finished = _uploaded_record("r1", "w", "s", "t", True)
+    partial = _uploaded_record("r2", "w", "s", "t", True)
+    partial.status = "incomplete"
+    assert runner.complete_video_uploaded([finished], weights_id="w", server_id="s", tts_id="t") == "r1"
+    assert runner.complete_video_uploaded([partial], weights_id="w", server_id="s", tts_id="t") is None
+    assert runner.complete_video_uploaded([finished], weights_id="w", server_id="other", tts_id="t") is None
