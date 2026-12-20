@@ -211,7 +211,12 @@ def _write_video_dir(video: Path) -> None:
     (video / "scenes/s09_broken.py").write_text("class (:\n")
     draft = video / "media/videos/s01_question/480p15"
     draft.mkdir(parents=True)
-    (draft / "S01.mp4").write_bytes(b"")
+    (draft / "S01.mp4").write_bytes(b"mp4")
+    # 別のクラスの mp4 や空のファイルは、その場面の試し描きとして数えない
+    other = video / "media/videos/s02_patch/480p15"
+    other.mkdir(parents=True)
+    (other / "Other.mp4").write_bytes(b"mp4")
+    (other / "S02.mp4").write_bytes(b"")
 
 
 def test_inspect_files_counts_scenes_cues_files_and_drafts(tmp_path):
@@ -1207,6 +1212,8 @@ def test_run_llm_stage_stops_continuing_at_the_limit(tmp_path):
     )
     assert llm["continuations"] == 2 and len(llm["stops"]) == 3
     assert llm["missing_deliverables"] == ["REPORT.md"]
+    # 上限まで促しても成果物がそろわなければ完走ではない
+    assert llm["completed"] is False and llm["end_reason"] == "continuation_limit"
 
 
 def test_run_llm_stage_resumes_previous_session_without_initial_command(tmp_path):
@@ -1279,7 +1286,9 @@ def test_merge_continued_llm_keeps_previous_stop_and_sums_usage():
         {"after_s": 253.4, "missing": ["場面のコード（s01）"], "run_id": "r-old"},
         {"after_s": 1000.0, "missing": ["REPORT.md"]},
     ]
-    assert merged["attempts"][0] == {"kind": "previous_run", "run_id": "r-old", "elapsed_s": 253.4}
+    assert merged["attempts"][0]["run_id"] == "r-old" and merged["attempts"][0]["log"] == "claude.jsonl"
+    assert merged["attempts"][0]["missing_after"] == ["場面のコード（s01）"]
+    assert runner.known_logs(merged) == {"claude.jsonl"}
     assert merged["server_tokens"]["tokens_predicted"] == 57
     assert merged["server_tokens"]["counters"] == {"a_total": 3.0}
     assert merged["claude"]["tool_calls"] == 129 and merged["claude"]["tool_calls_by_name"] == {"Read": 69, "Write": 60}
@@ -1290,3 +1299,150 @@ def test_build_record_keeps_the_run_it_continued():
         _ctx(), llm={"completed": True}, tts={}, engine_stats={}, topic="vit", llm_continued_from_run_id="r-old"
     )
     assert record.metrics["llm_continued_from_run_id"] == "r-old"
+
+
+def test_continuation_blocker_reasons():
+    base = {
+        "last": {"exit_code": 0, "timed_out": False},
+        "missing": ["REPORT.md"],
+        "can_continue": True,
+        "session": "s",
+        "used_continuations": 0,
+        "max_continuations": 2,
+        "remaining_s": 10.0,
+    }
+    assert runner.continuation_blocker(**base) is None
+    cases = {
+        "timed_out": {"last": {"exit_code": None, "timed_out": True}},
+        "error": {"last": {"exit_code": 1, "timed_out": False}},
+        "deliverables_done": {"missing": []},
+        "continuation_disabled": {"can_continue": False},
+        "no_session": {"session": None},
+        "continuation_limit": {"used_continuations": 2},
+        "time_limit": {"remaining_s": 0.0},
+    }
+    for reason, change in cases.items():
+        assert runner.continuation_blocker(**{**base, **change}) == reason
+
+
+def test_run_llm_stage_does_not_continue_after_error_and_does_not_count_it_as_stop(tmp_path):
+    paths = runner.RunPaths(tmp_path)
+    paths.video.mkdir()
+    paths.logs.mkdir()
+    calls = []
+    llm = runner.run_llm_stage(
+        _FakeServer(),
+        ["sh", "-c", f"echo '{_init('s')}'; exit 2"],
+        paths,
+        60,
+        continue_command=lambda *args: calls.append(args) or _echo_command(_init("s")),
+        check_missing=lambda: ["REPORT.md"],
+        max_continuations=5,
+        **_stage_kwargs(paths, iter([METRICS_BEFORE, METRICS_AFTER])),
+    )
+    assert calls == [] and llm["end_reason"] == "error"
+    assert llm["stops"] == [] and llm["completed"] is False and llm["exit_code"] == 2
+
+
+def test_run_llm_stage_resume_respects_previous_continuations_and_time(tmp_path):
+    paths = runner.RunPaths(tmp_path)
+    paths.video.mkdir()
+    paths.logs.mkdir()
+    calls = []
+    common = {
+        "continue_command": lambda *args: calls.append(args) or _echo_command(_init("s")),
+        "check_missing": lambda: ["REPORT.md"],
+        "resume_session": "s",
+        "resume_missing": ["REPORT.md"],
+    }
+    by_count = runner.run_llm_stage(
+        _FakeServer(),
+        None,
+        paths,
+        60,
+        max_continuations=20,
+        prior_continuations=20,
+        **common,
+        **_stage_kwargs(paths, iter([METRICS_BEFORE, METRICS_AFTER])),
+    )
+    by_time = runner.run_llm_stage(
+        _FakeServer(),
+        None,
+        paths,
+        60,
+        max_continuations=20,
+        prior_elapsed_s=60.0,
+        **common,
+        **_stage_kwargs(paths, iter([METRICS_BEFORE, METRICS_AFTER])),
+    )
+    assert calls == []
+    assert by_count["end_reason"] == "continuation_limit" and by_count["attempts"] == []
+    assert by_time["end_reason"] == "time_limit" and by_time["completed"] is False
+
+
+def test_merge_continued_llm_keeps_older_run_ids_in_chain():
+    previous = {
+        "elapsed_s": 500.0,
+        "continuations": 1,
+        "stops": [{"run_id": "r0", "after_s": 250.0, "missing": ["a"]}, {"after_s": 400.0, "missing": ["b"]}],
+        "attempts": [
+            {"run_id": "r0", "kind": "initial", "log": "claude.jsonl"},
+            {"kind": "continuation", "log": "claude-cont01.jsonl"},
+        ],
+    }
+    continued = {
+        "elapsed_s": 10.0,
+        "continuations": 1,
+        "stops": [],
+        "attempts": [{"kind": "continuation", "log": "claude-cont02.jsonl"}],
+    }
+    merged = runner.merge_continued_llm(previous, continued, previous_run_id="r1", previous_missing=["b"])
+    assert [stop["run_id"] for stop in merged["stops"]] == ["r0", "r1"]
+    assert [a.get("run_id") for a in merged["attempts"]] == ["r0", "r1", None]
+    assert merged["continuations"] == 2
+    assert runner.known_logs(merged) == {"claude.jsonl", "claude-cont01.jsonl", "claude-cont02.jsonl"}
+
+
+def test_latest_claude_log_and_known_logs(tmp_path):
+    assert runner.latest_claude_log(tmp_path) is None
+    (tmp_path / "claude.jsonl").write_text("")
+    assert runner.latest_claude_log(tmp_path) == "claude.jsonl"
+    (tmp_path / "claude-cont01.jsonl").write_text("")
+    (tmp_path / "claude-cont02.jsonl").write_text("")
+    assert runner.latest_claude_log(tmp_path) == "claude-cont02.jsonl"
+    # 続きを促す仕組みの前の記録は claude.jsonl だけを知っている。先に別の続きが動いていれば食い違う
+    assert runner.latest_claude_log(tmp_path) not in runner.known_logs({"elapsed_s": 1.0})
+
+
+def test_continuation_condition_mismatches_compare_llm_conditions_only():
+    environment = {"engine_commit": "e1", "harness_version": "2.1", "bundle_json_sha256": "b", "sandbox_image": "u"}
+    config = {"server": {"id": "s", "args": {"ctx-size": 81920}}, "bench": {"topic": "vit", "llm_time_limit_s": 28800}}
+    source = RunRecord(
+        **{
+            **{k: v for k, v in vars(_ctx()).items() if k not in ("config", "environment")},
+            "status": "incomplete",
+            "environment": {**environment, "localbench_commit": "old"},
+            "config": config,
+        }
+    )
+    ctx = runner.RunContext(
+        **{
+            **vars(_ctx()),
+            "environment": {**environment, "localbench_commit": "new"},
+            "config": {**config, "bench": {**config["bench"], "llm_max_continuations": 20}},
+        }
+    )
+    assert runner.continuation_condition_mismatches(source, ctx) == []
+    changed = runner.RunContext(
+        **{
+            **vars(ctx),
+            "engine_id": "other",
+            "environment": {**environment, "harness_version": "2.2"},
+            "config": {**ctx.config, "server": {"id": "s", "args": {"ctx-size": 65536}}},
+        }
+    )
+    assert runner.continuation_condition_mismatches(source, changed) == [
+        "engine_id",
+        "environment.harness_version",
+        "config.server",
+    ]

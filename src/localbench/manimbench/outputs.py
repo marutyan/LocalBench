@@ -67,8 +67,8 @@ def count_cues(cues_doc: Mapping[str, Any]) -> int:
     return sum(len(cues) for scene in _scenes(cues_doc) if isinstance(cues := scene.get("cues", []), list))
 
 
-def _class_scene_ids(tree: ast.AST) -> list[str]:
-    # クラスの本体に `scene_id = "s01"` と書かれた値を集める（描画の render_scenes.py と同じ読み方）
+def _class_scene_ids(tree: ast.AST) -> list[tuple[str, str]]:
+    # `scene_id = "s01"` を本体に持つクラスの (クラス名, scene_id) を集める（render_scenes.py と同じ読み方）
     found = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.ClassDef):
@@ -80,16 +80,16 @@ def _class_scene_ids(tree: ast.AST) -> list[str]:
                 and isinstance(statement.value, ast.Constant)
                 and isinstance(statement.value.value, str)
             ):
-                found.append(statement.value.value)
+                found.append((node.name, statement.value.value))
     return found
 
 
-def scene_files_by_id(scenes_dir: Path) -> tuple[dict[str, list[Path]], list[str]]:
-    """scenes/*.py の構文を読み、scene_id ごとの場面のファイルと、構文を読めなかったファイル名を返す。
+def scene_files_by_id(scenes_dir: Path) -> tuple[dict[str, list[tuple[Path, str]]], list[str]]:
+    """scenes/*.py の構文を読み、scene_id ごとの (場面のファイル, クラス名) と、構文を読めなかったファイル名を返す。
 
     コードは実行しない。
     """
-    by_id: dict[str, list[Path]] = {}
+    by_id: dict[str, list[tuple[Path, str]]] = {}
     unparsable: list[str] = []
     for path in sorted(scenes_dir.glob("*.py")) if scenes_dir.is_dir() else []:
         try:
@@ -97,14 +97,21 @@ def scene_files_by_id(scenes_dir: Path) -> tuple[dict[str, list[Path]], list[str
         except (SyntaxError, UnicodeDecodeError, ValueError):
             unparsable.append(path.name)
             continue
-        for scene_id in _class_scene_ids(tree):
-            by_id.setdefault(scene_id, []).append(path)
+        for class_name, scene_id in _class_scene_ids(tree):
+            by_id.setdefault(scene_id, []).append((path, class_name))
     return by_id, unparsable
 
 
-def has_draft(video_dir: Path, scene_files: list[Path]) -> bool:
-    """場面のファイルのどれかに、試し描きの mp4（media/videos/<モジュール名>/480p15/*.mp4）があるか。"""
-    return any(any((video_dir / "media/videos" / p.stem / DRAFT_QUALITY_DIR).glob("*.mp4")) for p in scene_files)
+def has_draft(video_dir: Path, scene_classes: list[tuple[Path, str]]) -> bool:
+    """その場面のクラスの試し描き（media/videos/<モジュール名>/480p15/<クラス名>.mp4）が、空でないファイルとしてあるか。
+
+    1つのファイルに複数の場面があっても、場面ごとに自分のクラスの mp4 を確かめる。
+    """
+    for path, class_name in scene_classes:
+        draft = video_dir / "media/videos" / path.stem / DRAFT_QUALITY_DIR / f"{class_name}.mp4"
+        if draft.is_file() and draft.stat().st_size > 0:
+            return True
+    return False
 
 
 def inspect_files(video_dir: Path) -> dict[str, Any]:

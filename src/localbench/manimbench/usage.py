@@ -142,7 +142,8 @@ def session_id(lines: Iterable[str]) -> str | None:
 def merge_stream_summaries(summaries: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """続きを促して複数回動かした claude の集計（summarize_stream_json の結果）を1つにまとめる。
 
-    ツール呼び出し、補助Agent、通信コマンド、行の数は足し、result と num_turns は最後の回の値を使う。
+    ツール呼び出し、補助Agent、通信コマンド、行の数、ターン数は足し、result は最後の回の値を使う
+    （回ごとの result は記録の llm.attempts に残す）。
     """
     by_name: Counter[str] = Counter()
     for summary in summaries:
@@ -150,7 +151,7 @@ def merge_stream_summaries(summaries: Sequence[Mapping[str, Any]]) -> dict[str, 
     last = summaries[-1] if summaries else {}
     return {
         "result": last.get("result"),
-        "num_turns": last.get("num_turns"),
+        "num_turns": sum(int(s.get("num_turns") or 0) for s in summaries) if summaries else None,
         "tool_calls": sum(int(s.get("tool_calls") or 0) for s in summaries),
         "tool_calls_by_name": dict(sorted(by_name.items())),
         "subagent_launches": sum(int(s.get("subagent_launches") or 0) for s in summaries),

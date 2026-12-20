@@ -724,6 +724,38 @@ def latest_session_id(logs_dir: Path) -> str | None:
 ContinueCommand = Callable[[str, str, str], Sequence[str]]
 
 
+def continuation_blocker(
+    *,
+    last: Mapping[str, Any] | None,
+    missing: Sequence[str],
+    can_continue: bool,
+    session: str | None,
+    used_continuations: int,
+    max_continuations: int,
+    remaining_s: float,
+) -> str | None:
+    """続きを促さずに LLM の工程を終える理由（記録の llm.end_reason）。続きを促せるなら None。
+
+    続きを促すのは、モデルが自分で返答を終えた（終了コード 0）のに成果物が足りない場合だけにする。
+    claude や Docker の異常終了は「モデルが途中で止まった」とは扱わず、そこで終える。
+    """
+    if last is not None and last.get("timed_out"):
+        return "timed_out"
+    if last is not None and last.get("exit_code") != 0:
+        return "error"
+    if not missing:
+        return "deliverables_done"
+    if not can_continue:
+        return "continuation_disabled"
+    if session is None:
+        return "no_session"
+    if used_continuations >= max_continuations:
+        return "continuation_limit"
+    if remaining_s <= 0:
+        return "time_limit"
+    return None
+
+
 def run_llm_stage(
     server: InferenceServer,
     command: Sequence[str] | None,
@@ -736,6 +768,7 @@ def run_llm_stage(
     resume_session: str | None = None,
     resume_missing: Sequence[str] = (),
     prior_elapsed_s: float = 0.0,
+    prior_continuations: int = 0,
     container_name: str | None = None,
     docker_bin: str = "docker",
     cwd: Path | None = None,
@@ -747,20 +780,38 @@ def run_llm_stage(
 ) -> dict[str, Any]:
     """LLM の工程を動かし、経過時間、llama-server の /metrics の前後差、stream-json の集計を返す。
 
-        claude が終わるたびに check_missing で成果物を調べ、足りなければ同じ会話を引き継いで続きを促す
-        （max_continuations 回まで）。時間切れ、成果物がそろった、上限に達した、会話の ID が無い、のいずれかで終える。
-        時間の上限は prior_elapsed_s（前の実行で使った時間）と合わせて数える。resume_session を渡すと、
-        最初の回（command）を動かさず、その会話へ resume_missing（前の実行で足りなかった成果物）を並べて続きを促す
-    ところから始める（止まった前の実行を再開する場合）。
+    claude が終わるたびに check_missing で成果物を調べ、モデルが成果物をそろえずに返答を終えていれば、同じ会話を
+    引き継いで続きを促す。続きを促す前に、毎回 continuation_blocker で時間と回数の上限を確かめる。時間の上限は
+    prior_elapsed_s（前の実行で使った時間）と、回数の上限は prior_continuations（前の実行で促した回数）と合わせて
+    数え、経過時間は回の間の検査も含む実時間で測る。resume_session を渡すと、最初の回（command）を動かさず、
+    その会話へ resume_missing（前の実行で足りなかった成果物）を並べて続きを促すところから始める。
     """
     before = fetch(server.base_url)
+    started = time.monotonic()
     attempts: list[dict[str, Any]] = []
     session = resume_session
     missing = list(resume_missing)
+    end_reason: str | None = None
+
+    def remaining_s() -> float:
+        return time_limit_s - prior_elapsed_s - (time.monotonic() - started)
+
     while True:
-        remaining = time_limit_s - prior_elapsed_s - sum(a["elapsed_s"] for a in attempts)
-        if attempts or resume_session:
+        if attempts or resume_session is not None:
+            end_reason = continuation_blocker(
+                last=attempts[-1] if attempts else None,
+                missing=missing,
+                can_continue=continue_command is not None,
+                session=session,
+                used_continuations=prior_continuations + sum(a["kind"] == "continuation" for a in attempts),
+                max_continuations=max_continuations,
+                remaining_s=remaining_s(),
+            )
+            if end_reason is not None:
+                break
             assert continue_command is not None and session is not None
+            if attempts:
+                log.warning("モデルが成果物をそろえずに止まった（足りないもの: %s）。続きを促す", "、".join(missing))
             stem = next_continuation_stem(paths.logs)
             name = f"{container_name or 'localbench-manim'}-{stem.removeprefix('claude-')}"
             current = list(continue_command(session, continuation_prompt(missing), name))
@@ -768,11 +819,11 @@ def run_llm_stage(
         else:
             assert command is not None
             stem, name, current, kind = "claude", container_name, list(command), "initial"
-        log.info("LLM の工程（%s、%s）を始める。残りの時間 %.0f 秒", kind, stem, remaining)
+        log.info("LLM の工程（%s、%s）を始める。残りの時間 %.0f 秒", kind, stem, remaining_s())
         outcome = run_claude(
             current,
             paths.logs,
-            remaining,
+            remaining_s(),
             container_name=name,
             docker_bin=docker_bin,
             cwd=cwd,
@@ -789,39 +840,35 @@ def run_llm_stage(
             session = usage.session_id(lines) or session
         missing = check_missing() if check_missing else []
         attempts.append({"kind": kind, "log": log_path.name, **outcome, "claude": claude, "missing_after": missing})
-        n_continuations = sum(1 for a in attempts if a["kind"] == "continuation")
-        if outcome["timed_out"] or not missing:
-            break
-        if continue_command is None or session is None or n_continuations >= max_continuations:
-            break
-        if time_limit_s - prior_elapsed_s - sum(a["elapsed_s"] for a in attempts) <= 0:
-            break
-        log.warning("モデルが成果物をそろえずに止まった（足りないもの: %s）。続きを促す", "、".join(missing))
     try:
         server_tokens: dict[str, Any] | None = usage.server_token_usage(before, fetch(server.base_url))
     except httpx.HTTPError as exc:
         # 工程の途中で llama-server が落ちた場合など。時間と stream-json の集計は残す
         log.error("工程の後の /metrics を読めなかった: %s", exc)
         server_tokens = None
-    last = attempts[-1]
-    elapsed = 0.0
+    last: Mapping[str, Any] = attempts[-1] if attempts else {}
     stops = []
+    elapsed = prior_elapsed_s
     for attempt in attempts:
         elapsed += attempt["elapsed_s"]
-        # 時間切れでなく、成果物が足りないまま終わった回を「途中で止まった」として残す
-        if attempt["missing_after"] and not attempt["timed_out"]:
-            stops.append({"after_s": round(prior_elapsed_s + elapsed, 1), "missing": attempt["missing_after"]})
+        # モデルが自分で返答を終えた（終了コード 0）のに成果物が足りなかった回を「途中で止まった」として残す
+        if attempt["exit_code"] == 0 and not attempt["timed_out"] and attempt["missing_after"]:
+            stops.append({"after_s": round(elapsed, 1), "missing": attempt["missing_after"]})
     return {
-        "exit_code": last["exit_code"],
-        "timed_out": last["timed_out"],
-        "elapsed_s": round(elapsed, 1),
+        "exit_code": last.get("exit_code"),
+        "timed_out": bool(last.get("timed_out")),
+        "elapsed_s": round(time.monotonic() - started, 1),
         "time_limit_s": time_limit_s,
-        "completed": last["exit_code"] == 0 and not last["timed_out"],
-        "missing_deliverables": last["missing_after"],
-        "continuations": n_continuations,
+        # 完走は、時間切れでも異常終了でもなく、プロンプトが求める成果物がすべてそろったこと
+        "completed": bool(attempts) and last.get("exit_code") == 0 and not last.get("timed_out") and not missing,
+        "missing_deliverables": missing,
+        "end_reason": end_reason,
+        "continuations": sum(a["kind"] == "continuation" for a in attempts),
         "max_continuations": max_continuations,
         "stops": stops,
-        "attempts": [{k: v for k, v in a.items() if k != "claude"} for a in attempts],
+        "attempts": [
+            {**{k: v for k, v in a.items() if k != "claude"}, "result": a["claude"].get("result")} for a in attempts
+        ],
         "server_tokens": server_tokens,
         "claude": usage.merge_stream_summaries([a["claude"] for a in attempts]),
     }
@@ -832,14 +879,28 @@ def merge_continued_llm(
 ) -> dict[str, Any]:
     """止まった前の実行の LLM の記録と、その続きを促した今回の記録を、1つの LLM の工程として合わせる。
 
-    経過時間、トークン数、ツール呼び出しは足し、終わり方（終了コード、完走したか、足りない成果物）は今回の値を使う。
-    前の実行が止まった時点は stops の先頭に run_id 付きで残す。previous_missing は、続きを促す直前に実行役が
-    調べた前の実行の足りない成果物で、stops の無い前の記録（続きを促す仕組みが入る前の記録）の止まった時点に使う。
+    経過時間、促した回数、トークン数、ツール呼び出しは足し、終わり方（終了コード、完走したか、足りない成果物、
+    終えた理由）は今回の値を使う。前の実行の stops と attempts には run_id を付けて先頭に残す（さらに前の実行の
+    run_id が付いていれば保つ）。previous_missing は、続きを促す直前に実行役が調べた前の実行の足りない成果物で、
+    続きを促す仕組みが入る前の記録（stops と attempts が無い）の止まった時点と最初の回に使う。
     """
-    previous_stops = [{**stop, "run_id": previous_run_id} for stop in previous.get("stops") or []]
-    if not previous_stops:
+    previous_stops = [{"run_id": previous_run_id, **stop} for stop in previous.get("stops") or []]
+    previous_attempts = [{"run_id": previous_run_id, **a} for a in previous.get("attempts") or []]
+    if "stops" not in previous:
         previous_stops = [
-            {"after_s": previous.get("elapsed_s"), "missing": list(previous_missing), "run_id": previous_run_id}
+            {"run_id": previous_run_id, "after_s": previous.get("elapsed_s"), "missing": list(previous_missing)}
+        ]
+    if not previous_attempts:
+        previous_attempts = [
+            {
+                "run_id": previous_run_id,
+                "kind": "initial",
+                "log": "claude.jsonl",
+                "exit_code": previous.get("exit_code"),
+                "timed_out": previous.get("timed_out"),
+                "elapsed_s": previous.get("elapsed_s"),
+                "missing_after": list(previous_missing),
+            }
         ]
     claude_parts = [c for c in (previous.get("claude"), continued.get("claude")) if c]
     return {
@@ -847,13 +908,53 @@ def merge_continued_llm(
         "elapsed_s": round(float(previous.get("elapsed_s") or 0.0) + float(continued.get("elapsed_s") or 0.0), 1),
         "continuations": int(previous.get("continuations") or 0) + int(continued.get("continuations") or 0),
         "stops": [*previous_stops, *continued.get("stops", [])],
-        "attempts": [
-            {"kind": "previous_run", "run_id": previous_run_id, "elapsed_s": previous.get("elapsed_s")},
-            *continued.get("attempts", []),
-        ],
+        "attempts": [*previous_attempts, *continued.get("attempts", [])],
         "server_tokens": usage.add_token_usage(previous.get("server_tokens"), continued.get("server_tokens")),
         "claude": usage.merge_stream_summaries(claude_parts),
     }
+
+
+def known_logs(llm: Mapping[str, Any]) -> set[str]:
+    """記録の LLM の工程が使った claude のログのファイル名。続きを促す仕組みの前の記録は claude.jsonl だけ。"""
+    logs = {str(a["log"]) for a in llm.get("attempts") or [] if a.get("log")}
+    return logs or {"claude.jsonl"}
+
+
+def latest_claude_log(logs_dir: Path) -> str | None:
+    """作業場所で最後に動いた回の claude のログのファイル名（claude.jsonl、claude-contNN.jsonl の順）。"""
+    paths = [logs_dir / "claude.jsonl", *sorted(logs_dir.glob(f"{_CONTINUATION_LOG_PREFIX}[0-9]*.jsonl"))]
+    existing = [p.name for p in paths if p.is_file()]
+    return existing[-1] if existing else None
+
+
+# 続きを促す前の実行と今回とで一致していなければならない条件（ベンチ設定の項目）。続きを促す回数の上限は含めない
+_CONTINUATION_BENCH_KEYS = (
+    "topic",
+    "llm_time_limit_s",
+    "max_output_tokens",
+    "sandbox_image",
+    "sandbox_ro_mounts",
+    "sandbox_tmpfs_mounts",
+    "jp_font",
+)
+# 同じく、記録の environment の項目（エンジンの commit、Claude Code の版、課題一式の版、隔離の image）
+_CONTINUATION_ENV_KEYS = ("engine_commit", "harness_version", "bundle_json_sha256", "sandbox_image")
+
+
+def continuation_condition_mismatches(source: RunRecord, ctx: RunContext) -> list[str]:
+    """前の実行と今回とで、LLM の工程の条件が違う項目の名前。トークンと時間を足すので、条件がそろう場合だけ続ける。"""
+    mismatches = []
+    if source.engine_id != ctx.engine_id:
+        mismatches.append("engine_id")
+    for key in _CONTINUATION_ENV_KEYS:
+        if source.environment.get(key) != ctx.environment.get(key):
+            mismatches.append(f"environment.{key}")
+    if (source.config or {}).get("server") != ctx.config.get("server"):
+        mismatches.append("config.server")
+    source_bench = (source.config or {}).get("bench") or {}
+    bench = ctx.config.get("bench") or {}
+    mismatches += [f"config.bench.{key}" for key in _CONTINUATION_BENCH_KEYS if source_bench.get(key) != bench.get(key)]
+    return mismatches
 
 
 def renderable_reason(checks: Mapping[str, Any]) -> str | None:
@@ -1401,14 +1502,32 @@ def _check_continuable(plan: Plan, source: RunRecord) -> None:
         raise SystemExit(f"続きを促せるのは LLM の工程の記録がある incomplete の実行だけ（status={source.status}）")
     if llm.get("timed_out"):
         raise SystemExit("前の実行は時間切れで止めたので、続きを促さない")
+    if llm.get("exit_code") != 0:
+        raise SystemExit(f"前の実行は異常終了（終了コード {llm.get('exit_code')}）で、モデルが止まったのではない")
+    if float(llm.get("elapsed_s") or 0.0) >= float(cfg.bench.llm_time_limit_s):
+        raise SystemExit("前の実行で時間の上限を使い切っている")
+    if int(llm.get("continuations") or 0) >= plan.max_continuations:
+        raise SystemExit(f"前の実行で続きを促す回数の上限（{plan.max_continuations} 回）に達している")
     if not plan.paths.video.is_dir():
         raise SystemExit(f"前の実行の video/ が無い: {plan.paths.video}")
     if (plan.paths.root / "tts").exists():
         raise SystemExit(f"前の実行は TTS の工程まで進んでいる（{plan.paths.root / 'tts'}）。--skip-llm を使う")
-    if latest_session_id(plan.paths.logs) is None:
-        raise SystemExit(f"前の実行のログに会話の ID が無い: {plan.paths.logs}")
+    _check_workspace_matches(plan, source)
     if not check_missing_deliverables(plan.paths.video):
         raise SystemExit("前の実行の成果物はそろっている。続きは要らない（TTS は --skip-llm で行う）")
+
+
+def _check_workspace_matches(plan: Plan, source: RunRecord) -> None:
+    """作業場所で最後に動いた回が、指定した記録の回であり、その会話の ID が読めることを確かめる。
+
+    同じ実行を二重に続けた場合、後の実行が先の続きの成果物と会話を使いながら古い記録の値と合算するのを防ぐ。
+    本番を止める前と、計測のロックを取った後の2回行う。
+    """
+    latest = latest_claude_log(plan.paths.logs)
+    if latest not in known_logs(source.metrics.get("llm") or {}):
+        raise SystemExit(f"作業場所のログ {latest} が {source.run_id} の記録より新しい（別の続きが動いた）")
+    if latest_session_id(plan.paths.logs) is None:
+        raise SystemExit(f"前の実行のログに会話の ID が無い: {plan.paths.logs}")
 
 
 def _run_context(plan: Plan, environment: dict[str, Any]) -> RunContext:
@@ -1454,6 +1573,10 @@ def run_manimbench(plan: Plan) -> RunRecord:
     ctx = _run_context(plan, environment)
     if source is not None:
         ctx = inherit_llm_conditions(ctx, source)
+    if plan.continue_source is not None and (
+        mismatches := continuation_condition_mismatches(plan.continue_source, ctx)
+    ):
+        raise SystemExit("前の実行と条件が違うので続きを促さない: " + ", ".join(mismatches))
     llm: dict[str, Any] | None = dict(source.metrics.get("llm") or {}) if source else None
     engine_stats: dict[str, Any] = dict(source.engine_stats) if source else {}
     tts_entries: dict[str, dict[str, Any]] = {}
@@ -1546,9 +1669,12 @@ def inherit_llm_conditions(ctx: RunContext, source: RunRecord) -> RunContext:
 
 
 def _not_rendering_reason(llm: Mapping[str, Any], *, skip_llm: bool) -> str | None:
-    # 時間切れの成果物は比べられないので描かない（--skip-llm で明示すれば描く）
-    if not skip_llm and not llm.get("completed"):
-        return "LLM の工程が完走しなかった（" + ("時間切れ" if llm.get("timed_out") else "異常終了") + "）"
+    # 時間切れと異常終了の成果物は比べられないので描かない（--skip-llm で明示すれば描く）。
+    # 続きを促す回数の上限まで成果物がそろわなかった場合は、描ける分を描き、記録は incomplete にする
+    if not skip_llm and llm.get("timed_out"):
+        return "LLM の工程が完走しなかった（時間切れ）"
+    if not skip_llm and llm.get("exit_code") != 0:
+        return "LLM の工程が完走しなかった（異常終了）"
     return renderable_reason(llm.get("checks") or {})
 
 
@@ -1561,6 +1687,9 @@ def _llm_stage(plan: Plan) -> tuple[dict[str, Any], dict[str, Any]]:
     source = plan.continue_source
     bench_cli._check_gpus_free(str(cfg.server.cuda_visible_devices))
     previous_llm: dict[str, Any] = dict(source.metrics.get("llm") or {}) if source else {}
+    if source is not None:
+        # ロックを待つ間に同じ実行の続きが動いていないことを、ロックを取った後にもう一度確かめる
+        _check_workspace_matches(plan, source)
     resume_session = latest_session_id(plan.paths.logs) if source else None
     resume_missing = check_missing_deliverables(plan.paths.video) if source else []
     if source is None:
@@ -1582,6 +1711,7 @@ def _llm_stage(plan: Plan) -> tuple[dict[str, Any], dict[str, Any]]:
             resume_session=resume_session,
             resume_missing=resume_missing,
             prior_elapsed_s=float(previous_llm.get("elapsed_s") or 0.0),
+            prior_continuations=int(previous_llm.get("continuations") or 0),
             container_name=plan.llm_container_name,
             docker_bin=plan.sandbox.docker_bin,
         )
@@ -1590,6 +1720,9 @@ def _llm_stage(plan: Plan) -> tuple[dict[str, Any], dict[str, Any]]:
     if source is not None:
         llm = merge_continued_llm(previous_llm, llm, previous_run_id=source.run_id, previous_missing=resume_missing)
     engine_stats = plan.server.stats()
+    # 続きの実行では、前の実行の検査ログを上書きしないよう今回の短い ID のフォルダへ書く
+    checks_logs = plan.paths.logs / f"checks-{plan.short_id}" if source else plan.paths.logs
+    checks_logs.mkdir(exist_ok=True)
     try:
         llm["checks"] = {
             **outputs.inspect_files(plan.paths.video),
@@ -1599,7 +1732,7 @@ def _llm_stage(plan: Plan) -> tuple[dict[str, Any], dict[str, Any]]:
                 env_dir=plan.bundle.env_dir,
                 uv_bin=str(plan.uv_bin),
                 env=plan.runner_env,
-                logs_dir=plan.paths.logs,
+                logs_dir=checks_logs,
             ),
         }
     except Exception as exc:  # 検査の失敗で、経過時間やトークン数などの LLM の記録を失わないため
