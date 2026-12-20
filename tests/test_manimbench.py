@@ -1473,7 +1473,29 @@ def test_run_llm_stage_treats_time_limit_between_attempts_as_timed_out(tmp_path)
         **_stage_kwargs(paths, iter([METRICS_BEFORE, METRICS_AFTER])),
     )
     assert llm["end_reason"] == "time_limit" and llm["timed_out"] is True and llm["completed"] is False
-    assert llm["stops"][0]["after_s"] >= 0.6
+    # 止まった時点は claude が終わった時点で、その後の検査（0.6 秒）を含まない
+    assert llm["stops"][0]["after_s"] < 0.6
+
+
+def test_run_llm_stage_over_time_limit_is_never_completed(tmp_path):
+    paths = runner.RunPaths(tmp_path)
+    paths.video.mkdir()
+    paths.logs.mkdir()
+
+    def slow_done():
+        time.sleep(0.6)
+        return []
+
+    llm = runner.run_llm_stage(
+        _FakeServer(),
+        _echo_command(_init("s")),
+        paths,
+        0.5,
+        check_missing=slow_done,
+        **_stage_kwargs(paths, iter([METRICS_BEFORE, METRICS_AFTER])),
+    )
+    # 成果物がそろっても、上限を超えていれば時間切れ
+    assert llm["end_reason"] == "time_limit" and llm["timed_out"] is True and llm["completed"] is False
 
 
 def test_merge_stream_summaries_keeps_unknown_turns_unknown():

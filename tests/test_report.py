@@ -414,7 +414,7 @@ def test_manim_table_marks_video_of_incomplete_run_as_partial():
     done = {"status": "ok", "video_file": "a_tts-1.mp4"}
     record = _manim("2026-12-21T00:00:00+09:00", {"tts-1": done}, "incomplete")
     row = tables.manim_table([record], ["manimbench"], {}).splitlines()[2]
-    assert "| △（動画はあるが成果物が不足） |" in row
+    assert "| △（動画はあるが LLM の工程が未完了） |" in row
 
 
 def test_manim_records_stay_out_of_config_rows():

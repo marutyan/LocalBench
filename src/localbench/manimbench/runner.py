@@ -821,11 +821,16 @@ def run_llm_stage(
         else:
             assert command is not None
             stem, name, current, kind = "claude", container_name, list(command), "initial"
-        log.info("LLM の工程（%s、%s）を始める。残りの時間 %.0f 秒", kind, stem, remaining)
+        # 起動の直前に残り時間を測り直し、使い切っていれば起動しない
+        budget = remaining_s()
+        if budget <= 0:
+            end_reason = "time_limit"
+            break
+        log.info("LLM の工程（%s、%s）を始める。残りの時間 %.0f 秒", kind, stem, budget)
         outcome = run_claude(
             current,
             paths.logs,
-            max(remaining, 1.0),
+            budget,
             container_name=name,
             docker_bin=docker_bin,
             cwd=cwd,
@@ -835,6 +840,8 @@ def run_llm_stage(
             grace_s=grace_s,
             log_stem=stem,
         )
+        # 前の実行の分を含めた、claude が終わった時点の実時間（stops.after_s に使う）
+        ended_after_s = round(prior_elapsed_s + time.monotonic() - started, 1)
         log_path = paths.logs / f"{stem}.jsonl"
         with log_path.open() as lines:
             claude = usage.summarize_stream_json(lines)
@@ -848,8 +855,7 @@ def run_llm_stage(
                 **outcome,
                 "claude": claude,
                 "missing_after": missing,
-                # 前の実行の分を含めた、この回の検査が終わった時点の実時間（stops.after_s に使う）
-                "ended_after_s": round(prior_elapsed_s + time.monotonic() - started, 1),
+                "ended_after_s": ended_after_s,
             }
         )
     try:
@@ -865,7 +871,10 @@ def run_llm_stage(
         for a in attempts
         if a["exit_code"] == 0 and not a["timed_out"] and a["missing_after"]
     ]
-    # 回の間の検査で時間の上限を超えた場合も時間切れとして扱い、描画へ進めない
+    # 回の間の検査などで、前の実行の分を含めた実時間が上限に達した場合も時間切れとして扱い、完走にも描画にも進めない
+    over_limit = prior_elapsed_s + (time.monotonic() - started) >= time_limit_s
+    if over_limit and not last.get("timed_out"):
+        end_reason = "time_limit"
     timed_out = bool(last.get("timed_out")) or end_reason == "time_limit"
     return {
         "exit_code": last.get("exit_code"),

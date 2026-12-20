@@ -635,7 +635,7 @@ def manim_table(records: Sequence[RunRecord], bench_ids: Sequence[str], servers:
             f"`{tts_id}`",
             "○"
             if done
-            else "△（動画はあるが成果物が不足）"
+            else "△（動画はあるが LLM の工程が未完了）"
             if partial
             else f"×（{entry.get('reason') or entry.get('status')}）",
             _mmss(entry.get("video_s")),
