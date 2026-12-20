@@ -721,7 +721,7 @@ uv run localbench-report
 
 <details><summary>順番待ちの自動実行（localbench-queue）</summary>
 
-計画 YAML（`conf/queue/*.yaml`）に並べた計測（`speed` / `paperapp` / `paperbot` / `code` / `manim`）を上から順に自動で実行する。すでに `results/<bench>/` に `status: ok` の記録がある項目は飛ばし、失敗した項目があっても記録を残して次へ進む。排他ロックと本番サービスの停止・復帰は既存の計測コマンドが行い、`SIGTERM` / `SIGHUP` を受けたら稼働中の子プロセスへ転送して後始末が終わるまで待つ。実行ログと結果表は `outputs/queue/` に残る。
+計画 YAML（`conf/queue/*.yaml`）に並べた計測（`speed` / `paperapp` / `paperbot` / `code` / `manim`）を上から順に自動で実行する。すでに `results/<bench>/` に `status: ok` の記録がある項目は飛ばし、失敗した項目があっても記録を残して次へ進む。排他ロックと本番サービスの停止・復帰は既存の計測コマンドが行い、`SIGTERM` / `SIGHUP` / Ctrl-C を受けたら稼働中の子プロセスへ転送して後始末が終わるまで待つ。実行ログと結果表は `outputs/queue/` に残る。
 
 ```bash
 # どこでも: 計画の各項目に ok の記録があるかを表で確認する（何も実行しない）

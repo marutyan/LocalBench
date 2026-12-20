@@ -40,8 +40,8 @@ _OUTCOME_LABEL: dict[str, str] = {
     STATUS_NOT_RUN: "未実行",
 }
 
-# 子プロセスへ転送して後始末を待つシグナル（既存の各計測コマンドと同じ2種）
-FORWARDED_SIGNALS: tuple[signal.Signals, ...] = (signal.SIGTERM, signal.SIGHUP)
+# 子プロセスへ転送して後始末を待つシグナル（既存の各計測コマンドが扱う SIGTERM・SIGHUP と、端末の Ctrl-C の SIGINT）
+FORWARDED_SIGNALS: tuple[signal.Signals, ...] = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)
 
 
 # テストで偽の子プロセスを差し替えられるよう、runner が使う Popen の最小契約を定義する
@@ -401,6 +401,7 @@ def run_queue(
     """計画の各項目を順に子プロセスで実行し、結果を表とログファイルへ残す。
 
     SIGTERM・SIGHUP を受けたら動いている子プロセスへ同じシグナルを送り、子の後始末が終わるのを待ってから止まる。
+    端末の Ctrl-C（SIGINT）も同じように扱い、子へは SIGTERM を送る。2回目以降のシグナルは無視して待ち続ける。
     """
     resolved_log_dir = log_dir if log_dir is not None else repo_root / "outputs" / "queue"
     resolved_log_dir.mkdir(parents=True, exist_ok=True)
@@ -414,12 +415,18 @@ def run_queue(
         if state.forwarded or proc is None or proc.poll() is not None:
             return
         state.forwarded = True
+        # 端末の Ctrl-C（SIGINT）は子の `uv run` が計測プロセスへ渡さないことがあるため、子へは SIGTERM として送る。
+        # 既存の計測コマンドは SIGTERM を受けると本番サービスを戻してから終わる
+        child_signal = signal.SIGTERM if signum == signal.SIGINT else signum
         try:
-            proc.send_signal(signum)
+            proc.send_signal(child_signal)
         except ProcessLookupError:
             pass
         with contextlib.suppress(OSError):
-            msg = f"[localbench-queue] シグナル {_signal_name(signum)} を子プロセスへ転送し、終了を待ちます\n"
+            msg = (
+                f"[localbench-queue] シグナル {_signal_name(signum)} を受けたので、子プロセスへ "
+                f"{_signal_name(child_signal)} を送り、後始末が終わるのを待ちます\n"
+            )
             os.write(2, msg.encode("utf-8"))
 
     def _handle_signal(signum: int, _frame: object) -> None:
@@ -497,11 +504,6 @@ def run_queue(
                 if state.signal is not None:
                     _forward_to_active(state.signal)
                 try:
-                    returncode = proc.wait()
-                except KeyboardInterrupt:
-                    if state.signal is None:
-                        state.signal = int(signal.SIGINT)
-                    _forward_to_active(int(signal.SIGINT))
                     returncode = proc.wait()
                 finally:
                     state.active_proc = None

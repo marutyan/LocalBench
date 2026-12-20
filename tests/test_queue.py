@@ -932,9 +932,17 @@ items:
     assert "fish-s2-pro" in (result.outcomes[0].detail or "")
 
 
-@pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGHUP])
-def test_run_queue_forwards_real_signal_to_dummy_subprocess(tmp_path: Path, sig: signal.Signals) -> None:
-    """本物の subprocess.Popen（偽の Python 子プロセス）で SIGTERM・SIGHUP 転送と後始末待機を通しで確かめる。"""
+@pytest.mark.parametrize(
+    ("sig", "received", "child_sig"),
+    [(signal.SIGTERM, 15, 15), (signal.SIGHUP, 1, 1), (signal.SIGINT, 2, 15)],
+)
+def test_run_queue_forwards_real_signal_to_dummy_subprocess(
+    tmp_path: Path, sig: signal.Signals, received: int, child_sig: int
+) -> None:
+    """本物の subprocess.Popen（偽の Python 子プロセス）でシグナルの転送と後始末待機を通しで確かめる。
+
+    端末の Ctrl-C（SIGINT）は、子の `uv run` が計測プロセスへ渡さないことがあるため、子へは SIGTERM を送る。
+    """
     import subprocess
     import sys
     import threading
@@ -993,12 +1001,11 @@ items:
     )
     sender.join(timeout=5.0)
 
-    expected_sig = 15 if sig == signal.SIGTERM else 1
     assert cleaned_file.is_file()
-    assert cleaned_file.read_text() == str(expected_sig)
-    assert result.interrupted_signal == expected_sig
+    assert cleaned_file.read_text() == str(child_sig)
+    assert result.interrupted_signal == received
     assert [o.status for o in result.outcomes] == [STATUS_INTERRUPTED]
-    assert result.outcomes[0].returncode == 128 + expected_sig
+    assert result.outcomes[0].returncode == 128 + child_sig
 
 
 def test_cli_status_and_dry_run_and_exit_codes(

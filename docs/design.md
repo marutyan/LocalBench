@@ -210,7 +210,7 @@ opencode、pi、DeepSeek Harness、mini-SWE-agent、Hermes Agent、Claude Code�
   - `manim`：`weights_id`、`server_id`、`bench_id` が一致し、`record.harness_id == "claude-code"` かつ、指定したすべての TTS（省略時はベンチ設定の `tts_ids`）について `record.metrics["tts"][tts_id]["status"] == "ok"` の記録があること（`--skip-llm` で別記録に分かれていても TTS ごとにそろえば済みとする）。
   - `engine_commit`、`localbench_commit`、`production_paused`、`overrides` の細目は同一判定に使わない。同じ構成を新しいエンジンや別条件で取り直すときは `--force` を付ける。
 - **失敗時の継続とログ**：終了コードが 0 でない項目、または終了コード 0 でも実行前と比べて新たに条件を満たす `ok` 記録が作られない項目は「失敗」として記録し、次の項目へ進む（`code` に `limit` を付けた試走だけは、`localbench-code` の仕様に合わせて新規の `trial` 記録で「試走」完了とするが、`status` の済み判定には含めない）。最後に項目ごとの結果（済み・飛ばした・失敗・試走・中断・未実行）と所要時間を表で表示し、`outputs/queue/<日時>__<計画名>.log` にも残す。失敗が1件でもあれば終了コード 1 で終わる。
-- **中断時のシグナル転送**：子プロセスは別セッション（`start_new_session=True`）で起動する。`SIGTERM` または `SIGHUP` を受けたら同じシグナルを稼働中の子プロセスへ1回だけ転送し、子が後始末（`llama-server` の停止と本番サービスの復帰など）を終えるのを待ってから残りの項目を未実行のまま止め、結果表とログを残して `128 + シグナル番号` で終了する。
+- **中断時のシグナル転送**：子プロセスは別セッション（`start_new_session=True`）で起動する。`SIGTERM` または `SIGHUP` を受けたら同じシグナルを稼働中の子プロセスへ1回だけ転送し（端末の Ctrl-C の `SIGINT` は、子の `uv run` が計測プロセスへ渡さないことがあるため `SIGTERM` として送る）、子が後始末（`llama-server` の停止と本番サービスの復帰など）を終えるのを待ってから残りの項目を未実行のまま止め、結果表とログを残して `128 + シグナル番号` で終了する。
 
 ## 一覧表（README）
 
