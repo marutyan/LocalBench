@@ -1,0 +1,37 @@
+# コーディングエージェント（コードベンチ・ManimBench）向けの1並列・文脈80K設定。
+# 最速かつ Codex 接続確認合格の qwen38fn_iq3s_u_nc10_c6g_ts2044 から parallel 4 と kv-unified を外し1並列にした構成。
+defaults:
+  - /engine@engine: llamacpp_20261219
+
+id: qwen38fn-iq3s-code-np1
+name: Qwen3.8FN 非検閲IQ3_S・コード向け1並列・文脈80K
+status: candidate
+for_weights:
+  - qwen38-flash-next-gsq-rco-abliterated-iq3s
+cuda_visible_devices: "0,1"
+args:
+  n-gpu-layers: 999
+  flash-attn: "on"
+  cache-reuse: 256
+  jinja: true
+  alias: local
+  fit: "off"
+  threads: 12
+  batch-size: 2048
+  ubatch-size: 1024
+  parallel: 1
+  ctx-size: 81920
+  cache-type-k: q8_0
+  cache-type-v: q8_0
+  split-mode: layer
+  tensor-split: "20,44"
+  n-cpu-moe: 10
+  moe-cache-mib: 6144
+  spec-type: draft-mtp
+  model-draft: /mnt/models/qwen38-flash-next-gsq-rco-abliterated-iq3s/mtp-Qwen3.8-Flash-Next-Q8_0.gguf
+  spec-draft-n-max: 2
+  n-gpu-layers-draft: 999
+provenance:
+  decided_on: "2026-12-20"
+  report: null
+  summary: "未検証（GPU で起動と接続確認をしていない）。元設定 qwen38fn-iq3s-u-nc10-c6g-ts2044（4k decode 91.4 tok/s、CX 合格・CC 不合格、実測 VRAM G0 14656 / G1 42468 MiB）から parallel 4→1・kv-unified 削除（ctx-size 81920・KV q8_0・n-cpu-moe 10・moe-cache-mib 6144・tensor-split 20,44 は維持）。見積VRAM = 実測 + ΔKV(共有81920→単一81920: 0 MiB) + Δスロット(4→1: 30B〜35B実測傾向 −156〜−356 MiB、20:44配分で G0≈−49〜−111 / G1≈−107〜−245 MiB) ≈ G0 14545〜14656 MiB（上限 16303 MiB、余裕 ≥1647 MiB）・G1 42223〜42468 MiB（上限 49152 MiB、余裕 ≥6684 MiB）、計 56768〜57124 MiB。元設定では CC が不合格のため CC・ManimBench 利用前に再検証が必要。"
