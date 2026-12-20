@@ -12,6 +12,9 @@ bundle_dir: ~/.local/share/localbench/manimbench
 bundle_sha256: null
 # LLM の工程の時間の上限（秒）。8時間を超えたら止め、記録は incomplete になる
 llm_time_limit_s: 28800
+# モデルが成果物（台本、全場面のコードと試し描き、REPORT.md）をそろえずに返答を終えたとき、同じ会話を引き継いで
+# 続きを促す回数の上限。全モデルで同じ値にする。時間は上の llm_time_limit_s を最初の回と合わせて数える
+llm_max_continuations: 20
 # LLM の1回の応答の出力上限（トークン）。台本の cues.json を1回で書き切れるようコードベンチ（8192）より広くする
 max_output_tokens: 16384
 # 仕上げの描画（1080p・30fps）で並べて描く場面の数。emma は 24 スレッド

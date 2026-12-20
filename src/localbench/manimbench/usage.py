@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 # 補助Agentを起動するツールの名前。Claude Code 2.1 系は Agent、それより前の版は Task と呼ぶ
@@ -121,3 +121,58 @@ def summarize_stream_json(lines: Iterable[str]) -> dict[str, Any]:
         "events": n_events,
         "invalid_lines": n_invalid,
     }
+
+
+def session_id(lines: Iterable[str]) -> str | None:
+    """stream-json の最初の system/init から、続きを促すときに --resume へ渡す会話の ID を読む。無ければ None。
+
+    補助Agentの行も同じ出力に出るので、親の会話が最初に出す init の値を使う。
+    """
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(event, dict) and event.get("type") == "system" and event.get("subtype") == "init":
+            value = event.get("session_id")
+            return str(value) if value else None
+    return None
+
+
+def merge_stream_summaries(summaries: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """続きを促して複数回動かした claude の集計（summarize_stream_json の結果）を1つにまとめる。
+
+    ツール呼び出し、補助Agent、通信コマンド、行の数は足し、result と num_turns は最後の回の値を使う。
+    """
+    by_name: Counter[str] = Counter()
+    for summary in summaries:
+        by_name.update(summary.get("tool_calls_by_name") or {})
+    last = summaries[-1] if summaries else {}
+    return {
+        "result": last.get("result"),
+        "num_turns": last.get("num_turns"),
+        "tool_calls": sum(int(s.get("tool_calls") or 0) for s in summaries),
+        "tool_calls_by_name": dict(sorted(by_name.items())),
+        "subagent_launches": sum(int(s.get("subagent_launches") or 0) for s in summaries),
+        "network_commands": sum(int(s.get("network_commands") or 0) for s in summaries),
+        "events": sum(int(s.get("events") or 0) for s in summaries),
+        "invalid_lines": sum(int(s.get("invalid_lines") or 0) for s in summaries),
+    }
+
+
+def add_token_usage(first: Mapping[str, Any] | None, second: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """2つの区間の server_token_usage を足す。止まった実行の続きを別の llama-server で動かした場合に使う。
+
+    片方が None（/metrics を読めなかった）なら、合計は分からないので None を返す。
+    """
+    if first is None or second is None:
+        return None
+    total: dict[str, Any] = {}
+    keys = ("prompt_tokens", "prompt_tokens_cached", "tokens_predicted", "prompt_seconds", "tokens_predicted_seconds")
+    for key in keys:
+        a, b = first.get(key), second.get(key)
+        total[key] = None if a is None or b is None else a + b
+    counters = Counter(first.get("counters") or {})
+    counters.update(second.get("counters") or {})
+    total["counters"] = dict(sorted(counters.items()))
+    return total

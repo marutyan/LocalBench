@@ -2,6 +2,7 @@
 
 検査は、台本の検査（build_video.py check-script）、読み上げ文の検査（check_speech.py）、
 台本の全場面に場面のファイルがあるか、試し描き（480p15）の mp4 がある場面の数、の4つ。
+まだ無い成果物の一覧（missing_deliverables）は、途中で止まったモデルに続きを促すかの判断に使う。
 """
 
 from __future__ import annotations
@@ -128,9 +129,34 @@ def inspect_files(video_dir: Path) -> dict[str, Any]:
             "scenes_missing_file": [sid for sid in scene_ids if sid not in files],
             "unparsable_scene_files": unparsable,
             "n_scenes_with_draft": sum(has_draft(video_dir, files[sid]) for sid in with_file),
+            "scenes_missing_draft": [sid for sid in with_file if not has_draft(video_dir, files[sid])],
         }
     )
     return result
+
+
+def missing_deliverables(checks: Mapping[str, Any]) -> list[str]:
+    """inspect_files の結果から、プロンプトが求める LLM の工程の成果物のうち、まだ無いものを工程の順に返す。
+
+    台本、全場面のコード、全場面の試し描き、REPORT.md がそろえば空になる。モデルが途中で作業を止めたとき、
+    実行役が続きを促すかどうかの判断と、促す文に並べる内容に使う。
+    """
+    missing: list[str] = []
+    if not checks.get("cues_json"):
+        missing.append("台本 script/cues.json")
+    elif checks.get("cues_json_error"):
+        missing.append(f"形の正しい台本 script/cues.json（{checks['cues_json_error']}）")
+    elif not checks.get("n_scenes"):
+        missing.append("台本 script/cues.json の場面")
+    if checks.get("unparsable_scene_files"):
+        missing.append("構文エラーの無い場面のファイル（" + ", ".join(checks["unparsable_scene_files"]) + "）")
+    if checks.get("scenes_missing_file"):
+        missing.append("場面のコード（" + ", ".join(checks["scenes_missing_file"]) + "）")
+    if checks.get("scenes_missing_draft"):
+        missing.append("試し描きの mp4（" + ", ".join(checks["scenes_missing_draft"]) + "）")
+    if not checks.get("report_md"):
+        missing.append("REPORT.md")
+    return missing
 
 
 def run_script_checks(

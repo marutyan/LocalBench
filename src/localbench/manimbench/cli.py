@@ -5,6 +5,7 @@
     -o server=gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1 --dry-run
   uv run localbench-manim run -o weights=... -o server=... --tts irodori-v4.1-small
   uv run localbench-manim run -o weights=... -o server=... --tts <新しい TTS ID> --skip-llm <前の実行の run_id>
+  uv run localbench-manim run -o weights=... -o server=... --continue-run <途中で止まった実行の run_id>
 """
 
 from __future__ import annotations
@@ -48,6 +49,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="LLM の工程を行わず、前の実行（run_id）の video/ から TTS 以降だけを行う",
     )
+    run_parser.add_argument(
+        "--continue-run",
+        metavar="RUN_ID",
+        default=None,
+        help="途中で止まった前の実行（run_id）の作業場所と会話を引き継いで続きを促し、TTS 以降まで行う（別の記録）",
+    )
     return parser
 
 
@@ -58,7 +65,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         signal.signal(sig, _raise_on_signal)
     logging.basicConfig(level=logging.INFO, format="[%(asctime)s][%(name)s][%(levelname)s] - %(message)s")
     try:
-        plan = build_plan(args.override, args.tts, skip_llm=args.skip_llm)
+        plan = build_plan(args.override, args.tts, skip_llm=args.skip_llm, continue_run=args.continue_run)
     except ValueError as exc:
         raise SystemExit(str(exc)) from None
     if args.dry_run:

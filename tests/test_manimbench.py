@@ -224,6 +224,21 @@ def test_inspect_files_counts_scenes_cues_files_and_drafts(tmp_path):
     assert result["scenes_missing_file"] == ["s03"]
     assert result["unparsable_scene_files"] == ["s09_broken.py"]
     assert result["n_scenes_with_draft"] == 1
+    assert result["scenes_missing_draft"] == ["s02"]
+
+
+def test_missing_deliverables_lists_unfinished_steps_in_order(tmp_path):
+    video = tmp_path / "video"
+    _write_video_dir(video)
+    assert outputs.missing_deliverables(outputs.inspect_files(video)) == [
+        "構文エラーの無い場面のファイル（s09_broken.py）",
+        "場面のコード（s03）",
+        "試し描きの mp4（s02）",
+        "REPORT.md",
+    ]
+    assert outputs.missing_deliverables({"cues_json": False, "report_md": True}) == ["台本 script/cues.json"]
+    done = {"cues_json": True, "n_scenes": 2, "report_md": True, "scenes_missing_file": [], "scenes_missing_draft": []}
+    assert outputs.missing_deliverables(done) == []
 
 
 def test_parse_check_outputs():
@@ -1099,3 +1114,179 @@ def test_drive_lock_is_separate_from_run_lock():
     assert runner.drive_lock_path("/home/emma/.local/share/localbench/run.lock") == Path(
         "/home/emma/.local/share/localbench/manimbench-drive.lock"
     )
+
+
+def _init(session):
+    return json.dumps({"type": "system", "subtype": "init", "session_id": session})
+
+
+def _echo_command(*lines):
+    # 渡した stream-json の行を標準出力へ書いて終わる偽の claude
+    text = "\n".join(lines).replace("'", "")
+    return ["sh", "-c", f"printf '%s\\n' '{text}'"]
+
+
+def test_resume_command_replaces_prompt_and_resumes_session():
+    base = ["/x/claude", "-p", "最初の指示", "--output-format", "stream-json"]
+    assert runner.resume_command(base, "sess-1", "続けて") == [
+        "/x/claude",
+        "-p",
+        "続けて",
+        "--resume",
+        "sess-1",
+        "--output-format",
+        "stream-json",
+    ]
+    with pytest.raises(ValueError):
+        runner.resume_command(["/x/claude", "--version"], "s", "p")
+
+
+def test_continuation_prompt_lists_missing_items_only():
+    text = runner.continuation_prompt(["場面のコード（s03）", "REPORT.md"])
+    assert "- 場面のコード（s03）\n- REPORT.md\n" in text
+    assert "REPORT.md を書いて終えて" in text
+
+
+def _stage_kwargs(paths, pages):
+    return {
+        "cwd": paths.video,
+        "env": {"PATH": "/usr/bin:/bin"},
+        "fetch": lambda url: usage.parse_prometheus_counters(next(pages)),
+    }
+
+
+def test_run_llm_stage_continues_stopped_model_until_deliverables_are_done(tmp_path):
+    paths = runner.RunPaths(tmp_path)
+    paths.video.mkdir()
+    paths.logs.mkdir()
+    checks = iter([["場面のコード（s03）"], []])
+    calls = []
+
+    def continue_command(session, prompt, container_name):
+        calls.append((session, prompt, container_name))
+        return _echo_command(_init("sess-2"), _assistant(_tool("t2", "Write")))
+
+    llm = runner.run_llm_stage(
+        _FakeServer(),
+        _echo_command(_init("sess-1"), _assistant(_tool("t1", "Agent"))),
+        paths,
+        60,
+        continue_command=continue_command,
+        check_missing=lambda: next(checks),
+        max_continuations=5,
+        container_name="c-llm",
+        **_stage_kwargs(paths, iter([METRICS_BEFORE, METRICS_AFTER])),
+    )
+    assert len(calls) == 1
+    session, prompt, name = calls[0]
+    assert session == "sess-1" and "場面のコード（s03）" in prompt and name == "c-llm-cont01"
+    assert llm["completed"] is True and llm["continuations"] == 1 and llm["missing_deliverables"] == []
+    assert [stop["missing"] for stop in llm["stops"]] == [["場面のコード（s03）"]]
+    assert [(a["kind"], a["log"]) for a in llm["attempts"]] == [
+        ("initial", "claude.jsonl"),
+        ("continuation", "claude-cont01.jsonl"),
+    ]
+    assert llm["claude"]["tool_calls"] == 2 and llm["claude"]["subagent_launches"] == 1
+    assert llm["server_tokens"]["tokens_predicted"] == 900
+    assert runner.latest_session_id(paths.logs) == "sess-2"
+
+
+def test_run_llm_stage_stops_continuing_at_the_limit(tmp_path):
+    paths = runner.RunPaths(tmp_path)
+    paths.video.mkdir()
+    paths.logs.mkdir()
+    llm = runner.run_llm_stage(
+        _FakeServer(),
+        _echo_command(_init("s")),
+        paths,
+        60,
+        continue_command=lambda session, prompt, name: _echo_command(_init("s")),
+        check_missing=lambda: ["REPORT.md"],
+        max_continuations=2,
+        **_stage_kwargs(paths, iter([METRICS_BEFORE, METRICS_AFTER])),
+    )
+    assert llm["continuations"] == 2 and len(llm["stops"]) == 3
+    assert llm["missing_deliverables"] == ["REPORT.md"]
+
+
+def test_run_llm_stage_resumes_previous_session_without_initial_command(tmp_path):
+    paths = runner.RunPaths(tmp_path)
+    paths.video.mkdir()
+    paths.logs.mkdir()
+    (paths.logs / "claude.jsonl").write_text(_init("old") + "\n")
+    prompts = []
+
+    def continue_command(session, prompt, name):
+        prompts.append((session, prompt))
+        return _echo_command(_init("old"))
+
+    llm = runner.run_llm_stage(
+        _FakeServer(),
+        None,
+        paths,
+        600,
+        continue_command=continue_command,
+        check_missing=lambda: [],
+        max_continuations=3,
+        resume_session="old",
+        resume_missing=["場面のコード（s01, s02）"],
+        prior_elapsed_s=253.4,
+        **_stage_kwargs(paths, iter([METRICS_BEFORE, METRICS_AFTER])),
+    )
+    assert prompts[0][0] == "old" and "場面のコード（s01, s02）" in prompts[0][1]
+    assert [a["kind"] for a in llm["attempts"]] == ["continuation"]
+    assert llm["stops"] == [] and llm["continuations"] == 1
+    # 前の実行のログを上書きしない
+    assert (paths.logs / "claude.jsonl").read_text() == _init("old") + "\n"
+
+
+def test_merge_continued_llm_keeps_previous_stop_and_sums_usage():
+    previous = {
+        "elapsed_s": 253.4,
+        "completed": True,
+        "server_tokens": {
+            "prompt_tokens": 100,
+            "prompt_tokens_cached": 10,
+            "tokens_predicted": 50,
+            "prompt_seconds": 1.0,
+            "tokens_predicted_seconds": 2.0,
+            "counters": {"a_total": 1.0},
+        },
+        "claude": {"tool_calls": 29, "subagent_launches": 2, "tool_calls_by_name": {"Read": 29}},
+    }
+    continued = {
+        "elapsed_s": 3600.0,
+        "completed": True,
+        "continuations": 1,
+        "stops": [{"after_s": 1000.0, "missing": ["REPORT.md"]}],
+        "attempts": [{"kind": "continuation"}],
+        "missing_deliverables": [],
+        "server_tokens": {
+            "prompt_tokens": 5,
+            "prompt_tokens_cached": 1,
+            "tokens_predicted": 7,
+            "prompt_seconds": 0.5,
+            "tokens_predicted_seconds": 0.5,
+            "counters": {"a_total": 2.0},
+        },
+        "claude": {"tool_calls": 100, "subagent_launches": 3, "tool_calls_by_name": {"Read": 40, "Write": 60}},
+    }
+    merged = runner.merge_continued_llm(
+        previous, continued, previous_run_id="r-old", previous_missing=["場面のコード（s01）"]
+    )
+    assert merged["elapsed_s"] == 3853.4 and merged["continuations"] == 1
+    assert merged["stops"] == [
+        {"after_s": 253.4, "missing": ["場面のコード（s01）"], "run_id": "r-old"},
+        {"after_s": 1000.0, "missing": ["REPORT.md"]},
+    ]
+    assert merged["attempts"][0] == {"kind": "previous_run", "run_id": "r-old", "elapsed_s": 253.4}
+    assert merged["server_tokens"]["tokens_predicted"] == 57
+    assert merged["server_tokens"]["counters"] == {"a_total": 3.0}
+    assert merged["claude"]["tool_calls"] == 129 and merged["claude"]["tool_calls_by_name"] == {"Read": 69, "Write": 60}
+
+
+def test_build_record_keeps_the_run_it_continued():
+    record = runner.build_record(
+        _ctx(), llm={"completed": True}, tts={}, engine_stats={}, topic="vit", llm_continued_from_run_id="r-old"
+    )
+    assert record.metrics["llm_continued_from_run_id"] == "r-old"
