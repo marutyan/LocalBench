@@ -172,7 +172,7 @@ opencode、pi、DeepSeek Harness、mini-SWE-agent、Hermes Agent、Claude Code�
 - ハーネスは、補助Agentを起動できるもの1つとし、Claude Code（版は `conf/harness/claude_code.yaml`）を使う。
 - 動画のファイル名は `<重みID>_<TTS ID>.mp4` にし、Google Drive の指定のフォルダへ置く。フォルダ ID は公開しないので、emma の非公開ファイル（`~/.local/share/localbench/manimbench/drive.json`）から読む。
 - 所要時間と使ったトークン数などを記録する。
-- 基準の TTS は Irodori-TTS v4.1-Small（声 irodori-v3-clear）で、ほかの TTS は `conf/tts/` に足す。
+- TTS は5つ（Irodori-TTS v4.1-Small、v5-Small、v5-Small の4ステップ蒸留版、Sarashina2.2-TTS、Fish Audio S2 Pro）を `conf/tts/` に用意し、同じ文を同じ参照音声（irodori-v3-clear）で読ませた見本を利用者が聞き比べて、Irodori-TTS v5-Small を選んだ。TTS の比較はこの1回で足りるので、各 LLM の動画はこの1つで作る。
 
 既定値（ベンチを統括する担当が決め、`conf/bench/manim_vit.yaml` に置く）:
 

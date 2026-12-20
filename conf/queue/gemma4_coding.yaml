@@ -1,5 +1,5 @@
 # Gemma 4（コード向け1並列）で、基準ハーネス（mini-swe-agent）のコードベンチ3種と
-# ManimBench（Irodori-TTS v4.1-Small）を上から順に流す計画。
+# ManimBench（Irodori-TTS v5-Small）を上から順に流す計画。
 # 実行例（emma で）: uv run localbench-queue run conf/queue/gemma4_coding.yaml
 description: Gemma 4 コード向け1並列（mini-swe-agent コードベンチ3種 + ManimBench）
 
@@ -22,4 +22,4 @@ items:
 
   - kind: manim
     tts:
-      - irodori-v4.1-small
+      - irodori-v5-small

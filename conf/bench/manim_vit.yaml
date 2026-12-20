@@ -16,9 +16,10 @@ llm_time_limit_s: 28800
 max_output_tokens: 16384
 # 仕上げの描画（1080p・30fps）で並べて描く場面の数。emma は 24 スレッド
 render_jobs: 8
-# 既定で動画を作る TTS（conf/tts/*.yaml の id）。--tts で上書きできる
+# 既定で動画を作る TTS（conf/tts/*.yaml の id）。--tts で上書きできる。5つの TTS で同じ文を読ませた見本を
+# 利用者が聞き比べて Irodori v5-Small を選んだ（2026-12-20）。TTS の比較は1回で足り、ほかの LLM はこの1つで作る
 tts_ids:
-  - irodori-v4.1-small
+  - irodori-v5-small
 # 日本語の文字に使うフォント（Skill の style.py が環境変数 EXPLAINER_JP_FONT で読む）
 jp_font: Noto Sans CJK JP
 # モデルと実行役が使う uv（モデルには作業場所の bin/ に置いた uv だけを見せる）
