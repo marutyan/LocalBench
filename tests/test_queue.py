@@ -152,7 +152,7 @@ def test_example_plan_gemma4_coding() -> None:
             "gemma4-llamacpp-mxfp4-code-np1",
             "manimbench",
             (),
-            ("irodori-v4.1-small",),
+            ("irodori-v5-small",),
         ),
     ]
 
@@ -208,7 +208,7 @@ def test_example_plan_gemma4_coding() -> None:
             "-o",
             "bench=manim_vit",
             "--tts",
-            "irodori-v4.1-small",
+            "irodori-v5-small",
         ),
     ]
 
@@ -350,7 +350,7 @@ items:
     assert plan.items[2].bench_id == "paperbot"
     assert plan.items[2].server_id == "gemma4-llamacpp-mxfp4-np16"
     assert plan.items[4].explicit_tts == ()
-    assert plan.items[4].tts_ids == ("irodori-v4.1-small",)
+    assert plan.items[4].tts_ids == ("irodori-v5-small",)
     assert plan.items[5].tts_ids == ("irodori-v4.1-small", "fish-s2-pro")
 
 

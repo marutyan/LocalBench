@@ -700,7 +700,7 @@ def test_dry_run_prints_full_docker_commands_without_secret_folder_id(tmp_path):
     plan = runner.build_plan(overrides, None, skip_llm=None, server_factory=lambda *_: _FakeServer())
     text = runner.format_dry_run(plan)
     assert f"docker run --rm --name {plan.llm_container_name}" in text
-    assert f"docker run --rm --name localbench-manim-{plan.short_id}-render-irodori-v4.1-small" in text
+    assert f"docker run --rm --name localbench-manim-{plan.short_id}-render-irodori-v5-small" in text
     assert "--user " in text
     assert "-v /usr:/usr:ro -v /etc:/etc:ro" in text
     assert f"-v {py_root}:{py_root}:ro" in text
