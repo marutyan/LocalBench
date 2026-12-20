@@ -719,6 +719,26 @@ uv run localbench-report
 
 </details>
 
+<details><summary>順番待ちの自動実行（localbench-queue）</summary>
+
+計画 YAML（`conf/queue/*.yaml`）に並べた計測（`speed` / `paperapp` / `paperbot` / `code` / `manim`）を上から順に自動で実行する。すでに `results/<bench>/` に `status: ok` の記録がある項目は飛ばし、失敗した項目があっても記録を残して次へ進む。排他ロックと本番サービスの停止・復帰は既存の計測コマンドが行い、`SIGTERM` / `SIGHUP` / Ctrl-C を受けたら稼働中の子プロセスへ転送して後始末が終わるまで待つ。実行ログと結果表は `outputs/queue/` に残る。
+
+```bash
+# どこでも: 計画の各項目に ok の記録があるかを表で確認する（何も実行しない）
+uv run localbench-queue status conf/queue/gemma4_coding.yaml
+
+# どこでも: 実行・スキップする予定とコマンドを事前に確認する（何も実行しない）
+uv run localbench-queue run conf/queue/gemma4_coding.yaml --dry-run
+
+# emma で: 計画を上から順に実行する（ok 記録がある項目は飛ばす）
+uv run localbench-queue run conf/queue/gemma4_coding.yaml
+
+# emma で: すでに ok 記録がある項目も含めて取り直す
+uv run localbench-queue run conf/queue/speed_all.yaml --force
+```
+
+</details>
+
 <details><summary>構成の考え方</summary>
 
 1回の計測は「重み × 推論サーバ設定 × ベンチ」で決まる。結果は `results/<ベンチ>/<実行ID>.json` に、設定の全体・llama.cpp の commit・GPU の情報と一緒に残る。

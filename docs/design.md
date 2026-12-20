@@ -198,6 +198,20 @@ opencode、pi、DeepSeek Harness、mini-SWE-agent、Hermes Agent、Claude Code�
 
 記録には、重み、推論サーバ設定、Claude Code の版、課題一式の版、LLM 工程の経過時間、llama-server が数えた入力トークン数（キャッシュから再利用した分を除く）と生成トークン数、Claude Code の報告する使用量とターン数、ツール呼び出しの数と補助Agentを起動した数、検査の結果、TTS ごとの合成・描画・結合の時間、動画の長さ、品質確認の合否、Drive への転送の結果を残す。status は、LLM の工程が完走して動画が1本以上できれば ok、時間切れか動画が0本なら incomplete、実行役の失敗は failed とする。TTS を後から足すときは `--skip-llm <実行ID>` で前の実行の `video/` から TTS 以降だけを行い、LLM の工程の値と条件（推論サーバ設定、Claude Code の版、課題一式の版など）は前の記録から写す。本番を止めたかどうかと計測したホストも LLM の工程の値を引き継ぎ、今回の TTS の工程の条件は `environment.tts_stage` と `config.tts_stage` に分けて残す。台本の形が崩れていても検査は止めず、`cues_json_error` に理由を残し、経過時間やトークン数を失わない。
 
+## 順番待ちの自動実行（`localbench-queue`）
+
+複数の計測（コードベンチ3種 → ManimBench や、候補設定の速度計測など）を無人で順に流す仕組み。計画は `conf/queue/*.yaml` に書き、`localbench-queue run <計画ファイル> [--dry-run] [--force]` と `localbench-queue status <計画ファイル>` で扱う。
+
+- **計画ファイルの形**：最上位に `items`（必須・1件以上）、任意の `description` と `defaults` を置く。各項目には種類 `kind`（`speed` / `paperapp` / `paperbot` / `code` / `manim`）と、既存コマンドへ渡す値（`weights`、`server`、`bench`、`host`、`overrides`、`code` 用の `harness` / `harnesses` / `limit`、`manim` 用の `tts`）を書く。読み込み時に Hydra で全項目の設定を解決し、知らない種類・必須値の欠落・`bench.kind` の不一致・`for_weights` 違反・未登録のハーネスや TTS を実行前に拒む。
+- **実行の委譲**：各項目は既存のコマンドを子プロセスとして呼ぶ（`speed` / `paperapp` / `paperbot` は `uv run localbench ...`、`code` は `uv run localbench-code run ...`、`manim` は `uv run localbench-manim run ...`）。排他ロック、本番サービスの停止と復帰は既存コマンドに任せ、既存コマンドの中身は変えない。
+- **済み判定（同じとみなす記録の条件）**：`results/<bench_id>/*.json` の `RunRecord` を読み、次の値がすべて一致する `status == "ok"` の記録がある項目を「済み」として飛ばす（`--force` を付けたときは飛ばさない）。`weights_id`、`server_id`、`bench_id` は計画の Hydra 上書きを解決した `id` で照合する。
+  - `speed` / `paperapp` / `paperbot`：`weights_id`、`server_id`、`bench_id` が一致し、`harness_id is None`。
+  - `code`：`weights_id`、`server_id`、`bench_id` が一致し、項目に書いたすべての `harness_id` について `record.harness_id == harness_id` の `ok` 記録があること。
+  - `manim`：`weights_id`、`server_id`、`bench_id` が一致し、`record.harness_id == "claude-code"` かつ、指定したすべての TTS（省略時はベンチ設定の `tts_ids`）について `record.metrics["tts"][tts_id]["status"] == "ok"` の記録があること（`--skip-llm` で別記録に分かれていても TTS ごとにそろえば済みとする）。
+  - `engine_commit`、`localbench_commit`、`production_paused`、`overrides` の細目は同一判定に使わない。同じ構成を新しいエンジンや別条件で取り直すときは `--force` を付ける。
+- **失敗時の継続とログ**：終了コードが 0 でない項目、または終了コード 0 でも実行前と比べて新たに条件を満たす `ok` 記録が作られない項目は「失敗」として記録し、次の項目へ進む（`code` に `limit` を付けた試走だけは、`localbench-code` の仕様に合わせて新規の `trial` 記録で「試走」完了とするが、`status` の済み判定には含めない）。最後に項目ごとの結果（済み・飛ばした・失敗・試走・中断・未実行）と所要時間を表で表示し、`outputs/queue/<日時>__<計画名>.log` にも残す。失敗が1件でもあれば終了コード 1 で終わる。
+- **中断時のシグナル転送**：子プロセスは別セッション（`start_new_session=True`）で起動する。`SIGTERM` または `SIGHUP` を受けたら同じシグナルを稼働中の子プロセスへ1回だけ転送し（端末の Ctrl-C の `SIGINT` は、子の `uv run` が計測プロセスへ渡さないことがあるため `SIGTERM` として送る）、子が後始末（`llama-server` の停止と本番サービスの復帰など）を終えるのを待ってから残りの項目を未実行のまま止め、結果表とログを残して `128 + シグナル番号` で終了する。
+
 ## 一覧表（README）
 
 Artificial Analysis の一覧表にならい、`uv run localbench-report` が `results/` と `conf/` から作る。
