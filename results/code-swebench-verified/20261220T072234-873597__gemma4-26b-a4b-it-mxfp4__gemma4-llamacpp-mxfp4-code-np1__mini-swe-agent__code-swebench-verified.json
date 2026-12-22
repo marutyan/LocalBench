@@ -1,0 +1,592 @@
+{
+  "run_id": "20261220T072234-873597__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-swebench-verified",
+  "created_at": "2026-12-20T09:29:39+09:00",
+  "status": "ok",
+  "weights_id": "gemma4-26b-a4b-it-mxfp4",
+  "base_model_id": "gemma4-26b-a4b-it",
+  "engine_id": "llamacpp-20261207",
+  "server_id": "gemma4-llamacpp-mxfp4-code-np1",
+  "bench_id": "code-swebench-verified",
+  "host_id": "emma",
+  "production_paused": true,
+  "environment": {
+    "engine_commit": "8e821c729",
+    "localbench_commit": "9a36054",
+    "harbor_version": "0.30.0",
+    "dataset_ref": "swe-bench/swe-bench-verified@sha256:b934b0cc3dc800fe945eaf9f1623329db97ee3133c706d20644524c7759fb341",
+    "trial": false,
+    "limit": null,
+    "started_at": "2026-12-20T07:22:34+09:00"
+  },
+  "engine_stats": {},
+  "metrics": {
+    "pass_rate": 0.5,
+    "passed": 10,
+    "total": 20,
+    "invalid": 0,
+    "errors": 0,
+    "timeouts": 0,
+    "time_per_task_min": 5.1356245075,
+    "time_missing": 0,
+    "tool_calls": 1706,
+    "tool_errors": null,
+    "tool_results_missing": 0,
+    "tool_error_rate": null,
+    "tool_error_rule": "unsupported",
+    "tool_trajectory_missing": 0,
+    "input_tokens": {
+      "total": 50970810,
+      "per_task": 2548540.5,
+      "missing": 0
+    },
+    "output_tokens": {
+      "total": 729895,
+      "per_task": 36494.75,
+      "missing": 0
+    },
+    "cache_tokens": {
+      "total": 49747517,
+      "per_task": 2487375.85,
+      "missing": 0
+    },
+    "per_task": [
+      {
+        "task_name": "swe-bench/astropy__astropy-14096",
+        "trial_name": "astropy__astropy-14096__bCF82wb",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 316.633293,
+        "exception_type": null,
+        "tool_calls": 73,
+        "tool_errors": null
+      },
+      {
+        "task_name": "swe-bench/astropy__astropy-14508",
+        "trial_name": "astropy__astropy-14508__uF56Uyg",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 124.02789,
+        "exception_type": null,
+        "tool_calls": 33,
+        "tool_errors": null
+      },
+      {
+        "task_name": "swe-bench/django__django-11451",
+        "trial_name": "django__django-11451__e99akMT",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 70.738979,
+        "exception_type": null,
+        "tool_calls": 36,
+        "tool_errors": null
+      },
+      {
+        "task_name": "swe-bench/django__django-11532",
+        "trial_name": "django__django-11532__TNtuiZi",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 67.041192,
+        "exception_type": null,
+        "tool_calls": 28,
+        "tool_errors": null
+      },
+      {
+        "task_name": "swe-bench/django__django-12741",
+        "trial_name": "django__django-12741__6DbBmSc",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 46.910454,
+        "exception_type": null,
+        "tool_calls": 32,
+        "tool_errors": null
+      },
+      {
+        "task_name": "swe-bench/django__django-13551",
+        "trial_name": "django__django-13551__kcobieR",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 75.301165,
+        "exception_type": null,
+        "tool_calls": 27,
+        "tool_errors": null
+      },
+      {
+        "task_name": "swe-bench/django__django-14373",
+        "trial_name": "django__django-14373__VqF9g6j",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 64.752036,
+        "exception_type": null,
+        "tool_calls": 25,
+        "tool_errors": null
+      },
+      {
+        "task_name": "swe-bench/django__django-14404",
+        "trial_name": "django__django-14404__NBU4z24",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 95.777978,
+        "exception_type": null,
+        "tool_calls": 30,
+        "tool_errors": null
+      },
+      {
+        "task_name": "swe-bench/django__django-15278",
+        "trial_name": "django__django-15278__8sdzBSx",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 842.714363,
+        "exception_type": null,
+        "tool_calls": 294,
+        "tool_errors": null
+      },
+      {
+        "task_name": "swe-bench/django__django-15695",
+        "trial_name": "django__django-15695__Mtm4RcT",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 1576.142941,
+        "exception_type": null,
+        "tool_calls": 402,
+        "tool_errors": null
+      },
+      {
+        "task_name": "swe-bench/matplotlib__matplotlib-25332",
+        "trial_name": "matplotlib__matplotlib-25332__T4k9p5W",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 183.804145,
+        "exception_type": null,
+        "tool_calls": 63,
+        "tool_errors": null
+      },
+      {
+        "task_name": "swe-bench/matplotlib__matplotlib-25960",
+        "trial_name": "matplotlib__matplotlib-25960__zhk7BUB",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 897.455544,
+        "exception_type": null,
+        "tool_calls": 175,
+        "tool_errors": null
+      },
+      {
+        "task_name": "swe-bench/mwaskom__seaborn-3187",
+        "trial_name": "mwaskom__seaborn-3187__JUDGn6P",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 620.005124,
+        "exception_type": null,
+        "tool_calls": 168,
+        "tool_errors": null
+      },
+      {
+        "task_name": "swe-bench/psf__requests-1766",
+        "trial_name": "psf__requests-1766__qU2rkKJ",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 99.81602,
+        "exception_type": null,
+        "tool_calls": 27,
+        "tool_errors": null
+      },
+      {
+        "task_name": "swe-bench/pydata__xarray-6599",
+        "trial_name": "pydata__xarray-6599__GJfXTaG",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 314.729522,
+        "exception_type": null,
+        "tool_calls": 42,
+        "tool_errors": null
+      },
+      {
+        "task_name": "swe-bench/pydata__xarray-6744",
+        "trial_name": "pydata__xarray-6744__rBpsJ3w",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 140.587099,
+        "exception_type": null,
+        "tool_calls": 28,
+        "tool_errors": null
+      },
+      {
+        "task_name": "swe-bench/pydata__xarray-6938",
+        "trial_name": "pydata__xarray-6938__5rF7vub",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 164.585142,
+        "exception_type": null,
+        "tool_calls": 56,
+        "tool_errors": null
+      },
+      {
+        "task_name": "swe-bench/scikit-learn__scikit-learn-25973",
+        "trial_name": "scikit-learn__scikit-learn-25973__jJ2rKNs",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 264.774618,
+        "exception_type": null,
+        "tool_calls": 103,
+        "tool_errors": null
+      },
+      {
+        "task_name": "swe-bench/sympy__sympy-18189",
+        "trial_name": "sympy__sympy-18189__C5jXX36",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 109.831011,
+        "exception_type": null,
+        "tool_calls": 22,
+        "tool_errors": null
+      },
+      {
+        "task_name": "swe-bench/sympy__sympy-24213",
+        "trial_name": "sympy__sympy-24213__ZZ5BB9w",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 87.120893,
+        "exception_type": null,
+        "tool_calls": 42,
+        "tool_errors": null
+      }
+    ],
+    "job_name": "20261220T072234-873597__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-swebench-verified",
+    "harbor_version": "0.30.0",
+    "job_finished": true,
+    "job_task_limit": null
+  },
+  "config": {
+    "host": {
+      "id": "emma",
+      "models_root": "/mnt/models",
+      "gdrive_remote": "gdrive",
+      "rclone_bin": "~/.local/bin/rclone",
+      "gpus": [
+        {
+          "index": 0,
+          "name": "RTX 5080",
+          "vram_gib": 16
+        },
+        {
+          "index": 1,
+          "name": "Quadro RTX 8000",
+          "vram_gib": 48
+        }
+      ],
+      "production_services": [
+        "actions-runner-paperbot",
+        "paperapp-worker",
+        "paperapp-translation-worker",
+        "gemma4-llm",
+        "paperapp-plamo-translate"
+      ],
+      "production_service_gpus": {
+        "paperapp-plamo-translate": [
+          "1"
+        ]
+      },
+      "harness_root": "~/.local/share/localbench/harnesses",
+      "node_version": "24.24.0",
+      "lock_file": "~/.local/share/localbench/run.lock",
+      "harbor_home": "~/.local/share/localbench/harbor/home",
+      "harbor_jobs_dir": "~/.local/share/localbench/harbor/jobs",
+      "harbor_datasets_dir": "~/.local/share/localbench/harbor/datasets",
+      "docker_config": "/home/emma/.docker",
+      "docker_bridge_host": "172.17.0.1",
+      "code_server_port": 18181
+    },
+    "weights": {
+      "base_model": {
+        "id": "gemma4-26b-a4b-it",
+        "name": "Gemma 4 26B-A4B-it",
+        "hf_repo": "google/gemma-4-26B-A4B-it",
+        "params_total_b": 25.2,
+        "params_active_b": 3.8,
+        "context_k": 256,
+        "license": "apache-2.0",
+        "published": {
+          "source": "https://huggingface.co/google/gemma-4-26B-A4B-it",
+          "checked_on": "2026-12-19",
+          "scores": {
+            "livecodebench_v6": 77.1,
+            "gpqa_diamond": 82.3,
+            "hle": 8.7,
+            "mmlu_pro": 82.6,
+            "aime_2026": 88.3,
+            "tau2": 68.2,
+            "codeforces_elo": 1718
+          },
+          "notes": {
+            "hle": "HLE no tools の値"
+          }
+        }
+      },
+      "id": "gemma4-26b-a4b-it-mxfp4",
+      "hf_repo": null,
+      "files": [
+        "gemma-4-26B-A4B-it-MXFP4.gguf"
+      ],
+      "quant": "MXFP4",
+      "size_gb": 14.0,
+      "sha256": "cdd9779e9d9dc5efaa238461b9b45459f225b5427e55226393370ec5fa0d8932",
+      "location": "local",
+      "tags": [],
+      "path": "/mnt/models/gemma4-26b-a4b-it-mxfp4/gemma-4-26B-A4B-it-MXFP4.gguf"
+    },
+    "server": {
+      "engine": {
+        "id": "llamacpp-20261207",
+        "kind": "llamacpp",
+        "binary": "/home/emma/PrivateDev/llamacpp-20261207/build/bin/llama-server",
+        "source_dir": "/home/emma/PrivateDev/llamacpp-20261207",
+        "env": {
+          "LD_LIBRARY_PATH": "/home/emma/PrivateDev/cuda-13.0/lib64"
+        },
+        "host": "127.0.0.1",
+        "port": 0,
+        "startup_timeout_s": 600
+      },
+      "id": "gemma4-llamacpp-mxfp4-code-np1",
+      "name": "llama.cpp MXFP4・コード向け1並列・文脈80K",
+      "status": "candidate",
+      "for_weights": [
+        "gemma4-26b-a4b-it-mxfp4"
+      ],
+      "cuda_visible_devices": "0",
+      "args": {
+        "n-gpu-layers": 999,
+        "flash-attn": "on",
+        "parallel": 1,
+        "ctx-size": 81920,
+        "cache-type-k": "q4_0",
+        "cache-type-v": "q4_0",
+        "cache-reuse": 256,
+        "alias": "local"
+      },
+      "provenance": {
+        "decided_on": "2026-12-19",
+        "report": null,
+        "summary": "ハーネスの接続確認のために置いた初期設定。最適化はしていない。"
+      }
+    },
+    "bench": {
+      "id": "code-swebench-verified",
+      "kind": "code",
+      "suite": "swebench-verified",
+      "harbor_dataset": "swe-bench/swe-bench-verified@sha256:b934b0cc3dc800fe945eaf9f1623329db97ee3133c706d20644524c7759fb341",
+      "n_tasks": 20,
+      "task_ids": [
+        "swe-bench/astropy__astropy-14096",
+        "swe-bench/astropy__astropy-14508",
+        "swe-bench/django__django-11451",
+        "swe-bench/django__django-11532",
+        "swe-bench/django__django-12741",
+        "swe-bench/django__django-13551",
+        "swe-bench/django__django-14373",
+        "swe-bench/django__django-14404",
+        "swe-bench/django__django-15278",
+        "swe-bench/django__django-15695",
+        "swe-bench/matplotlib__matplotlib-25332",
+        "swe-bench/matplotlib__matplotlib-25960",
+        "swe-bench/mwaskom__seaborn-3187",
+        "swe-bench/psf__requests-1766",
+        "swe-bench/pydata__xarray-6599",
+        "swe-bench/pydata__xarray-6744",
+        "swe-bench/pydata__xarray-6938",
+        "swe-bench/scikit-learn__scikit-learn-25973",
+        "swe-bench/sympy__sympy-18189",
+        "swe-bench/sympy__sympy-24213"
+      ],
+      "agent_timeout_multiplier": 1.0
+    },
+    "results_dir": "results",
+    "pause_production": true,
+    "job_dir": "/home/emma/.local/share/localbench/harbor/jobs/20261220T072234-873597__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-swebench-verified",
+    "harbor_config": {
+      "schema_version": 2,
+      "job_name": "20261220T072234-873597__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-swebench-verified",
+      "jobs_dir": "/home/emma/.local/share/localbench/harbor/jobs",
+      "n_samples": 1,
+      "install_only": false,
+      "skip_credential_checks": false,
+      "atif_versions": null,
+      "atif_allow_major_conversion": false,
+      "timeout_multiplier": 1.0,
+      "agent_timeout_multiplier": 1.0,
+      "verifier_timeout_multiplier": null,
+      "agent_setup_timeout_multiplier": null,
+      "environment_build_timeout_multiplier": null,
+      "debug": false,
+      "n_concurrent_trials": 1,
+      "quiet": false,
+      "retry": {
+        "max_retries": 0,
+        "include_exceptions": null,
+        "exclude_exceptions": [
+          "APIResponseValidationError",
+          "AgentAuthenticationError",
+          "AgentSafetyRefusalError",
+          "AgentTimeoutError",
+          "AgentVersionTooOldError",
+          "ApiProviderResourceNotFoundError",
+          "AuthenticationError",
+          "BadRequestError",
+          "BudgetExceededError",
+          "CancelledError",
+          "ContentPolicyViolationError",
+          "ContextLengthExceededError",
+          "ContextWindowExceededError",
+          "DspyImportError",
+          "MissingExtraError",
+          "ModelNotFoundError",
+          "NonZeroAgentExitCodeError",
+          "NotFoundError",
+          "OutputLengthExceededError",
+          "OutputTokenExceededError",
+          "PermissionDeniedError",
+          "RegradeError",
+          "RewardFileEmptyError",
+          "RewardFileNotFoundError",
+          "ServiceOperationsUnsupportedError",
+          "UnprocessableEntityError",
+          "UnsupportedModelParametersError",
+          "UnsupportedParamsError",
+          "VercelScopeError",
+          "VerifierOutputParseError",
+          "VerifierTimeoutError"
+        ],
+        "wait_multiplier": 1.0,
+        "min_wait_sec": 1.0,
+        "max_wait_sec": 60.0
+      },
+      "override_error_policy": {},
+      "environment": {
+        "type": "docker",
+        "import_path": null,
+        "force_build": false,
+        "delete": true,
+        "stream": false,
+        "record": false,
+        "cpu_enforcement_policy": "auto",
+        "memory_enforcement_policy": "auto",
+        "override_cpus": null,
+        "override_memory_mb": null,
+        "override_storage_mb": null,
+        "override_gpus": null,
+        "override_tpu": null,
+        "mounts": null,
+        "extra_docker_compose": [
+          "/home/emma/PrivateDev/LocalBench/conf/harbor/hostgw.yaml"
+        ],
+        "kwargs": {},
+        "extra_allowed_hosts": []
+      },
+      "verifier": {
+        "override_timeout_sec": null,
+        "max_timeout_sec": null,
+        "disable": false
+      },
+      "metrics": [],
+      "agents": [
+        {
+          "name": "mini-swe-agent",
+          "import_path": null,
+          "model_name": "openai/local",
+          "base_url": "http://host.docker.internal:18181/v1",
+          "model_api_key_name": "OPENAI_API_KEY",
+          "model_api_format": "openai_chat_completions",
+          "skip_model_parsing": false,
+          "n_concurrent": null,
+          "concurrency_group": null,
+          "skills": [],
+          "override_timeout_sec": null,
+          "override_setup_timeout_sec": null,
+          "max_timeout_sec": null,
+          "resume_trajectory": false,
+          "load_trajectory": null,
+          "extra_allowed_hosts": [],
+          "kwargs": {
+            "version": "3.1.0",
+            "max_tokens": 8192,
+            "config": {
+              "model": {
+                "context_window": 81920
+              }
+            }
+          },
+          "env": {
+            "OPENAI_API_KEY": "****",
+            "LITELLM_LOCAL_MODEL_COST_MAP": "True"
+          },
+          "mcp_servers": []
+        }
+      ],
+      "user_agent": null,
+      "datasets": [
+        {
+          "path": null,
+          "name": "swe-bench/swe-bench-verified",
+          "version": null,
+          "ref": "sha256:b934b0cc3dc800fe945eaf9f1623329db97ee3133c706d20644524c7759fb341",
+          "registry_url": null,
+          "registry_path": null,
+          "repo": null,
+          "overwrite": false,
+          "download_dir": null,
+          "task_names": [
+            "swe-bench/astropy__astropy-14096",
+            "swe-bench/astropy__astropy-14508",
+            "swe-bench/django__django-11451",
+            "swe-bench/django__django-11532",
+            "swe-bench/django__django-12741",
+            "swe-bench/django__django-13551",
+            "swe-bench/django__django-14373",
+            "swe-bench/django__django-14404",
+            "swe-bench/django__django-15278",
+            "swe-bench/django__django-15695",
+            "swe-bench/matplotlib__matplotlib-25332",
+            "swe-bench/matplotlib__matplotlib-25960",
+            "swe-bench/mwaskom__seaborn-3187",
+            "swe-bench/psf__requests-1766",
+            "swe-bench/pydata__xarray-6599",
+            "swe-bench/pydata__xarray-6744",
+            "swe-bench/pydata__xarray-6938",
+            "swe-bench/scikit-learn__scikit-learn-25973",
+            "swe-bench/sympy__sympy-18189",
+            "swe-bench/sympy__sympy-24213"
+          ],
+          "exclude_task_names": null,
+          "n_tasks": null
+        }
+      ],
+      "tasks": [],
+      "artifacts": [],
+      "extra_instruction_paths": [],
+      "extra_instructions": [],
+      "source_jobs": []
+    }
+  },
+  "error": null,
+  "harness_id": "mini-swe-agent"
+}

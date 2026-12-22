@@ -1,0 +1,602 @@
+{
+  "run_id": "20261221T130054-c000eb__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__mini-swe-agent__code-own-tasks",
+  "created_at": "2026-12-21T14:46:54+09:00",
+  "status": "ok",
+  "weights_id": "muse-glimmer-1.5-30b-uncensored-q6k",
+  "base_model_id": "muse-glimmer-1.5-30b",
+  "engine_id": "llamacpp-20261219",
+  "server_id": "muse15-q6k-b2-kvq8-dflash",
+  "bench_id": "code-own-tasks",
+  "host_id": "emma",
+  "production_paused": true,
+  "environment": {
+    "engine_commit": "075e6c7",
+    "localbench_commit": "3a3647c",
+    "harbor_version": "0.30.0",
+    "dataset_ref": "~/.local/share/localbench/own-tasks",
+    "trial": false,
+    "limit": null,
+    "started_at": "2026-12-21T13:00:54+09:00"
+  },
+  "engine_stats": {},
+  "metrics": {
+    "pass_rate": 1.0,
+    "passed": 20,
+    "total": 20,
+    "invalid": 0,
+    "errors": 0,
+    "timeouts": 0,
+    "time_per_task_min": 4.7725054558333335,
+    "time_missing": 0,
+    "tool_calls": 434,
+    "tool_errors": null,
+    "tool_results_missing": 0,
+    "tool_error_rate": null,
+    "tool_error_rule": "unsupported",
+    "tool_trajectory_missing": 0,
+    "input_tokens": {
+      "total": 12909589,
+      "per_task": 645479.45,
+      "missing": 0
+    },
+    "output_tokens": {
+      "total": 276702,
+      "per_task": 13835.1,
+      "missing": 0
+    },
+    "cache_tokens": {
+      "total": 12081848,
+      "per_task": 604092.4,
+      "missing": 0
+    },
+    "per_task": [
+      {
+        "task_name": "localbench/own-paperapp-01",
+        "trial_name": "own-paperapp-01__qeKjgYo",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 41.006379,
+        "exception_type": null,
+        "tool_calls": 9,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-02",
+        "trial_name": "own-paperapp-02__JJBPKJ8",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 288.136332,
+        "exception_type": null,
+        "tool_calls": 33,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-03",
+        "trial_name": "own-paperapp-03__fkqiqC2",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 53.662045,
+        "exception_type": null,
+        "tool_calls": 14,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-04",
+        "trial_name": "own-paperapp-04__XS66mNg",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 396.64225,
+        "exception_type": null,
+        "tool_calls": 23,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-05",
+        "trial_name": "own-paperapp-05__K2Z7bx5",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 123.895057,
+        "exception_type": null,
+        "tool_calls": 11,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-06",
+        "trial_name": "own-paperapp-06__eSuHRpo",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 459.413267,
+        "exception_type": null,
+        "tool_calls": 13,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-07",
+        "trial_name": "own-paperapp-07__PwNZ9Fp",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 285.555501,
+        "exception_type": null,
+        "tool_calls": 25,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-08",
+        "trial_name": "own-paperapp-08__vbnMnBK",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 289.224425,
+        "exception_type": null,
+        "tool_calls": 23,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-09",
+        "trial_name": "own-paperapp-09__xjjD6AY",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 249.665695,
+        "exception_type": null,
+        "tool_calls": 25,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-10",
+        "trial_name": "own-paperapp-10__5QsRVKJ",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 63.558548,
+        "exception_type": null,
+        "tool_calls": 12,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-01",
+        "trial_name": "own-paperbot-01__hAep8ED",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 668.779402,
+        "exception_type": null,
+        "tool_calls": 32,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-02",
+        "trial_name": "own-paperbot-02__zEAYQZj",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 618.324622,
+        "exception_type": null,
+        "tool_calls": 25,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-03",
+        "trial_name": "own-paperbot-03__BWxwNnx",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 667.662565,
+        "exception_type": null,
+        "tool_calls": 35,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-04",
+        "trial_name": "own-paperbot-04__rYSFkb5",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 384.914851,
+        "exception_type": null,
+        "tool_calls": 24,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-05",
+        "trial_name": "own-paperbot-05__Tzc44fN",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 174.832416,
+        "exception_type": null,
+        "tool_calls": 26,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-06",
+        "trial_name": "own-paperbot-06__YLJpXL2",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 271.136834,
+        "exception_type": null,
+        "tool_calls": 25,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-07",
+        "trial_name": "own-paperbot-07__TqUNnYy",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 138.457651,
+        "exception_type": null,
+        "tool_calls": 18,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-08",
+        "trial_name": "own-paperbot-08__xzsSo4E",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 148.751564,
+        "exception_type": null,
+        "tool_calls": 22,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-09",
+        "trial_name": "own-paperbot-09__aCUPQq9",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 361.704667,
+        "exception_type": null,
+        "tool_calls": 29,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-10",
+        "trial_name": "own-paperbot-10__ktrKfLD",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 41.682476,
+        "exception_type": null,
+        "tool_calls": 10,
+        "tool_errors": null
+      }
+    ],
+    "job_name": "20261221T130054-c000eb__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__mini-swe-agent__code-own-tasks",
+    "harbor_version": "0.30.0",
+    "job_finished": true,
+    "job_task_limit": null
+  },
+  "config": {
+    "host": {
+      "id": "emma",
+      "models_root": "/mnt/models",
+      "gdrive_remote": "gdrive",
+      "rclone_bin": "~/.local/bin/rclone",
+      "gpus": [
+        {
+          "index": 0,
+          "name": "RTX 5080",
+          "vram_gib": 16
+        },
+        {
+          "index": 1,
+          "name": "Quadro RTX 8000",
+          "vram_gib": 48
+        }
+      ],
+      "production_services": [
+        "actions-runner-paperbot",
+        "paperapp-worker",
+        "paperapp-translation-worker",
+        "gemma4-llm",
+        "paperapp-plamo-translate"
+      ],
+      "production_service_gpus": {
+        "paperapp-plamo-translate": [
+          "1"
+        ]
+      },
+      "harness_root": "~/.local/share/localbench/harnesses",
+      "node_version": "24.24.0",
+      "lock_file": "~/.local/share/localbench/run.lock",
+      "harbor_home": "~/.local/share/localbench/harbor/home",
+      "harbor_jobs_dir": "~/.local/share/localbench/harbor/jobs",
+      "harbor_datasets_dir": "~/.local/share/localbench/harbor/datasets",
+      "docker_config": "/home/emma/.docker",
+      "docker_bridge_host": "172.17.0.1",
+      "code_server_port": 18181
+    },
+    "weights": {
+      "base_model": {
+        "id": "muse-glimmer-1.5-30b",
+        "name": "Muse Glimmer 1.5 30B",
+        "hf_repo": "meta-models/Muse-Glimmer-1.5-30B",
+        "params_total_b": 29.6,
+        "params_active_b": 29.6,
+        "context_k": 1024,
+        "license": "apache-2.0",
+        "published": {
+          "source": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B",
+          "checked_on": "2026-12-19",
+          "scores": {
+            "deepswe_1_1": 74.1,
+            "terminal_bench_4_1": 34.9,
+            "terminal_bench_science_0_1": 18.1,
+            "hle_diamond": 24.7
+          },
+          "notes": {
+            "scores": "モデルカードの xhigh 設定の値",
+            "deepswe_1_1": "mini_swe_agent_v2 ハーネス",
+            "terminal_bench_4_1": "Artificial Analysis (AA) 条件",
+            "hle_diamond": "HLE Diamond (AA)"
+          }
+        }
+      },
+      "id": "muse-glimmer-1.5-30b-uncensored-q6k",
+      "hf_repo": "AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF",
+      "files": [
+        "Muse-Glimmer-1.5-30B-Uncensored-Q6_K.gguf"
+      ],
+      "quant": "Q6_K",
+      "size_gb": 22.9,
+      "sha256": "090ef24490baf0a13ce916e9e9f0144fe0bd451981b9f0e3cb3a27e76b498ef4",
+      "location": "local",
+      "tags": [
+        "非検閲"
+      ],
+      "path": "/mnt/models/muse-glimmer-1.5-30b-uncensored-q6k/Muse-Glimmer-1.5-30B-Uncensored-Q6_K.gguf"
+    },
+    "server": {
+      "engine": {
+        "id": "llamacpp-20261219",
+        "kind": "llamacpp",
+        "binary": "/home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server",
+        "source_dir": "/home/emma/PrivateDev/llamacpp-20261219",
+        "env": {
+          "LD_LIBRARY_PATH": "/home/emma/PrivateDev/cuda-13.0/lib64"
+        },
+        "host": "127.0.0.1",
+        "port": 0,
+        "startup_timeout_s": 600
+      },
+      "id": "muse15-q6k-b2-kvq8-dflash",
+      "name": "Muse Glimmer 1.5 非検閲Q6_K・2GPU(B2)・KV q8_0・DFlash2",
+      "status": "candidate",
+      "for_weights": [
+        "muse-glimmer-1.5-30b-uncensored-q6k"
+      ],
+      "cuda_visible_devices": "0,1",
+      "args": {
+        "n-gpu-layers": 999,
+        "flash-attn": "on",
+        "cache-reuse": 256,
+        "jinja": true,
+        "alias": "local",
+        "fit": "off",
+        "parallel": 1,
+        "ctx-size": 81920,
+        "cache-type-k": "q8_0",
+        "cache-type-v": "q8_0",
+        "split-mode": "layer",
+        "tensor-split": "16,28",
+        "spec-type": "draft-dflash",
+        "model-draft": "/mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+        "spec-draft-n-max": 15,
+        "n-gpu-layers-draft": 999
+      },
+      "provenance": {
+        "decided_on": "2026-12-20",
+        "report": null,
+        "summary": "スイープ muse_glimmer_1_5_q6k（role=coding_b2）で上位選定。プローブ実測 decode 249.84 tok/s / prefill 1147.3 tok/s / VRAM {'0': 9852, '1': 15984} MiB。"
+      }
+    },
+    "bench": {
+      "id": "code-own-tasks",
+      "kind": "code",
+      "suite": "own-tasks",
+      "harbor_path": "~/.local/share/localbench/own-tasks",
+      "n_tasks": 20,
+      "task_ids": [
+        "own-paperapp-01",
+        "own-paperapp-02",
+        "own-paperapp-03",
+        "own-paperapp-04",
+        "own-paperapp-05",
+        "own-paperapp-06",
+        "own-paperapp-07",
+        "own-paperapp-08",
+        "own-paperapp-09",
+        "own-paperapp-10",
+        "own-paperbot-01",
+        "own-paperbot-02",
+        "own-paperbot-03",
+        "own-paperbot-04",
+        "own-paperbot-05",
+        "own-paperbot-06",
+        "own-paperbot-07",
+        "own-paperbot-08",
+        "own-paperbot-09",
+        "own-paperbot-10"
+      ],
+      "agent_timeout_multiplier": 1.0
+    },
+    "results_dir": "results",
+    "pause_production": true,
+    "job_dir": "/home/emma/.local/share/localbench/harbor/jobs/20261221T130054-c000eb__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__mini-swe-agent__code-own-tasks",
+    "harbor_config": {
+      "schema_version": 2,
+      "job_name": "20261221T130054-c000eb__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__mini-swe-agent__code-own-tasks",
+      "jobs_dir": "/home/emma/.local/share/localbench/harbor/jobs",
+      "n_samples": 1,
+      "install_only": false,
+      "skip_credential_checks": false,
+      "atif_versions": null,
+      "atif_allow_major_conversion": false,
+      "timeout_multiplier": 1.0,
+      "agent_timeout_multiplier": 1.0,
+      "verifier_timeout_multiplier": null,
+      "agent_setup_timeout_multiplier": null,
+      "environment_build_timeout_multiplier": null,
+      "debug": false,
+      "n_concurrent_trials": 1,
+      "quiet": false,
+      "retry": {
+        "max_retries": 0,
+        "include_exceptions": null,
+        "exclude_exceptions": [
+          "APIResponseValidationError",
+          "AgentAuthenticationError",
+          "AgentSafetyRefusalError",
+          "AgentTimeoutError",
+          "AgentVersionTooOldError",
+          "ApiProviderResourceNotFoundError",
+          "AuthenticationError",
+          "BadRequestError",
+          "BudgetExceededError",
+          "CancelledError",
+          "ContentPolicyViolationError",
+          "ContextLengthExceededError",
+          "ContextWindowExceededError",
+          "DspyImportError",
+          "MissingExtraError",
+          "ModelNotFoundError",
+          "NonZeroAgentExitCodeError",
+          "NotFoundError",
+          "OutputLengthExceededError",
+          "OutputTokenExceededError",
+          "PermissionDeniedError",
+          "RegradeError",
+          "RewardFileEmptyError",
+          "RewardFileNotFoundError",
+          "ServiceOperationsUnsupportedError",
+          "UnprocessableEntityError",
+          "UnsupportedModelParametersError",
+          "UnsupportedParamsError",
+          "VercelScopeError",
+          "VerifierOutputParseError",
+          "VerifierTimeoutError"
+        ],
+        "wait_multiplier": 1.0,
+        "min_wait_sec": 1.0,
+        "max_wait_sec": 60.0
+      },
+      "override_error_policy": {},
+      "environment": {
+        "type": "docker",
+        "import_path": null,
+        "force_build": false,
+        "delete": true,
+        "stream": false,
+        "record": false,
+        "cpu_enforcement_policy": "auto",
+        "memory_enforcement_policy": "auto",
+        "override_cpus": null,
+        "override_memory_mb": null,
+        "override_storage_mb": null,
+        "override_gpus": null,
+        "override_tpu": null,
+        "mounts": null,
+        "extra_docker_compose": [
+          "/home/emma/PrivateDev/LocalBench/conf/harbor/hostgw.yaml"
+        ],
+        "kwargs": {},
+        "extra_allowed_hosts": []
+      },
+      "verifier": {
+        "override_timeout_sec": null,
+        "max_timeout_sec": null,
+        "disable": false
+      },
+      "metrics": [],
+      "agents": [
+        {
+          "name": "mini-swe-agent",
+          "import_path": null,
+          "model_name": "openai/local",
+          "base_url": "http://host.docker.internal:18181/v1",
+          "model_api_key_name": "OPENAI_API_KEY",
+          "model_api_format": "openai_chat_completions",
+          "skip_model_parsing": false,
+          "n_concurrent": null,
+          "concurrency_group": null,
+          "skills": [],
+          "override_timeout_sec": null,
+          "override_setup_timeout_sec": null,
+          "max_timeout_sec": null,
+          "resume_trajectory": false,
+          "load_trajectory": null,
+          "extra_allowed_hosts": [],
+          "kwargs": {
+            "version": "3.1.0",
+            "max_tokens": 8192,
+            "config": {
+              "model": {
+                "context_window": 81920
+              }
+            }
+          },
+          "env": {
+            "OPENAI_API_KEY": "****",
+            "LITELLM_LOCAL_MODEL_COST_MAP": "True"
+          },
+          "mcp_servers": []
+        }
+      ],
+      "user_agent": null,
+      "datasets": [
+        {
+          "path": "/home/emma/.local/share/localbench/own-tasks",
+          "name": null,
+          "version": null,
+          "ref": null,
+          "registry_url": null,
+          "registry_path": null,
+          "repo": null,
+          "overwrite": false,
+          "download_dir": null,
+          "task_names": [
+            "own-paperapp-01",
+            "own-paperapp-02",
+            "own-paperapp-03",
+            "own-paperapp-04",
+            "own-paperapp-05",
+            "own-paperapp-06",
+            "own-paperapp-07",
+            "own-paperapp-08",
+            "own-paperapp-09",
+            "own-paperapp-10",
+            "own-paperbot-01",
+            "own-paperbot-02",
+            "own-paperbot-03",
+            "own-paperbot-04",
+            "own-paperbot-05",
+            "own-paperbot-06",
+            "own-paperbot-07",
+            "own-paperbot-08",
+            "own-paperbot-09",
+            "own-paperbot-10"
+          ],
+          "exclude_task_names": null,
+          "n_tasks": null
+        }
+      ],
+      "tasks": [],
+      "artifacts": [],
+      "extra_instruction_paths": [],
+      "extra_instructions": [],
+      "source_jobs": []
+    }
+  },
+  "error": null,
+  "harness_id": "mini-swe-agent"
+}
