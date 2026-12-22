@@ -121,6 +121,25 @@ def test_coding_table_shows_unmeasured_configs_as_blank_and_one_row_per_harness(
     assert "50% (10/20)" in lines[2] and "25% (5/20)" in lines[3]
 
 
+def test_split_code_rows_puts_measured_first_by_total_passed():
+    cfg = {**REPORT_CFG, "code_benches": [{"id": "code-a", "label": "A"}, {"id": "code-b", "label": "B"}]}
+
+    def code(weights_id, bench, passed):
+        return _record(weights_id, bench, {"pass_rate": passed / 20, "passed": passed, "total": 20}, harness="h1")
+
+    rows = tables.group_by_config(
+        [
+            _record("none", "speed", _speed(50.0)),
+            code("partial", "code-a", 19),  # 1種だけ測った構成は合計 19
+            code("full", "code-a", 12),
+            code("full", "code-b", 10),  # 合計 22
+        ]
+    )
+    measured, unmeasured = tables.split_code_rows(rows, cfg)
+    assert [r.weights_id for r in measured] == ["full", "partial"]
+    assert [r.weights_id for r in unmeasured] == ["none"]
+
+
 def test_coding_table_weights_time_per_task_by_measured_trials():
     cfg = {**REPORT_CFG, "code_benches": [{"id": "code-a", "label": "A"}, {"id": "code-b", "label": "B"}]}
     # code-a は20件すべて実測で平均10分、code-b は19件が欠損し実測1件で1分。

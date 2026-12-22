@@ -473,6 +473,21 @@ def has_code_bench_results(rows: Sequence[ConfigRow], report_cfg: Mapping[str, A
     return any(bench_id in bench_ids for row in rows for _, bench_id in row.code)
 
 
+# コードベンチの表を、測った構成（合格した課題の合計が多い順）と、まだ測っていない構成に分ける。
+# 合計はどのハーネスでも数え、測っていないベンチは 0 とするので、途中までしか測っていない構成は下に来る
+def split_code_rows(
+    rows: Sequence[ConfigRow], report_cfg: Mapping[str, Any]
+) -> tuple[list[ConfigRow], list[ConfigRow]]:
+    bench_ids = {b["id"] for b in report_cfg.get("code_benches", [])}
+
+    def passed_total(row: ConfigRow) -> int:
+        return sum(int(r.metrics["passed"]) for (_, b), r in row.code.items() if b in bench_ids)
+
+    measured = [row for row in rows if any(b in bench_ids for _, b in row.code)]
+    unmeasured = [row for row in rows if row not in measured]
+    return sorted(measured, key=passed_total, reverse=True), unmeasured
+
+
 def _format_vram(row: ConfigRow) -> str:
     # 速度計測の読み込み直後VRAMを優先し、無ければ同一構成の別記録を使う
     record = row.latest.get("speed") or next(iter([*row.latest.values(), *row.code.values()]), None)

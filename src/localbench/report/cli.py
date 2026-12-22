@@ -41,13 +41,25 @@ def render(repo_root: Path) -> str:
     if not rows:
         coding_section = ["まだ計測していない。"]
     elif has_code:
+        measured_rows, unmeasured_rows = tables.split_code_rows(rows, report_cfg)
         coding_section = [
             "ハーネスにローカルの LLM を積み、コードの課題を解かせた成績。"
             "1行が「重み × 推論サーバ設定 × ハーネス」。合格率は課題のテストの合否で決める。"
-            "まだ測っていない構成は空欄。",
+            "合格した課題の合計が多い順に並べ、まだ測っていないベンチは空欄にする。",
             "",
-            tables.coding_table(rows, weights_by_id, servers_by_id, {h.id: h for h in harnesses}, report_cfg),
+            tables.coding_table(measured_rows, weights_by_id, servers_by_id, {h.id: h for h in harnesses}, report_cfg),
         ]
+        if unmeasured_rows:
+            coding_section += [
+                "",
+                f"<details><summary>未計測の構成一覧（{len(unmeasured_rows)} 構成）</summary>",
+                "",
+                tables.coding_table(
+                    unmeasured_rows, weights_by_id, servers_by_id, {h.id: h for h in harnesses}, report_cfg
+                ),
+                "",
+                "</details>",
+            ]
     else:
         coding_section = [
             "本番コードベンチ（SWE-bench Verified / Terminal-Bench / 自前課題）はまだ未計測です。",
@@ -82,7 +94,9 @@ def render(repo_root: Path) -> str:
         "入力はキャッシュから再利用した分を除く。"
         "動画は Google Drive の保存先フォルダに動画ファイルの名前で置く。",
         "",
-        tables.manim_table(manim_records, manim_ids, servers_by_id) if manim_records else "まだ計測していない。",
+        tables.manim_table(manim_records, manim_ids, servers_by_id)
+        if manim_records
+        else "公開している記録はまだ無い。計測の状況は [docs/design.md](docs/design.md) の ManimBench の節にある。",
         "",
         "### 詳細一覧・カタログ",
         "",
