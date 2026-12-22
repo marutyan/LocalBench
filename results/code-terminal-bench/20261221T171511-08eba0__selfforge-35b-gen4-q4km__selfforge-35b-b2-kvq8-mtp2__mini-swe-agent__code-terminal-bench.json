@@ -1,0 +1,594 @@
+{
+  "run_id": "20261221T171511-08eba0__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-terminal-bench",
+  "created_at": "2026-12-21T22:05:03+09:00",
+  "status": "ok",
+  "weights_id": "selfforge-35b-gen4-q4km",
+  "base_model_id": "qwen4-35b-a3b",
+  "engine_id": "llamacpp-20261219",
+  "server_id": "selfforge-35b-b2-kvq8-mtp2",
+  "bench_id": "code-terminal-bench",
+  "host_id": "emma",
+  "production_paused": true,
+  "environment": {
+    "engine_commit": "075e6c7",
+    "localbench_commit": "3a3647c",
+    "harbor_version": "0.30.0",
+    "dataset_ref": "terminal-bench/terminal-bench-2@sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e99d078b",
+    "trial": false,
+    "limit": null,
+    "started_at": "2026-12-21T17:15:11+09:00"
+  },
+  "engine_stats": {},
+  "metrics": {
+    "pass_rate": 0.35,
+    "passed": 7,
+    "total": 20,
+    "invalid": 1,
+    "errors": 2,
+    "timeouts": 3,
+    "time_per_task_min": 13.928367521052632,
+    "time_missing": 1,
+    "tool_calls": 2370,
+    "tool_errors": null,
+    "tool_results_missing": 0,
+    "tool_error_rate": null,
+    "tool_error_rule": "unsupported",
+    "tool_trajectory_missing": 1,
+    "input_tokens": {
+      "total": 93490144,
+      "per_task": 4920533.894736842,
+      "missing": 1
+    },
+    "output_tokens": {
+      "total": 1282956,
+      "per_task": 67524.0,
+      "missing": 1
+    },
+    "cache_tokens": {
+      "total": 92688297,
+      "per_task": 4878331.421052632,
+      "missing": 1
+    },
+    "per_task": [
+      {
+        "task_name": "terminal-bench/bn-fit-modify",
+        "trial_name": "bn-fit-modify__D7h7GQx",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 419.351484,
+        "exception_type": null,
+        "tool_calls": 41,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/build-cython-ext",
+        "trial_name": "build-cython-ext__5gec7ax",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 130.676532,
+        "exception_type": null,
+        "tool_calls": 44,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/code-from-image",
+        "trial_name": "code-from-image__XQ2a5dn",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 59.846537,
+        "exception_type": null,
+        "tool_calls": 18,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/compile-compcert",
+        "trial_name": "compile-compcert__DfbovmW",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 1120.546108,
+        "exception_type": null,
+        "tool_calls": 98,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/dna-assembly",
+        "trial_name": "dna-assembly__KeTmBYS",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 603.723219,
+        "exception_type": null,
+        "tool_calls": 26,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/extract-elf",
+        "trial_name": "extract-elf__7kAABri",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 125.01189,
+        "exception_type": null,
+        "tool_calls": 14,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/fix-code-vulnerability",
+        "trial_name": "fix-code-vulnerability__RcWDDxL",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 45.531408,
+        "exception_type": null,
+        "tool_calls": 22,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/fix-ocaml-gc",
+        "trial_name": "fix-ocaml-gc__qG769LH",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 3600.003031,
+        "exception_type": "AgentTimeoutError",
+        "tool_calls": 1307,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/git-leak-recovery",
+        "trial_name": "git-leak-recovery__k3HcaKo",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 19.399582,
+        "exception_type": null,
+        "tool_calls": 8,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/install-windows-3-11",
+        "trial_name": "install-windows-3-11__nUoJ2AQ",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 3600.002475,
+        "exception_type": "AgentTimeoutError",
+        "tool_calls": 4,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/large-scale-text-editing",
+        "trial_name": "large-scale-text-editing__hDSZaFD",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 1200.003538,
+        "exception_type": "AgentTimeoutError",
+        "tool_calls": 103,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/make-mips-interpreter",
+        "trial_name": "make-mips-interpreter__MZsxym2",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 657.609743,
+        "exception_type": "NonZeroAgentExitCodeError",
+        "tool_calls": 79,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/modernize-scientific-stack",
+        "trial_name": "modernize-scientific-stack__GCDnFmk",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 16.915422,
+        "exception_type": null,
+        "tool_calls": 6,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/polyglot-rust-c",
+        "trial_name": "polyglot-rust-c__2U2nECo",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 863.382953,
+        "exception_type": null,
+        "tool_calls": 67,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/qemu-startup",
+        "trial_name": "qemu-startup__SHqP3vZ",
+        "reward": null,
+        "reward_valid": false,
+        "passed": false,
+        "duration_s": null,
+        "exception_type": "NonZeroAgentExitCodeError",
+        "tool_calls": null,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/query-optimize",
+        "trial_name": "query-optimize__Ds7ZJA3",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 376.011114,
+        "exception_type": null,
+        "tool_calls": 23,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/raman-fitting",
+        "trial_name": "raman-fitting__fsWWnGp",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 382.069037,
+        "exception_type": null,
+        "tool_calls": 41,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/regex-chess",
+        "trial_name": "regex-chess__sL4cE6m",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 377.98413,
+        "exception_type": null,
+        "tool_calls": 5,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/regex-log",
+        "trial_name": "regex-log__EFGDPg9",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 163.534928,
+        "exception_type": null,
+        "tool_calls": 14,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/schemelike-metacircular-eval",
+        "trial_name": "schemelike-metacircular-eval__X25bptb",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 2116.735843,
+        "exception_type": null,
+        "tool_calls": 450,
+        "tool_errors": null
+      }
+    ],
+    "job_name": "20261221T171511-08eba0__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-terminal-bench",
+    "harbor_version": "0.30.0",
+    "job_finished": true,
+    "job_task_limit": null
+  },
+  "config": {
+    "host": {
+      "id": "emma",
+      "models_root": "/mnt/models",
+      "gdrive_remote": "gdrive",
+      "rclone_bin": "~/.local/bin/rclone",
+      "gpus": [
+        {
+          "index": 0,
+          "name": "RTX 5080",
+          "vram_gib": 16
+        },
+        {
+          "index": 1,
+          "name": "Quadro RTX 8000",
+          "vram_gib": 48
+        }
+      ],
+      "production_services": [
+        "actions-runner-paperbot",
+        "paperapp-worker",
+        "paperapp-translation-worker",
+        "gemma4-llm",
+        "paperapp-plamo-translate"
+      ],
+      "production_service_gpus": {
+        "paperapp-plamo-translate": [
+          "1"
+        ]
+      },
+      "harness_root": "~/.local/share/localbench/harnesses",
+      "node_version": "24.24.0",
+      "lock_file": "~/.local/share/localbench/run.lock",
+      "harbor_home": "~/.local/share/localbench/harbor/home",
+      "harbor_jobs_dir": "~/.local/share/localbench/harbor/jobs",
+      "harbor_datasets_dir": "~/.local/share/localbench/harbor/datasets",
+      "docker_config": "/home/emma/.docker",
+      "docker_bridge_host": "172.17.0.1",
+      "code_server_port": 18181
+    },
+    "weights": {
+      "base_model": {
+        "id": "qwen4-35b-a3b",
+        "name": "Qwen4-35B-A3B",
+        "hf_repo": "Qwen/Qwen4-35B-A3B",
+        "params_total_b": 35,
+        "params_active_b": 3,
+        "context_k": 1024,
+        "license": "apache-2.0",
+        "published": {
+          "source": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+          "checked_on": "2026-12-19",
+          "scores": {},
+          "notes": {
+            "scores": "ベンチ値はカードに画像（score.png）でしか載っていないため未転記"
+          }
+        }
+      },
+      "id": "selfforge-35b-gen4-q4km",
+      "hf_repo": "joshuaswarren/SelfForge-35B",
+      "files": [
+        "SelfForge-35B-gen4-Q4_K_M.gguf"
+      ],
+      "quant": "Q4_K_M",
+      "size_gb": 36.1,
+      "sha256": "d373f5ea48a9b126d75f8678c3d3be25765f045920b59382a07f7facd152d059",
+      "location": "local",
+      "tags": [
+        "自己改善コード"
+      ],
+      "path": "/mnt/models/selfforge-35b-gen4-q4km/SelfForge-35B-gen4-Q4_K_M.gguf"
+    },
+    "server": {
+      "engine": {
+        "id": "llamacpp-20261219",
+        "kind": "llamacpp",
+        "binary": "/home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server",
+        "source_dir": "/home/emma/PrivateDev/llamacpp-20261219",
+        "env": {
+          "LD_LIBRARY_PATH": "/home/emma/PrivateDev/cuda-13.0/lib64"
+        },
+        "host": "127.0.0.1",
+        "port": 0,
+        "startup_timeout_s": 600
+      },
+      "id": "selfforge-35b-b2-kvq8-mtp2",
+      "name": "SelfForge-35B gen4 Q4_K_M・2GPU(B2)・KV q8_0・MTP(n=2)",
+      "status": "candidate",
+      "for_weights": [
+        "selfforge-35b-gen4-q4km"
+      ],
+      "cuda_visible_devices": "0,1",
+      "args": {
+        "n-gpu-layers": 999,
+        "flash-attn": "on",
+        "cache-reuse": 256,
+        "jinja": true,
+        "alias": "local",
+        "fit": "off",
+        "parallel": 1,
+        "ctx-size": 81920,
+        "cache-type-k": "q8_0",
+        "cache-type-v": "q8_0",
+        "split-mode": "layer",
+        "tensor-split": "16,28",
+        "spec-type": "draft-mtp",
+        "model-draft": "/mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/mtp-Qwen4-35B-A3B-Q8_0.gguf",
+        "spec-draft-n-max": 2,
+        "n-gpu-layers-draft": 999
+      },
+      "provenance": {
+        "decided_on": "2026-12-20",
+        "report": null,
+        "summary": "スイープ selfforge_35b（role=coding_b2）で上位選定。プローブ実測 decode 169.08 tok/s / prefill 3279.34 tok/s / VRAM {'0': 9076, '1': 16026} MiB。"
+      }
+    },
+    "bench": {
+      "id": "code-terminal-bench",
+      "kind": "code",
+      "suite": "terminal-bench",
+      "harbor_dataset": "terminal-bench/terminal-bench-2@sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e99d078b",
+      "n_tasks": 20,
+      "task_ids": [
+        "terminal-bench/bn-fit-modify",
+        "terminal-bench/build-cython-ext",
+        "terminal-bench/code-from-image",
+        "terminal-bench/compile-compcert",
+        "terminal-bench/dna-assembly",
+        "terminal-bench/extract-elf",
+        "terminal-bench/fix-code-vulnerability",
+        "terminal-bench/fix-ocaml-gc",
+        "terminal-bench/git-leak-recovery",
+        "terminal-bench/install-windows-3-11",
+        "terminal-bench/large-scale-text-editing",
+        "terminal-bench/make-mips-interpreter",
+        "terminal-bench/modernize-scientific-stack",
+        "terminal-bench/polyglot-rust-c",
+        "terminal-bench/qemu-startup",
+        "terminal-bench/query-optimize",
+        "terminal-bench/raman-fitting",
+        "terminal-bench/regex-chess",
+        "terminal-bench/regex-log",
+        "terminal-bench/schemelike-metacircular-eval"
+      ],
+      "agent_timeout_multiplier": 1.0
+    },
+    "results_dir": "results",
+    "pause_production": true,
+    "job_dir": "/home/emma/.local/share/localbench/harbor/jobs/20261221T171511-08eba0__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-terminal-bench",
+    "harbor_config": {
+      "schema_version": 2,
+      "job_name": "20261221T171511-08eba0__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-terminal-bench",
+      "jobs_dir": "/home/emma/.local/share/localbench/harbor/jobs",
+      "n_samples": 1,
+      "install_only": false,
+      "skip_credential_checks": false,
+      "atif_versions": null,
+      "atif_allow_major_conversion": false,
+      "timeout_multiplier": 1.0,
+      "agent_timeout_multiplier": 1.0,
+      "verifier_timeout_multiplier": null,
+      "agent_setup_timeout_multiplier": null,
+      "environment_build_timeout_multiplier": null,
+      "debug": false,
+      "n_concurrent_trials": 1,
+      "quiet": false,
+      "retry": {
+        "max_retries": 0,
+        "include_exceptions": null,
+        "exclude_exceptions": [
+          "APIResponseValidationError",
+          "AgentAuthenticationError",
+          "AgentSafetyRefusalError",
+          "AgentTimeoutError",
+          "AgentVersionTooOldError",
+          "ApiProviderResourceNotFoundError",
+          "AuthenticationError",
+          "BadRequestError",
+          "BudgetExceededError",
+          "CancelledError",
+          "ContentPolicyViolationError",
+          "ContextLengthExceededError",
+          "ContextWindowExceededError",
+          "DspyImportError",
+          "MissingExtraError",
+          "ModelNotFoundError",
+          "NonZeroAgentExitCodeError",
+          "NotFoundError",
+          "OutputLengthExceededError",
+          "OutputTokenExceededError",
+          "PermissionDeniedError",
+          "RegradeError",
+          "RewardFileEmptyError",
+          "RewardFileNotFoundError",
+          "ServiceOperationsUnsupportedError",
+          "UnprocessableEntityError",
+          "UnsupportedModelParametersError",
+          "UnsupportedParamsError",
+          "VercelScopeError",
+          "VerifierOutputParseError",
+          "VerifierTimeoutError"
+        ],
+        "wait_multiplier": 1.0,
+        "min_wait_sec": 1.0,
+        "max_wait_sec": 60.0
+      },
+      "override_error_policy": {},
+      "environment": {
+        "type": "docker",
+        "import_path": null,
+        "force_build": false,
+        "delete": true,
+        "stream": false,
+        "record": false,
+        "cpu_enforcement_policy": "auto",
+        "memory_enforcement_policy": "auto",
+        "override_cpus": null,
+        "override_memory_mb": null,
+        "override_storage_mb": null,
+        "override_gpus": null,
+        "override_tpu": null,
+        "mounts": null,
+        "extra_docker_compose": [
+          "/home/emma/PrivateDev/LocalBench/conf/harbor/hostgw.yaml"
+        ],
+        "kwargs": {},
+        "extra_allowed_hosts": []
+      },
+      "verifier": {
+        "override_timeout_sec": null,
+        "max_timeout_sec": null,
+        "disable": false
+      },
+      "metrics": [],
+      "agents": [
+        {
+          "name": "mini-swe-agent",
+          "import_path": null,
+          "model_name": "openai/local",
+          "base_url": "http://host.docker.internal:18181/v1",
+          "model_api_key_name": "OPENAI_API_KEY",
+          "model_api_format": "openai_chat_completions",
+          "skip_model_parsing": false,
+          "n_concurrent": null,
+          "concurrency_group": null,
+          "skills": [],
+          "override_timeout_sec": null,
+          "override_setup_timeout_sec": null,
+          "max_timeout_sec": null,
+          "resume_trajectory": false,
+          "load_trajectory": null,
+          "extra_allowed_hosts": [],
+          "kwargs": {
+            "version": "3.1.0",
+            "max_tokens": 8192,
+            "config": {
+              "model": {
+                "context_window": 81920
+              }
+            }
+          },
+          "env": {
+            "OPENAI_API_KEY": "****",
+            "LITELLM_LOCAL_MODEL_COST_MAP": "True"
+          },
+          "mcp_servers": []
+        }
+      ],
+      "user_agent": null,
+      "datasets": [
+        {
+          "path": null,
+          "name": "terminal-bench/terminal-bench-2",
+          "version": null,
+          "ref": "sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e99d078b",
+          "registry_url": null,
+          "registry_path": null,
+          "repo": null,
+          "overwrite": false,
+          "download_dir": null,
+          "task_names": [
+            "terminal-bench/bn-fit-modify",
+            "terminal-bench/build-cython-ext",
+            "terminal-bench/code-from-image",
+            "terminal-bench/compile-compcert",
+            "terminal-bench/dna-assembly",
+            "terminal-bench/extract-elf",
+            "terminal-bench/fix-code-vulnerability",
+            "terminal-bench/fix-ocaml-gc",
+            "terminal-bench/git-leak-recovery",
+            "terminal-bench/install-windows-3-11",
+            "terminal-bench/large-scale-text-editing",
+            "terminal-bench/make-mips-interpreter",
+            "terminal-bench/modernize-scientific-stack",
+            "terminal-bench/polyglot-rust-c",
+            "terminal-bench/qemu-startup",
+            "terminal-bench/query-optimize",
+            "terminal-bench/raman-fitting",
+            "terminal-bench/regex-chess",
+            "terminal-bench/regex-log",
+            "terminal-bench/schemelike-metacircular-eval"
+          ],
+          "exclude_task_names": null,
+          "n_tasks": null
+        }
+      ],
+      "tasks": [],
+      "artifacts": [],
+      "extra_instruction_paths": [],
+      "extra_instructions": [],
+      "source_jobs": []
+    }
+  },
+  "error": null,
+  "harness_id": "mini-swe-agent"
+}

@@ -1,0 +1,25 @@
+# 分離共存型（パターン B2）の比較用。paperapp/paperbot 本番の Gemma 4 を GPU1 (RTX 8000) へ移し、
+# 最速の GPU0 (RTX 5080 16GB) をコーディング専用モデルへ空ける構成の妥当性を測る。
+defaults:
+  - /engine@engine: llamacpp_master
+
+id: gemma4-llamacpp-mxfp4-gpu1-np16
+name: llama.cpp MXFP4・GPU1(RTX 8000)・16並列・KV q4_0
+status: candidate
+for_weights: [gemma4-26b-a4b-it-mxfp4]
+cuda_visible_devices: "1"
+args:
+  n-gpu-layers: 999
+  flash-attn: "on"
+  parallel: 16
+  kv-unified: true
+  ctx-size: 81920
+  cache-type-k: q4_0
+  cache-type-v: q4_0
+  cache-reuse: 256
+  reasoning: "off"
+  alias: local
+provenance:
+  decided_on: 2026-12-19
+  report: null
+  summary: paperapp/paperbot を RTX 8000 へ集約し、RTX 5080 をコーディング用に空ける案（パターン B2）の計測用設定。

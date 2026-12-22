@@ -1,0 +1,32 @@
+# Terminal-Bench 2.0 の一部を Harbor でハーネスに解かせ、検証スクリプトの合否で採点する。
+id: code-terminal-bench
+kind: code
+suite: terminal-bench
+harbor_dataset: terminal-bench/terminal-bench-2@sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e99d078b
+n_tasks: 20
+# 2026-12-20 に利用者と決めた選び方：89問から、シード 20261220 の乱数で20問を選ぶ（scripts/select_tasks.py）。
+# 正解でも失敗すると分かっている課題は無いので、除外は無い。
+# 再現: python3 scripts/select_tasks.py <データセット> --seed 20261220 --n 20
+task_ids:
+  - terminal-bench/bn-fit-modify
+  - terminal-bench/build-cython-ext
+  - terminal-bench/code-from-image
+  - terminal-bench/compile-compcert
+  - terminal-bench/dna-assembly
+  - terminal-bench/extract-elf
+  - terminal-bench/fix-code-vulnerability
+  - terminal-bench/fix-ocaml-gc
+  - terminal-bench/git-leak-recovery
+  - terminal-bench/install-windows-3-11
+  - terminal-bench/large-scale-text-editing
+  - terminal-bench/make-mips-interpreter
+  - terminal-bench/modernize-scientific-stack
+  - terminal-bench/polyglot-rust-c
+  - terminal-bench/qemu-startup
+  - terminal-bench/query-optimize
+  - terminal-bench/raman-fitting
+  - terminal-bench/regex-chess
+  - terminal-bench/regex-log
+  - terminal-bench/schemelike-metacircular-eval
+# 課題の既定の時間制限（900〜12000 秒）に掛ける倍率。公開のリーダーボードと条件をそろえるため 1.0 とする（2026-12-20 決定）
+agent_timeout_multiplier: 1.0

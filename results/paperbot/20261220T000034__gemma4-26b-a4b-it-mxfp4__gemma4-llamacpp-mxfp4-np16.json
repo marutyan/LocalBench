@@ -1,0 +1,401 @@
+{
+  "run_id": "20261220T000034__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-np16",
+  "created_at": "2026-12-20T00:00:34+09:00",
+  "status": "ok",
+  "weights_id": "gemma4-26b-a4b-it-mxfp4",
+  "base_model_id": "gemma4-26b-a4b-it",
+  "engine_id": "llamacpp-20261207",
+  "server_id": "gemma4-llamacpp-mxfp4-np16",
+  "bench_id": "paperbot",
+  "host_id": "emma",
+  "production_paused": true,
+  "environment": {
+    "gpus": [
+      {
+        "index": "0",
+        "name": "NVIDIA GeForce RTX 5080",
+        "uuid": "GPU-06d7ae1f-d3f8-b680-5d70-e532487fe7e7",
+        "driver": "580.178.04",
+        "memory_total_mib": "16303"
+      },
+      {
+        "index": "1",
+        "name": "Quadro RTX 8000",
+        "uuid": "GPU-e686a8ea-24dc-4cd0-e506-d9a6cd7c02d3",
+        "driver": "580.178.04",
+        "memory_total_mib": "49152"
+      }
+    ],
+    "engine_commit": "8e821c729",
+    "localbench_commit": null,
+    "kept_services": []
+  },
+  "engine_stats": {
+    "command": [
+      "/home/emma/PrivateDev/llamacpp-20261207/build/bin/llama-server",
+      "--model",
+      "/mnt/models/gemma4-26b-a4b-it-mxfp4/gemma-4-26B-A4B-it-MXFP4.gguf",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "55009",
+      "--no-webui",
+      "--n-gpu-layers",
+      "999",
+      "--flash-attn",
+      "on",
+      "--parallel",
+      "16",
+      "--kv-unified",
+      "--ctx-size",
+      "81920",
+      "--cache-type-k",
+      "q4_0",
+      "--cache-type-v",
+      "q4_0",
+      "--cache-reuse",
+      "256",
+      "--reasoning",
+      "off"
+    ],
+    "load_s": 4.2,
+    "gpu_memory_used_mib_after_load": {
+      "0": 15566,
+      "1": 1
+    },
+    "peak_rss_mib": 13811
+  },
+  "metrics": {
+    "score": 100.0,
+    "papers": 20,
+    "post_ready": 20,
+    "schema_valid": 20,
+    "first_pass_schema_valid": 20,
+    "generation_calls": 20,
+    "errors": {},
+    "s_per_paper": 1.56,
+    "elapsed_s": 31.2,
+    "cases": [
+      {
+        "case_id": "paper-01",
+        "post_ready": true,
+        "schema_valid": true,
+        "first_pass_schema_valid": true,
+        "generation_calls": 1,
+        "latency_s": 2.125,
+        "error": null
+      },
+      {
+        "case_id": "paper-02",
+        "post_ready": true,
+        "schema_valid": true,
+        "first_pass_schema_valid": true,
+        "generation_calls": 1,
+        "latency_s": 1.585,
+        "error": null
+      },
+      {
+        "case_id": "paper-03",
+        "post_ready": true,
+        "schema_valid": true,
+        "first_pass_schema_valid": true,
+        "generation_calls": 1,
+        "latency_s": 1.577,
+        "error": null
+      },
+      {
+        "case_id": "paper-04",
+        "post_ready": true,
+        "schema_valid": true,
+        "first_pass_schema_valid": true,
+        "generation_calls": 1,
+        "latency_s": 1.285,
+        "error": null
+      },
+      {
+        "case_id": "paper-05",
+        "post_ready": true,
+        "schema_valid": true,
+        "first_pass_schema_valid": true,
+        "generation_calls": 1,
+        "latency_s": 1.325,
+        "error": null
+      },
+      {
+        "case_id": "paper-06",
+        "post_ready": true,
+        "schema_valid": true,
+        "first_pass_schema_valid": true,
+        "generation_calls": 1,
+        "latency_s": 1.532,
+        "error": null
+      },
+      {
+        "case_id": "paper-07",
+        "post_ready": true,
+        "schema_valid": true,
+        "first_pass_schema_valid": true,
+        "generation_calls": 1,
+        "latency_s": 1.288,
+        "error": null
+      },
+      {
+        "case_id": "paper-08",
+        "post_ready": true,
+        "schema_valid": true,
+        "first_pass_schema_valid": true,
+        "generation_calls": 1,
+        "latency_s": 1.565,
+        "error": null
+      },
+      {
+        "case_id": "paper-09",
+        "post_ready": true,
+        "schema_valid": true,
+        "first_pass_schema_valid": true,
+        "generation_calls": 1,
+        "latency_s": 1.446,
+        "error": null
+      },
+      {
+        "case_id": "paper-10",
+        "post_ready": true,
+        "schema_valid": true,
+        "first_pass_schema_valid": true,
+        "generation_calls": 1,
+        "latency_s": 1.589,
+        "error": null
+      },
+      {
+        "case_id": "paper-11",
+        "post_ready": true,
+        "schema_valid": true,
+        "first_pass_schema_valid": true,
+        "generation_calls": 1,
+        "latency_s": 1.502,
+        "error": null
+      },
+      {
+        "case_id": "paper-12",
+        "post_ready": true,
+        "schema_valid": true,
+        "first_pass_schema_valid": true,
+        "generation_calls": 1,
+        "latency_s": 1.468,
+        "error": null
+      },
+      {
+        "case_id": "paper-13",
+        "post_ready": true,
+        "schema_valid": true,
+        "first_pass_schema_valid": true,
+        "generation_calls": 1,
+        "latency_s": 1.617,
+        "error": null
+      },
+      {
+        "case_id": "paper-14",
+        "post_ready": true,
+        "schema_valid": true,
+        "first_pass_schema_valid": true,
+        "generation_calls": 1,
+        "latency_s": 1.513,
+        "error": null
+      },
+      {
+        "case_id": "paper-15",
+        "post_ready": true,
+        "schema_valid": true,
+        "first_pass_schema_valid": true,
+        "generation_calls": 1,
+        "latency_s": 1.272,
+        "error": null
+      },
+      {
+        "case_id": "paper-16",
+        "post_ready": true,
+        "schema_valid": true,
+        "first_pass_schema_valid": true,
+        "generation_calls": 1,
+        "latency_s": 1.696,
+        "error": null
+      },
+      {
+        "case_id": "paper-17",
+        "post_ready": true,
+        "schema_valid": true,
+        "first_pass_schema_valid": true,
+        "generation_calls": 1,
+        "latency_s": 1.561,
+        "error": null
+      },
+      {
+        "case_id": "paper-18",
+        "post_ready": true,
+        "schema_valid": true,
+        "first_pass_schema_valid": true,
+        "generation_calls": 1,
+        "latency_s": 1.764,
+        "error": null
+      },
+      {
+        "case_id": "paper-19",
+        "post_ready": true,
+        "schema_valid": true,
+        "first_pass_schema_valid": true,
+        "generation_calls": 1,
+        "latency_s": 1.453,
+        "error": null
+      },
+      {
+        "case_id": "paper-20",
+        "post_ready": true,
+        "schema_valid": true,
+        "first_pass_schema_valid": true,
+        "generation_calls": 1,
+        "latency_s": 1.72,
+        "error": null
+      }
+    ],
+    "paperbot_commit": "a55bc6f6c6d8b6859ce9b21013d02f4c8af9653a",
+    "backend": "llamacpp_server",
+    "fixture": {
+      "path": "evals/fixtures/issue-0019-paper-eval.json",
+      "version": "1.0.0",
+      "sha256": "8afc29bdd9c99d626a4d281318bd41d0eb3e4ec1cd7bafee2090089df10d2871"
+    },
+    "runtime": {
+      "state_db_path": "state/posted.sqlite",
+      "llm_provider": "qwen",
+      "qwen_model": "Qwen3.8-Flash-Next-UD-IQ4_XS",
+      "qwen_timeout_seconds": 480.0,
+      "qwen_max_tokens": 768,
+      "qwen_context_window": 65536,
+      "qwen_chat_overhead_tokens": 16,
+      "qwen_context_safety_tokens": 64
+    }
+  },
+  "config": {
+    "host": {
+      "id": "emma",
+      "models_root": "/mnt/models",
+      "gdrive_remote": "gdrive",
+      "rclone_bin": "~/.local/bin/rclone",
+      "gpus": [
+        {
+          "index": 0,
+          "name": "RTX 5080",
+          "vram_gib": 16
+        },
+        {
+          "index": 1,
+          "name": "Quadro RTX 8000",
+          "vram_gib": 48
+        }
+      ],
+      "production_services": [
+        "actions-runner-paperbot",
+        "paperapp-worker",
+        "paperapp-translation-worker",
+        "gemma4-llm",
+        "paperapp-plamo-translate"
+      ],
+      "production_service_gpus": {
+        "paperapp-plamo-translate": [
+          "1"
+        ]
+      },
+      "harness_root": "~/.local/share/localbench/harnesses",
+      "node_version": "24.24.0",
+      "lock_file": "~/.local/share/localbench/run.lock"
+    },
+    "weights": {
+      "base_model": {
+        "id": "gemma4-26b-a4b-it",
+        "name": "Gemma 4 26B-A4B-it",
+        "hf_repo": "google/gemma-4-26B-A4B-it",
+        "params_total_b": 25.2,
+        "params_active_b": 3.8,
+        "context_k": 256,
+        "license": "apache-2.0",
+        "published": {
+          "source": "https://huggingface.co/google/gemma-4-26B-A4B-it",
+          "checked_on": "2026-12-19",
+          "scores": {
+            "livecodebench_v6": 77.1,
+            "gpqa_diamond": 82.3,
+            "hle": 8.7,
+            "mmlu_pro": 82.6,
+            "aime_2026": 88.3,
+            "tau2": 68.2,
+            "codeforces_elo": 1718
+          },
+          "notes": {
+            "hle": "HLE no tools の値"
+          }
+        }
+      },
+      "id": "gemma4-26b-a4b-it-mxfp4",
+      "hf_repo": null,
+      "files": [
+        "gemma-4-26B-A4B-it-MXFP4.gguf"
+      ],
+      "quant": "MXFP4",
+      "size_gb": 14.0,
+      "sha256": "cdd9779e9d9dc5efaa238461b9b45459f225b5427e55226393370ec5fa0d8932",
+      "location": "local",
+      "tags": [],
+      "path": "/mnt/models/gemma4-26b-a4b-it-mxfp4/gemma-4-26B-A4B-it-MXFP4.gguf"
+    },
+    "server": {
+      "engine": {
+        "id": "llamacpp-20261207",
+        "kind": "llamacpp",
+        "binary": "/home/emma/PrivateDev/llamacpp-20261207/build/bin/llama-server",
+        "source_dir": "/home/emma/PrivateDev/llamacpp-20261207",
+        "env": {
+          "LD_LIBRARY_PATH": "/home/emma/PrivateDev/cuda-13.0/lib64"
+        },
+        "host": "127.0.0.1",
+        "port": 0,
+        "startup_timeout_s": 600
+      },
+      "id": "gemma4-llamacpp-mxfp4-np16",
+      "name": "llama.cpp MXFP4・16並列・KV q4_0",
+      "status": "production",
+      "for_weights": [
+        "gemma4-26b-a4b-it-mxfp4"
+      ],
+      "cuda_visible_devices": "0",
+      "args": {
+        "n-gpu-layers": 999,
+        "flash-attn": "on",
+        "parallel": 16,
+        "kv-unified": true,
+        "ctx-size": 81920,
+        "cache-type-k": "q4_0",
+        "cache-type-v": "q4_0",
+        "cache-reuse": 256,
+        "reasoning": "off"
+      },
+      "provenance": {
+        "decided_on": "2026-12-07",
+        "report": "https://github.com/marutyan/paperapp/blob/main/evals/gemma4-opt-20261207/report.md",
+        "summary": "UD-IQ4_XS・8並列・KV q8_0 から移行。paperapp の40件ベンチが 28.1〜29.7秒 → 18.8〜19.9秒（約1.5倍）、 accuracy-set-v1 は 447/460（critical 4）。ワーカー側も同時実行16へ変更した。"
+      }
+    },
+    "bench": {
+      "id": "paperbot",
+      "kind": "paperbot_dryrun",
+      "paperbot_dir": "/home/emma/PrivateDev/slack-paper-bot",
+      "ref": "HEAD",
+      "fixture": "evals/fixtures/issue-0019-paper-eval.json",
+      "backend": "llamacpp_server",
+      "timeout_s": 3600
+    },
+    "results_dir": "results",
+    "pause_production": true
+  },
+  "error": null,
+  "harness_id": null
+}

@@ -1,0 +1,68 @@
+# Mistral 5 Flash 422B (NemoChonk-Flash-422B-A24B Uncensored IQ2_XXS 120.3GB) の探索定義。
+weights: nemochonk_flash_422b_a24b_uncensored_iq2_xxs
+engine: llamacpp_20261219
+probe:
+  input_tokens: [4096]
+  output_tokens: 128
+  concurrency: [1]
+  repeats: 1
+  warmup_requests: 1
+  request_timeout_s: 600
+base:
+  cuda_visible_devices: "0,1"
+  args:
+    n-gpu-layers: 999
+    flash-attn: "on"
+    cache-reuse: 256
+    jinja: true
+    alias: local
+    fit: "off"
+    threads: 12
+    batch-size: 2048
+    ubatch-size: 512
+    load-mode: mmap
+candidates:
+  - id: nemo-flash-422b-unified-moefit-np4
+    name: Mistral 5 Flash 422B 非検閲IQ2_XXS・2GPU統合・moe-cache-fit・KV q8_0
+    role: unified
+    vram_budget_mib: {"0": 15900, "1": 45200}
+    args:
+      parallel: 4
+      kv-unified: true
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      split-mode: layer
+      tensor-split: "16,44"
+      moe-cache-fit: true
+
+  - id: nemo-flash-422b-coding-ncmoe36-cache8g
+    name: Mistral 5 Flash 422B 非検閲IQ2_XXS・2GPU・MoE 36層CPU・Cache 8GB
+    role: unified
+    vram_budget_mib: {"0": 15900, "1": 45200}
+    args:
+      parallel: 4
+      kv-unified: true
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      split-mode: layer
+      tensor-split: "16,44"
+      n-cpu-moe: 36
+      moe-cache-mib: 8192
+
+  - id: nemo-flash-422b-coding-ncmoe44-cache8g-t16
+    name: Mistral 5 Flash 422B 非検閲IQ2_XXS・2GPU・MoE 44層CPU・Cache 8GB・16スレ
+    role: unified
+    vram_budget_mib: {"0": 15900, "1": 45200}
+    args:
+      parallel: 4
+      kv-unified: true
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      split-mode: layer
+      tensor-split: "16,44"
+      n-cpu-moe: 44
+      moe-cache-mib: 8192
+      threads: 16

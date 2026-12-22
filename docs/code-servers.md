@@ -1,0 +1,79 @@
+# コード向け推論サーバ設定（1並列・文脈 80K）
+
+コードベンチ（Harbor 上での SWE-bench Verified・Terminal-Bench・自前課題）および ManimBench で、各モデルを「コーディングエージェントの頭脳」として比較するための推論サーバ設定（`conf/server/<元モデル>/<名前>_code_np1.yaml`）をまとめる。
+
+## 方針
+
+- **対象**：`conf/weights/` のうち、ローカル（emma の `/mnt/models`）にあり、`results/speed/` と `results/harness-smoke/` で `llama-server` の起動と1つ以上のハーネスでの接続確認に合格している重み。既存の `conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1.yaml` はそのまま残し、他の対象9モデルのコード向けの設定を決めた（計10モデル）。30B〜35B の6モデルは、2GPU 構成の元設定（`*_b2_*`）がすでに1並列・文脈 81,920 で、コード向けの条件を満たすため、同じ値の写しは作らずに元設定をそのまま使う（同じ値の設定が別の ID で2つあると、結果の表に同じ中身の行が並ぶため）。新しく作ったのは、並列と文脈を変えた3モデル分だけである。
+- **元設定と変更点**：各モデルで記録上最も 4k decode が速く、接続確認も通った設定を元にした。`parallel: 1`、`ctx-size: 81920`、`alias: local`、`cache-reuse: 256` をそろえ、`--kv-unified` など並列用の指定は外した。
+- **文脈長を 81,920 にそろえた理由**：既存の Gemma 4 コード設定（GPU0 14,700 / 16,303 MiB）および大型 MoE 3モデル（GPU0 14,656〜15,166 / 16,303 MiB）が 81,920 トークンを上限目安としており、`docs/design.md` の「ハーネスの文脈長をそろえる」方針に合わせて全モデルを 81,920（80K）で統一した。30B〜35B クラスの6モデルは GPU1 に 30,000 MiB 以上の余裕があるため、長文脈の圧縮が頻発する場合は 131,072（128K）へ広げる余地がある。
+- **検証状態**：新規作成した3件はすべて `status: candidate`、`provenance.decided_on: 2026-12-20` であり、**GPU での実機起動と接続確認は未実施**である。Hydra による読み込みと `llama-server` 起動コマンドの組み立てのみ dry-run で確認済み。
+
+## 設定一覧
+
+元設定の 4k decode（tok/s）降順に並べる。emma の GPU 上限は GPU0（RTX 5080）= 16,303 MiB、GPU1（Quadro RTX 8000）= 49,152 MiB、RAM = 124 GiB（約 126,976 MiB）。計測時は本番サービスを停止するため 2 GPU を専有できる。
+
+### コード向けに使う設定（9モデル。新規3件は未検証）
+
+| モデル（重み ID） | 作成した設定 | 元にした設定（コード向けに使う設定。4k decode / 接続確認） | 変えた値 | 見積もった VRAM (MiB) | 注意 |
+|---|---|---|---|---|---|
+| Muse Glimmer 1.5 30B INT4-Q4_K (`muse-glimmer-1.5-30b-int4-q4k`) | 作らない（右の元設定をそのまま使う） | [`muse15_int4_b2_kvq4_dflash.yaml`](../conf/server/muse_glimmer_1_5_30b/muse15_int4_b2_kvq4_dflash.yaml)（265.5 tok/s / CC ○・CX ○） | `args` 変更なし（元設定で `parallel=1`・`ctx-size=81920`・`alias=local`・`cache-reuse=256`・`kv-unified` なしを満たす） | G0: 7,364 / G1: 11,672（計 19,036） | KV は `q4_0` 維持。VRAM 余裕が大きいため、長文脈精度が気になる場合は `q8_0`（約 +470 MiB）や文脈 128K も可能。DFlash2（1.88 GB）は同ディレクトリ前提。 |
+| Muse Glimmer 1.5 30B 非検閲 Q6_K (`muse-glimmer-1.5-30b-uncensored-q6k`) | 作らない（右の元設定をそのまま使う） | [`muse15_q6k_b2_kvq8_dflash.yaml`](../conf/server/muse_glimmer_1_5_30b/muse15_q6k_b2_kvq8_dflash.yaml)（245.4 tok/s / CC ○・CX ○） | `args` 変更なし（同上） | G0: 9,852 / G1: 15,984（計 25,836） | DFlash2 ドラフタは `muse-glimmer-1.5-30b-int4-q4k/` 配下のファイルを共有参照する。 |
+| SelfForge-35B gen4 Q4_K_M (`selfforge-35b-gen4-q4km`) | 作らない（右の元設定をそのまま使う） | [`selfforge_35b_b2_kvq8_mtp2.yaml`](../conf/server/qwen4_35b_a3b/selfforge_35b_b2_kvq8_mtp2.yaml)（166.2 tok/s / CC ○・CX ○） | `args` 変更なし（同上） | G0: 9,076 / G1: 16,026（計 25,102） | MTP ドラフタは `qwen4-35b-a3b-abliterated-ud-q4k-xl/mtp-Qwen4-35B-A3B-Q8_0.gguf` を参照する。 |
+| Cascade-3 30B-A3B Q4_K_M (`nemotron-cascade-3-30b-a3b-q4km`) | 作らない（右の元設定をそのまま使う） | [`cascade3_30b_b2_kvq8.yaml`](../conf/server/nemotron_cascade_3_30b_a3b/cascade3_30b_b2_kvq8.yaml)（166.1 tok/s / CC ○・CX ○） | `args` 変更なし（同上） | G0: 8,912 / G1: 15,948（計 24,860） | 投機デコードなし。32k decode は 137.0 tok/s と 4k から約 18% 低下。 |
+| Qwen4-35B-A3B 非検閲 UD-Q4_K_XL (`qwen4-35b-a3b-abliterated-ud-q4k-xl`) | 作らない（右の元設定をそのまま使う） | [`qwen4_q4kxl_b2_kvq8_mtp2.yaml`](../conf/server/qwen4_35b_a3b/qwen4_q4kxl_b2_kvq8_mtp2.yaml)（159.1 tok/s / CC ○・CX ○） | `args` 変更なし（同上） | G0: 9,382 / G1: 18,326（計 27,708） | DFlash2 は長文脈で失速する記録があるため元設定と同じ MTP(n=2) を維持。 |
+| Swift-Qwen4-35B-A3B 非検閲 IQ3_S (`swift-qwen4-35b-a3b-heretic-iq3s`) | 作らない（右の元設定をそのまま使う） | [`swift_qwen4_iq3s_b2_kvq8_mtp2.yaml`](../conf/server/qwen4_35b_a3b/swift_qwen4_iq3s_b2_kvq8_mtp2.yaml)（157.4 tok/s / CC ○・CX ○） | `args` 変更なし（同上） | G0: 6,488 / G1: 12,796（計 19,284） | MTP ドラフタは `qwen4-35b-a3b-abliterated-ud-q4k-xl/` 配下を参照。VRAM 余裕が最も大きい部類。 |
+| Qwen3.8-Flash-Next 非検閲 IQ3_S (`qwen38-flash-next-gsq-rco-abliterated-iq3s`) | [`qwen38fn_iq3s_code_np1.yaml`](../conf/server/qwen38_flash_next/qwen38fn_iq3s_code_np1.yaml) | [`qwen38fn_iq3s_u_nc10_c6g_ts2044.yaml`](../conf/server/qwen38_flash_next/qwen38fn_iq3s_u_nc10_c6g_ts2044.yaml)（91.4 tok/s / **CC ×・CX ○**） | `parallel: 4 → 1`、`kv-unified` 削除 | G0: 14,545〜14,656 / G1: 42,223〜42,468（計 56,768〜57,124） | **元設定の接続確認は Codex のみ合格（13.9s）、Claude Code は不合格（181.6s）**。Claude Code を使うベンチや ManimBench では1並列化後の再確認が必須。 |
+| DeepSeek-V4.1-Flash-1214 非検閲 IQ2_XXS (`deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs`) | [`ds1214_iq2xxs_code_np1.yaml`](../conf/server/deepseek_v4_1_flash_1214/ds1214_iq2xxs_code_np1.yaml) | [`ds1214_iq2xxs_unified_moefit_np4.yaml`](../conf/server/deepseek_v4_1_flash_1214/ds1214_iq2xxs_unified_moefit_np4.yaml)（32.4 tok/s / CC ○・CX ○） | `parallel: 4 → 1`、`kv-unified` 削除 | G0: ≤ 14,772 / G1: ≤ 34,792（計 ≤ 49,564） | 接続確認時のピーク RSS が **116,282 MiB（約 113.6 GiB / RAM 124 GiB）** に達しており、長時間実行時のスワップや OOM に注意。32k 入力の TTFT は 114.9 秒と重い。 |
+| GLM-5.3-Flash 非検閲 UD-IQ2_XXS (`glm-5.3-flash-abliterated-ud-iq2-xxs`) | [`glm53_flash_iq2xxs_code_np1.yaml`](../conf/server/glm_5_3_flash/glm53_flash_iq2xxs_code_np1.yaml) | [`glm53_flash_iq2xxs_unified_moefit_np4.yaml`](../conf/server/glm_5_3_flash/glm53_flash_iq2xxs_unified_moefit_np4.yaml)（27.7 tok/s / CC ○・CX ○） | `parallel: 4 → 1`、`kv-unified` 削除 | G0: ≤ 15,166 / G1: ≤ 35,638（計 ≤ 50,804） | GPU0 余裕が 1,137 MiB（15,166 / 16,303 MiB）と最もタイト。実機起動時に逼迫する場合は `tensor-split: "15,45"` や KV `q4_0` へ調整する。32k TTFT は 188.1 秒、速度計測時ピーク RSS 104,727 MiB（約 102.3 GiB）。 |
+
+### 参考：既存のコード向け設定（1件・検証済み）
+
+| モデル（重み ID） | 設定 | 4k decode / 接続確認 | 実測 VRAM (MiB) | 備考 |
+|---|---|---|---|---|
+| Gemma 4 26B-A4B-it MXFP4 (`gemma4-26b-a4b-it-mxfp4`) | [`llamacpp_mxfp4_code_np1.yaml`](../conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1.yaml) | 166.8 tok/s / 8ハーネス全合格 | G0: 14,700 / G1: 1（計 14,701） | 既存設定のため変更なし（GPU0 単体、KV `q4_0`、文脈 81,920）。 |
+
+## VRAM 見積もりの根拠
+
+- **6つの 30B〜35B モデル（`b2` 由来）**：元設定がすでに `parallel: 1`・`ctx-size: 81920`・`--kv-unified` なしであり、起動オプションを変更していないため、`ΔKV = 0 MiB`・`Δスロット = 0 MiB` として元設定の実測 VRAM と同値を見積もった。そのため、これら6モデルは新しい設定を作らず、元設定（`role=coding_b2`）をそのままコード向けに使う。
+- **3つの大型 MoE モデル（`unified` 由来）**：`llama-server` では `--kv-unified --parallel 4 --ctx-size 81920` の場合、全4スロットで合計 81,920 トークンの共有 KV プールを1つ確保する（`src/localbench/benches/speed.py`・`src/localbench/harness/check.py`）。そのため、`--parallel 1` へ減らして `--kv-unified` を外し `--ctx-size 81920` を維持すると、KV キャッシュのトークン総量は 81,920 → 81,920 で変わらず（`ΔKV = 0 MiB`）、スロット状態と計算グラフの消費だけが減少する。
+  - 同リポジトリの `results/speed/` にある同一重み・同一 KV 量子化（`q8_0`）・同一 `ctx-size: 81920` の5組（`muse15-q6k`、`qwen4-q4kxl`、`selfforge-35b`、`swift-qwen4-iq3s`、`cascade3-30b`）を比較すると、`parallel 4 + kv-unified` → `parallel 1` で合計 VRAM は **−156〜−356 MiB** 減少している（Gemma 4 MXFP4 の `parallel 16 + kv-unified` → `parallel 1` では −866 MiB）。
+  - `qwen38fn_iq3s_code_np1` は `n-cpu-moe: 10`・`moe-cache-mib: 6144` を固定しているため、実測値（G0 14,656 / G1 42,468 MiB）から上記 −156〜−356 MiB（`tensor-split: 20,44` 比で G0 −49〜−111 / G1 −107〜−245 MiB）の減少を見込む。
+  - `ds1214_iq2xxs_code_np1` と `glm53_flash_iq2xxs_code_np1` は `--moe-cache-fit` を使用しており、スロット削減で空いた VRAM を MoE キャッシュへ自動再配分する可能性があるため、上限は元設定の実測 VRAM と同等（`≤ 実測値`）とした。
+
+## 設定を作らなかったモデル（8件）
+
+`conf/weights/` にある全18重みのうち、コード向けの設定を決めた10件を除く残り8件は、以下の理由で今回は設定を作成しなかった。
+
+| 重み ID | 状態・理由 |
+|---|---|
+| `nemochonk-nano-95b-a7b-uncensored-mxfp4-moe` | 起動・速度計測済み（67.3 tok/s、VRAM G0 13,540 / G1 38,932 MiB）だが、**接続確認が全ハーネス不合格（CC × / CX ×）**。Codex は内蔵 Jinja テンプレートの非対応ロールで `invalid_request_error`、Claude Code はツール呼び出しを本文 JSON 出力して編集未完了（チャットテンプレート修正後に再検討）。 |
+| `nemochonk-flash-422b-a24b-uncensored-iq2-xxs` | 起動・速度計測済み（20.2 tok/s、VRAM G0 14,786 / G1 35,200 MiB）だが、**接続確認が全ハーネス不合格（CC × / CX ×）**。Claude Code・Codex とも 600 秒上限で時間切れ（接続確認時ピーク RSS 114,253 MiB、約 111.6 GiB）。 |
+| `devstral-2-123b-ud-iq3-xxs` | **不採用**（`status: rejected`）。123B dense の帯域律速（プローブ 6.92 tok/s）かつ KV `q8_0` は VRAM 超過。 |
+| `qwen4-35b-a3b-yasakani-compact-12gb` | **不採用**（`status: rejected`）。YASAKANI 専用形式（`.yskn`）のため `llama-server` 非対応。 |
+| `gemma4-26b-a4b-it-ud-iq4_xs` | `results/speed/`・`results/harness-smoke/` の記録なし（過去の paperapp 報告書からの転記のみ）。 |
+| `gemma4-26b-a4b-it-ud-q4_k_xl` | 推論サーバ設定・起動・接続確認の記録なし。 |
+| `qwen38-flash-next-ud-iq4_xs` | 旧本番（`llamacpp-next`・文脈 8192）の記録のみで `results/` の起動・接続確認なし。sha256 未確認。 |
+| `qwen4-35b-a3b-fable5-coding-q4km` | `conf/tune/` 定義のみで未計測。推論サーバ設定・接続確認の記録なし。 |
+
+## 実機確認の手順（参考）
+
+手元の PC または emma で、Hydra 合成と起動コマンド組み立てを確認する（GPU 不使用）：
+
+```bash
+# どこでも: 例として DeepSeek-V4.1-Flash-1214 のコードベンチ dry-run を確認する
+uv run localbench-code run claude-code \
+  -o bench=code_swebench_verified \
+  -o weights=deepseek_v4_1_flash_1214_uncensored_gsq_rco_iq2_xxs \
+  -o server=deepseek_v4_1_flash_1214/ds1214_iq2xxs_code_np1 \
+  --limit 1 --dry-run
+```
+
+emma で実機の起動・VRAM・接続確認を行う（本番サービスを自動停止・復帰する）：
+
+```bash
+# emma で: 最小課題の接続確認と実測 VRAM を記録する
+uv run localbench-harness check claude-code codex \
+  -o weights=deepseek_v4_1_flash_1214_uncensored_gsq_rco_iq2_xxs \
+  -o server=deepseek_v4_1_flash_1214/ds1214_iq2xxs_code_np1
+```

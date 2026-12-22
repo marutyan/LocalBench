@@ -1,0 +1,11 @@
+# Antigravity SDK を LocalBench 独自の Harbor エージェント実装経由でローカルの llama-server へつなぐ設定。
+id: antigravity-sdk
+agent: localbench.codebench.harbor_agents:AntigravitySdkLocal
+model: openai/local
+base_url_suffix: "/v1"
+api_format: openai_chat_completions
+api_key_name: null
+kwargs:
+  version: "0.1.24"
+env:
+  OPENAI_API_KEY: sk-local

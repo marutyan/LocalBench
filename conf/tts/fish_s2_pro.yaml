@@ -1,0 +1,7 @@
+# Fish Audio S2 Pro。基準と同じ参照音声（irodori-v3-clear）で読み上げる。
+# 実行するスクリプトと仮想環境は課題一式の tts/<id>/ にある（synthesize.sh）。
+id: fish-s2-pro
+name: Fish Audio S2 Pro（声 irodori-v3-clear）
+hf_url: https://huggingface.co/fishaudio/s2-pro
+# 音声合成に使う GPU（nvidia-smi の番号）。Quadro RTX 8000 で fp32 で動かす前提に統一する。llama-server を止めた後に使うので、LLM と取り合わない
+cuda_visible_devices: "1"

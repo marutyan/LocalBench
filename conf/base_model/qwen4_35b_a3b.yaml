@@ -1,0 +1,15 @@
+# 量子化前の元モデル。公称値はモデルカードに画像でしか載っておらず、まだ転記していない。
+id: qwen4-35b-a3b
+name: Qwen4-35B-A3B
+hf_repo: Qwen/Qwen4-35B-A3B
+# 35B（うち 3B が活性）。別に n-gram embedding 20B と MTP 2B を持つ
+params_total_b: 35
+params_active_b: 3
+context_k: 1024
+license: apache-2.0
+published:
+  source: https://huggingface.co/Qwen/Qwen4-35B-A3B
+  checked_on: 2026-12-19
+  scores: {}
+  notes:
+    scores: "ベンチ値はカードに画像（score.png）でしか載っていないため未転記"

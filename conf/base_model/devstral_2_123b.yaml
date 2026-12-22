@@ -1,0 +1,15 @@
+# Mistral AI の SWE エージェント特化モデル（123B dense・256K 文脈）。
+id: devstral-2-123b
+name: Devstral 2 123B
+hf_repo: mistralai/Devstral-2-123B-Instruct-2512
+params_total_b: 123
+params_active_b: 123
+context_k: 256
+license: modified-mit
+published:
+  source: https://huggingface.co/mistralai/Devstral-2-123B-Instruct-2512
+  checked_on: 2026-12-20
+  scores:
+    swe_bench_verified: 72.2
+  notes:
+    swe_bench_verified: "公式公表値"

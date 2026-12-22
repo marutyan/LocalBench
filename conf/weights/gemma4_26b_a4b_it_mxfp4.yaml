@@ -1,0 +1,15 @@
+# 実際に読み込む重みファイル。「どの重みか」をここで一意に決める。
+# 本番 gemma4-llm.service が使っている重み。主要な配布元(unsloth, bartowski, ggml-org, lmstudio-community)の
+# どのファイルとも sha256 が一致せず、配布元は不明（2026-12-19 確認）。
+defaults:
+  - /base_model@base_model: gemma4_26b_a4b_it
+
+id: gemma4-26b-a4b-it-mxfp4
+hf_repo: null
+files: [gemma-4-26B-A4B-it-MXFP4.gguf]
+quant: MXFP4
+size_gb: 14.0
+sha256: cdd9779e9d9dc5efaa238461b9b45459f225b5427e55226393370ec5fa0d8932
+# local: emma の SSD にある / gdrive: Google Drive にだけある
+location: local
+tags: []

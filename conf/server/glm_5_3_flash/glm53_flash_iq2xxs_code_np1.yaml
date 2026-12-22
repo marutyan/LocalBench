@@ -1,0 +1,33 @@
+# コーディングエージェント（コードベンチ・ManimBench）向けの1並列・文脈80K設定。
+# 最速かつ接続確認合格の glm53_flash_iq2xxs_unified_moefit_np4 から parallel 4 と kv-unified を外し1並列にした構成。
+defaults:
+  - /engine@engine: llamacpp_20261219
+
+id: glm53-flash-iq2xxs-code-np1
+name: GLM-5.3-Flash 非検閲IQ2_XXS・コード向け1並列・文脈80K
+status: candidate
+for_weights:
+  - glm-5.3-flash-abliterated-ud-iq2-xxs
+cuda_visible_devices: "0,1"
+args:
+  n-gpu-layers: 999
+  flash-attn: "on"
+  cache-reuse: 256
+  jinja: true
+  alias: local
+  fit: "off"
+  threads: 12
+  batch-size: 2048
+  ubatch-size: 512
+  load-mode: mmap
+  parallel: 1
+  ctx-size: 81920
+  cache-type-k: q8_0
+  cache-type-v: q8_0
+  split-mode: layer
+  tensor-split: "16,44"
+  moe-cache-fit: true
+provenance:
+  decided_on: "2026-12-20"
+  report: null
+  summary: "未検証（GPU で起動と接続確認をしていない）。元設定 glm53-flash-iq2xxs-unified-moefit-np4（4k decode 27.7 tok/s、CC・CX 両合格、実測 VRAM G0 15166 / G1 35638 MiB）から parallel 4→1・kv-unified 削除（ctx-size 81920・KV q8_0・tensor-split 16,44・moe-cache-fit は維持）。見積VRAM = 実測 + ΔKV(共有81920→単一81920: 0 MiB) + Δスロット(4→1: −156〜−356 MiB 想定、ただし moe-cache-fit が空きVRAMへMoEキャッシュを再配分しうるため上限は実測と同等) ≤ G0 15166 MiB（上限 16303 MiB、余裕 ≥1137 MiB）・G1 35638 MiB（上限 49152 MiB、余裕 ≥13514 MiB）、計 ≤50804 MiB。GPU0 余裕が約 1.1 GiB のため実機起動時に逼迫する場合は tensor-split 15,45 または KV q4_0 へ調整する。"

@@ -1,0 +1,11 @@
+# コードベンチの実行環境（Docker 上でエージェントと採点を動かす）。
+# LocalBench の依存には入れず、ハーネスと同じ仕組みで版を固定して隔離導入する。
+id: harbor
+name: Harbor
+homepage: https://github.com/harbor-framework/harbor
+install:
+  kind: pip
+  package: harbor
+  version: 0.30.0
+  bin: harbor
+  python: "3.12"

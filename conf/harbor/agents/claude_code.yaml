@@ -1,0 +1,18 @@
+# Claude Code を Harbor 経由でローカルの llama-server（Anthropic Messages API）へつなぐ設定。
+id: claude-code
+agent: claude-code
+model: anthropic/local
+# Anthropic Messages API はクライアントが /v1/messages を付けるので末尾を空にする
+base_url_suffix: ""
+api_format: anthropic_messages
+api_key_name: ANTHROPIC_AUTH_TOKEN
+kwargs:
+  version: "2.1.353"
+env:
+  ANTHROPIC_AUTH_TOKEN: sk-local
+  # 認識しないモデル ID（local）に対し、Claude Code が想定する文脈長を推論サーバの値にする
+  CLAUDE_CODE_MAX_CONTEXT_TOKENS: "{context_window}"
+  # 1回の応答の出力上限（Harbor の claude_code.py が Claude Code へ渡す変数）
+  CLAUDE_CODE_MAX_OUTPUT_TOKENS: "{max_output}"
+  # 自動更新・利用統計・エラー報告などの不要な通信を止める（Harbor も同じ値を設定する）
+  CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"

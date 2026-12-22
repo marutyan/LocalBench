@@ -1,0 +1,33 @@
+# localbench-tune により自動生成（role=unified）。
+defaults:
+- /engine@engine: llamacpp_20261219
+id: glm53-flash-iq2xxs-unified-moefit-np4
+name: GLM-5.3-Flash 非検閲IQ2_XXS・2GPU統合・moe-cache-fit・KV q8_0
+status: candidate
+for_weights:
+- glm-5.3-flash-abliterated-ud-iq2-xxs
+cuda_visible_devices: 0,1
+args:
+  n-gpu-layers: 999
+  flash-attn: 'on'
+  cache-reuse: 256
+  jinja: true
+  alias: local
+  fit: 'off'
+  threads: 12
+  batch-size: 2048
+  ubatch-size: 512
+  load-mode: mmap
+  parallel: 4
+  kv-unified: true
+  ctx-size: 81920
+  cache-type-k: q8_0
+  cache-type-v: q8_0
+  split-mode: layer
+  tensor-split: 16,44
+  moe-cache-fit: true
+provenance:
+  decided_on: '2026-12-20'
+  report: null
+  summary: 'スイープ glm_5_3_flash（role=unified）で上位選定。プローブ実測 decode 23.56 tok/s / prefill
+    145.81 tok/s / VRAM {''0'': 15166, ''1'': 35638} MiB。フル計測: 4k decode 27.7 / 32k 27.2 / c4 7.2 tok/s、Claude Code 261.2s・Codex 107.6s 両合格。'

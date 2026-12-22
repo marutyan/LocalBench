@@ -1,0 +1,66 @@
+# GLM-5.3-Flash 非検閲 UD-IQ2_XXS (101.8GB, 320B/18B MoE) の探索定義。
+weights: glm_5_3_flash_abliterated_ud_iq2_xxs
+engine: llamacpp_20261219
+probe:
+  input_tokens: [4096]
+  output_tokens: 128
+  concurrency: [1]
+  repeats: 1
+  warmup_requests: 1
+  request_timeout_s: 600
+base:
+  cuda_visible_devices: "0,1"
+  args:
+    n-gpu-layers: 999
+    flash-attn: "on"
+    cache-reuse: 256
+    jinja: true
+    alias: local
+    fit: "off"
+    threads: 12
+    batch-size: 2048
+    ubatch-size: 512
+    load-mode: mmap
+candidates:
+  - id: glm53-flash-iq2xxs-unified-moefit-np4
+    name: GLM-5.3-Flash 非検閲IQ2_XXS・2GPU統合・moe-cache-fit・KV q8_0
+    role: unified
+    vram_budget_mib: {"0": 15900, "1": 45200}
+    args:
+      parallel: 4
+      kv-unified: true
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      split-mode: layer
+      tensor-split: "16,44"
+      moe-cache-fit: true
+
+  - id: glm53-flash-iq2xxs-unified-ncmoe24-cache6g
+    name: GLM-5.3-Flash 非検閲IQ2_XXS・2GPU統合・MoE 24層CPU・Cache 6GB
+    role: unified
+    vram_budget_mib: {"0": 15900, "1": 45200}
+    args:
+      parallel: 4
+      kv-unified: true
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      split-mode: layer
+      tensor-split: "16,44"
+      n-cpu-moe: 24
+      moe-cache-mib: 6144
+
+  - id: glm53-flash-iq2xxs-b2-ncmoe36-cache4g
+    name: GLM-5.3-Flash 非検閲IQ2_XXS・2GPU(B2)・MoE 36層CPU・Cache 4GB
+    role: coding_b2
+    vram_budget_mib: {"0": 15900, "1": 29500}
+    args:
+      parallel: 1
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      split-mode: layer
+      tensor-split: "16,28"
+      n-cpu-moe: 36
+      moe-cache-mib: 4096

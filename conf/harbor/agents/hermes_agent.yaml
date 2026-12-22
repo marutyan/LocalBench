@@ -1,0 +1,16 @@
+# Hermes Agent を LocalBench 独自の Harbor エージェント実装経由でローカルの llama-server へつなぐ設定。
+id: hermes-agent
+agent: localbench.codebench.harbor_agents:HermesLocal
+model: openai/local
+base_url_suffix: "/v1"
+api_format: openai_chat_completions
+api_key_name: null
+kwargs:
+  # Hermes Agent v0.19.0（PyPI の 0.19.0）に当たる git tag。Harbor は install.sh に --branch で渡す。
+  # tag は commit 3ef6bbd201263d354fd83ec55b3c306ded2eb72a を指し、その pyproject.toml の version は 0.19.0
+  version: v2026.7.20
+  context_length: "{context_window}"
+env:
+  OPENAI_API_KEY: sk-local
+  # 1回の応答の出力上限（hermes の cli.py が config の model.max_tokens より優先して読む）
+  HERMES_MAX_TOKENS: "{max_output}"

@@ -1,0 +1,29 @@
+# 1回の実行を「どこで(host)・どの重みを(weights)・どの推論サーバ設定で(server)・何を測るか(bench)」の組で決める。
+# 推論サーバ設定は conf/server/<元モデル>/<手法>.yaml にあり、使うエンジン（llama.cpp のビルドなど）も含む。
+# 例: uv run localbench weights=gemma4_26b_a4b_it_mxfp4 server=gemma4_26b_a4b_it/llamacpp_mxfp4_np16 bench=speed
+defaults:
+  - host: emma
+  - weights: gemma4_26b_a4b_it_mxfp4
+  - server: gemma4_26b_a4b_it/llamacpp_mxfp4_np16
+  - bench: speed
+  - _self_
+
+# 重みファイルの場所は配置規則 <models_root>/<重み ID>/<files の先頭> から導く（分割ファイルは先頭を渡す）。
+# conf/weights/*.yaml は README の表生成で host 無しに単独で読まれるので、host を参照する補間はここに置く。
+# 元の場所のまま測るときは weights.path=<パス> で上書きする。
+weights:
+  path: ${host.models_root}/${weights.id}/${weights.files[0]}
+
+# 結果JSONの置き場（リポジトリにコミットする正本）
+results_dir: results
+
+# 計測中は本番サービスを止める。false にすると本番が動いたまま測る（参考値として記録される）
+pause_production: true
+
+hydra:
+  job:
+    chdir: false
+  run:
+    dir: outputs/${now:%Y-%m-%d}/${now:%H-%M-%S}
+  sweep:
+    dir: multirun/${now:%Y-%m-%d}/${now:%H-%M-%S}

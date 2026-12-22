@@ -1,0 +1,16 @@
+# pi を Harbor 経由でローカルの llama-server（Chat Completions API）へつなぐ設定。
+# カスタム URL 利用時は --api-format の明示と API キー環境変数が必須。
+id: pi
+agent: pi
+model: openai/local
+base_url_suffix: "/v1"
+api_format: openai_chat_completions
+api_key_name: null
+kwargs:
+  version: "1.10.0"
+  context_window: "{context_window}"
+  max_output_tokens: "{max_output}"
+env:
+  OPENAI_API_KEY: sk-local
+  # 起動時の版の確認を止める（PI_OFFLINE は fd・ripgrep の取得も止めて動作が変わるので使わない）
+  PI_SKIP_VERSION_CHECK: "1"

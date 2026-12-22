@@ -1,0 +1,12 @@
+# YASAKANI 専用形式（.yskn）の12GB 向け量子化。llama.cpp では読めず、YASAKANI エンジンでだけ使う。
+defaults:
+  - /base_model@base_model: qwen4_35b_a3b
+
+id: qwen4-35b-a3b-yasakani-compact-12gb
+hf_repo: yasakani-dev/Qwen4-35B-A3B-YASAKANI
+files: [qwen4-35b-a3b-speed-light-12gb-v2.yskn]
+quant: YASAKANI 12GB v2
+size_gb: 11.6
+sha256: null
+location: local
+tags: []

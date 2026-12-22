@@ -1,0 +1,21 @@
+# YASAKANI で Qwen4-35B-A3B（12GB 向け量子化）を動かす構成。JSON 制約時に CPU が律速になり不採用。
+defaults:
+  - /engine@engine: yasakani_v0_7_0
+
+id: qwen4-yasakani-compact-12gb
+name: YASAKANI compact-12gb・先読み(DFlash2)あり
+status: rejected
+for_weights: [qwen4-35b-a3b-yasakani-compact-12gb]
+cuda_visible_devices: "0"
+# yasakani serve の引数
+args:
+  max-ctx: 65536
+  draft: "on"
+  ple-mode: q4_pinned
+provenance:
+  decided_on: 2026-12-07
+  report: emma:/home/emma/PrivateDev/paperapp/evals/yasakani-20261207/report.md（未 commit）
+  summary: >-
+    制約なしの単発生成は 422.0 tok/s と速いが、json_schema 制約時は Python 側の文法マスク計算で CPU 97.9% となり
+    実効 76.6 tok/s。並列は 1 固定で、40件ベンチは 381.1秒（約13倍遅い）。accuracy-set-v1 は 429/460（critical 11）。
+    16GB 向けの balanced-16gb-v2 は RTX 5080 で OOM。

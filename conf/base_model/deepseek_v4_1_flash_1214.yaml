@@ -1,0 +1,19 @@
+# 量子化前の元モデルと、配布元が発表した公称ベンチ値。公称値は量子化前の値であり、ここでの実測値ではない。
+id: deepseek-v4.1-flash-1214
+name: DeepSeek-V4.1-Flash-1214
+hf_repo: deepseek-ai/DeepSeek-V4.1-Flash-1214
+# 総 763B（バックボーン 552B + Engram 196B）。活性は prefill 8B / decode 16B
+params_total_b: 763
+params_active_b: 16
+context_k: 1024
+license: mit
+published:
+  source: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+  checked_on: 2026-12-19
+  scores:
+    terminal_bench_4_1: 61.1
+    terminal_bench_science_0_1: 46.5
+    swe_sweep: 13.1
+  notes:
+    params_total_b: "バックボーン 552B + 条件付きメモリ Engram 196B を含む"
+    params_active_b: "decode 時は 16B（prefill 時は 8B）"

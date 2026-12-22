@@ -1,0 +1,15 @@
+# bash だけで動く最小のエージェント。SWE-bench の比較の基準として広く使われる。
+id: mini-swe-agent
+name: mini-SWE-agent
+homepage: https://github.com/SWE-agent/mini-swe-agent
+api: openai-chat
+connect: "YAML で model.model_kwargs.api_base を指定し、-c mini.yaml -c <その YAML> で重ねる（MSWEA_CONFIGURED=1 が必須）"
+install:
+  kind: pip
+  package: mini-swe-agent
+  version: 3.1.0
+  bin: mini
+# 対話画面なしで1課題を実行する方法は src/localbench/harness/adapters.py に実装してある
+headless_command: adapters
+status: connected
+notes: Qwen3.8-Flash-Next の公称値（SWE-bench Multilingual、DeepSWE）はこのハーネスでも測られている。

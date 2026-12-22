@@ -1,0 +1,43 @@
+# 計測を行うマシン。GPU・保存先・計測中に止める本番サービスを持つ。
+id: emma
+# 一軍の重みを置く増設SSD（WD Blue SN5100, PCIe Gen4 x4）
+models_root: /mnt/models
+# 二軍以降の重みを置く Google Drive の rclone リモート名。共有フォルダを root_folder_id でリモートの根にしてある
+gdrive_remote: gdrive
+# emma の rclone の実体（PATH に無い場合があるので場所を明示する）
+rclone_bin: ~/.local/bin/rclone
+gpus:
+  - {index: 0, name: RTX 5080, vram_gib: 16}
+  - {index: 1, name: Quadro RTX 8000, vram_gib: 48}
+# 計測中に止める systemd --user のサービス。この順に止め、逆順に戻す。
+# LLMを使うワーカーを先に止め、LLM本体を後に止めることで、処理途中の失敗を防ぐ。
+production_services:
+  - actions-runner-paperbot
+  - paperapp-worker
+  - paperapp-translation-worker
+  - gemma4-llm
+  - paperapp-plamo-translate
+# ベンチが止めずに残すことがある本番サービスと、その GPU（nvidia-smi の番号）。
+# 計測の前に、推論サーバ設定の GPU と重ならないかを確かめるのに使う
+production_service_gpus:
+  # paperapp の infra/systemd/paperapp-plamo-translate.service の CUDA_VISIBLE_DEVICES=1（Quadro RTX 8000）
+  paperapp-plamo-translate: ["1"]
+# ハーネスの導入先。dotfiles の管理対象（~/.claude、~/.codex、~/.gemini、~/.agents、~/.local/share/ai-harness）と重ならない場所にする
+harness_root: ~/.local/share/localbench/harnesses
+# npm のハーネスを動かす LocalBench 専用の Node.js（fnm や dotfiles 側の Node は使わない）
+node_version: 24.24.0
+# 計測を1つずつ順に動かすためのロックファイル。GPU と本番サービスの停止を、複数の担当で同時に使わないようにする
+lock_file: ~/.local/share/localbench/run.lock
+# Harbor 実行時に HOME と XDG_* を向ける隔離ディレクトリ（dotfiles や本物のホームを汚さない）
+harbor_home: ~/.local/share/localbench/harbor/home
+# Harbor のジョブ出力先（harbor_home の外に分け、結果の保存と整理を簡単にする）
+harbor_jobs_dir: ~/.local/share/localbench/harbor/jobs
+# 本計測の前に課題名を照合するため、digest で固定したデータセットの課題定義を取得しておく場所
+# （<ここ>/<名前>@sha256-<digest>/<名前>/<課題>/task.toml。harbor datasets download --export の形式）
+harbor_datasets_dir: ~/.local/share/localbench/harbor/datasets
+# Docker の認証設定（イメージ取得の認証だけ元の場所を使う）
+docker_config: /home/emma/.docker
+# 課題コンテナから llama-server へ届く Docker bridge のアドレス（0.0.0.0 は tailscale へ開くため使わない）
+docker_bridge_host: 172.17.0.1
+# コードベンチ実行時の llama-server の固定待ち受けポート（ufw の許可ルールと合わせる）
+code_server_port: 18181

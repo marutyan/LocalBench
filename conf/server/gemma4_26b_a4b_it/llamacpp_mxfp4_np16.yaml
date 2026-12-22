@@ -1,0 +1,25 @@
+# 本番の gemma4-llm.service（2026-12-19 時点）と同じ設定。paperapp の一括取り込みの速さを最優先して選んだ。
+defaults:
+  - /engine@engine: llamacpp_20261207
+
+id: gemma4-llamacpp-mxfp4-np16
+name: llama.cpp MXFP4・16並列・KV q4_0
+status: production
+for_weights: [gemma4-26b-a4b-it-mxfp4]
+cuda_visible_devices: "0"
+args:
+  n-gpu-layers: 999
+  flash-attn: "on"
+  parallel: 16
+  kv-unified: true
+  ctx-size: 81920
+  cache-type-k: q4_0
+  cache-type-v: q4_0
+  cache-reuse: 256
+  reasoning: "off"
+provenance:
+  decided_on: 2026-12-07
+  report: https://github.com/marutyan/paperapp/blob/main/evals/gemma4-opt-20261207/report.md
+  summary: >-
+    UD-IQ4_XS・8並列・KV q8_0 から移行。paperapp の40件ベンチが 28.1〜29.7秒 → 18.8〜19.9秒（約1.5倍）、
+    accuracy-set-v1 は 447/460（critical 4）。ワーカー側も同時実行16へ変更した。

@@ -1,0 +1,15 @@
+# Xylolabs 配布の非検閲 IQ2_XXS 量子化。emma の VRAM 64GB + RAM 124GB に収まる最大サイズ帯。
+defaults:
+  - /base_model@base_model: nemochonk_flash_422b_a24b
+
+id: nemochonk-flash-422b-a24b-uncensored-iq2-xxs
+hf_repo: Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored-GGUF
+files:
+  - NemoChonk-Flash-422B-A24B-Preview-Uncensored-IQ2_XXS-00001-of-00003.gguf
+  - NemoChonk-Flash-422B-A24B-Preview-Uncensored-IQ2_XXS-00002-of-00003.gguf
+  - NemoChonk-Flash-422B-A24B-Preview-Uncensored-IQ2_XXS-00003-of-00003.gguf
+quant: IQ2_XXS
+size_gb: 120.3
+sha256: deb6ce5b0173261c1c371e5676ba5c1e39bd4c1d4de7b916552f092184c6e272
+location: local
+tags: [非検閲]

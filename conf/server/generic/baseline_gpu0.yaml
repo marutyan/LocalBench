@@ -1,0 +1,22 @@
+# どの重みにも使える比較の基準。RTX 5080 1枚に全層を載せ、特別な高速化を使わない。
+defaults:
+  - /engine@engine: llamacpp_20261207
+
+id: baseline-gpu0
+name: 基準（5080 1枚、高速化なし）
+# production: 本番で使用中 / candidate: 候補 / retired: 以前の本番 / rejected: 試して不採用 / baseline: 比較の基準
+status: baseline
+# この設定を使ってよい重み。null ならどの重みにも使える
+for_weights: null
+cuda_visible_devices: "0"
+# llama-server の長いオプション名をキーにする。true はフラグだけ、null は指定しない
+args:
+  n-gpu-layers: 999
+  flash-attn: "on"
+  ctx-size: 36864
+  parallel: 4
+  kv-unified: true
+provenance:
+  decided_on: 2026-12-19
+  report: null
+  summary: LocalBench で比較の基準として置いた設定。

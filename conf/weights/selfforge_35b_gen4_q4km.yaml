@@ -1,0 +1,12 @@
+# Qwen4-35B-A3B ベースで実機コンパイル・テスト検証ループにより自己改善したコード特化版（gen4 Q4_K_M）。
+defaults:
+  - /base_model@base_model: qwen4_35b_a3b
+
+id: selfforge-35b-gen4-q4km
+hf_repo: joshuaswarren/SelfForge-35B
+files: [SelfForge-35B-gen4-Q4_K_M.gguf]
+quant: Q4_K_M
+size_gb: 36.1
+sha256: d373f5ea48a9b126d75f8678c3d3be25765f045920b59382a07f7facd152d059
+location: local
+tags: [自己改善コード]

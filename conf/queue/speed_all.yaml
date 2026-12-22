@@ -1,0 +1,13 @@
+# conf/server の status が candidate の推論サーバ設定を順に速度計測する計画の例。
+# すでに results/speed/ に status=ok の記録がある項目は飛ばし、未計測の項目だけを実行する。
+# 実行例（emma で）: uv run localbench-queue run conf/queue/speed_all.yaml
+description: 候補（candidate）設定の速度計測の例
+
+items:
+  - kind: speed
+    weights: gemma4_26b_a4b_it_mxfp4
+    server: gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1
+
+  - kind: speed
+    weights: gemma4_26b_a4b_it_ud_iq4_xs
+    server: gemma4_26b_a4b_it/llamacpp_iq4xs_np8_q4_mtp2

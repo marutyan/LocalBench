@@ -1,0 +1,14 @@
+# AtomicChat 配布の非検閲 MXFP4_MOE 量子化。Mistral 原版と同じ packed MXFP4 エキスパート構造を維持。
+defaults:
+  - /base_model@base_model: nemochonk_nano_95b_a7b
+
+id: nemochonk-nano-95b-a7b-uncensored-mxfp4-moe
+hf_repo: AtomicChat/NemoChonk-Nano-95B-A7B-Uncensored-GGUF
+files:
+  - NemoChonk-Nano-95B-A7B-Preview-Uncensored-MXFP4_MOE-00001-of-00002.gguf
+  - NemoChonk-Nano-95B-A7B-Preview-Uncensored-MXFP4_MOE-00002-of-00002.gguf
+quant: MXFP4_MOE
+size_gb: 53.4
+sha256: 441b004ff6e5328db1e96e561967085d06043338391ebaa0b91dd22cef79e1ac
+location: local
+tags: [非検閲]

@@ -1,0 +1,17 @@
+# 量子化前の元モデルと、配布元が発表した公称ベンチ値。公称値は量子化前の値であり、ここでの実測値ではない。
+id: nemochonk-nano-95b-a7b
+name: Mistral 5 Nano (NemoChonk-Nano-95B-A7B)
+hf_repo: mistralai/NemoChonk-Nano-95B-A7B-Preview
+params_total_b: 95.2
+params_active_b: 6.7
+context_k: 1024
+license: mistral-5-ecosystem-open-weight-license
+published:
+  source: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+  checked_on: 2026-12-19
+  scores:
+    terminal_bench_4_1: 32.8
+    terminal_bench_science_0_1: 18.1
+    hle_diamond: 24.6
+  notes:
+    scores: "モデルカードの reasoning effort = Max の値（Artificial Analysis 評価表）。Mistral Vibe 評価の Terminal-Bench 4.1 は 25.8"

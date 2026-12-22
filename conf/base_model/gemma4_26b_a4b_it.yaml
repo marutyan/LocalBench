@@ -1,0 +1,22 @@
+# 量子化前の元モデルと、配布元が発表した公称ベンチ値。公称値は元モデル(BF16)の値であり、量子化した重みの実測値ではない。
+id: gemma4-26b-a4b-it
+name: Gemma 4 26B-A4B-it
+hf_repo: google/gemma-4-26B-A4B-it
+params_total_b: 25.2
+params_active_b: 3.8
+context_k: 256
+license: apache-2.0
+published:
+  source: https://huggingface.co/google/gemma-4-26B-A4B-it
+  checked_on: 2026-12-19
+  # 値は %（Codeforces は ELO）。カードは行ごとの thinking 設定を明記していない
+  scores:
+    livecodebench_v6: 77.1
+    gpqa_diamond: 82.3
+    hle: 8.7
+    mmlu_pro: 82.6
+    aime_2026: 88.3
+    tau2: 68.2
+    codeforces_elo: 1718
+  notes:
+    hle: "HLE no tools の値"

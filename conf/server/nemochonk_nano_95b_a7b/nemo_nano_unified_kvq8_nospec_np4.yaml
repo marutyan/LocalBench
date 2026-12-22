@@ -1,0 +1,31 @@
+# localbench-tune により自動生成（role=unified）。
+defaults:
+- /engine@engine: llamacpp_20261219
+id: nemo-nano-unified-kvq8-nospec-np4
+name: Mistral 5 Nano 非検閲MXFP4・2GPU統合・4並列・KV q8_0・投機なし
+status: candidate
+for_weights:
+- nemochonk-nano-95b-a7b-uncensored-mxfp4-moe
+cuda_visible_devices: 0,1
+args:
+  n-gpu-layers: 999
+  flash-attn: 'on'
+  cache-reuse: 256
+  jinja: true
+  alias: local
+  fit: 'off'
+  threads: 12
+  batch-size: 2048
+  ubatch-size: 512
+  parallel: 4
+  kv-unified: true
+  ctx-size: 81920
+  cache-type-k: q8_0
+  cache-type-v: q8_0
+  split-mode: layer
+  tensor-split: 16,44
+provenance:
+  decided_on: '2026-12-20'
+  report: null
+  summary: 'スイープ nemochonk_nano_95b（role=unified）で上位選定。プローブ実測 decode 67.37 tok/s /
+    prefill 1441.38 tok/s / VRAM {''0'': 13540, ''1'': 38932} MiB。フル計測: 4k decode 67.3 / 32k 59.7 / c4 55.0 tok/s。ハーネス不合格（Codex は内蔵 Jinja テンプレートが非対応ロールで invalid_request_error、Claude Code はツール呼び出しを本文 JSON 出力し編集未完了）。'

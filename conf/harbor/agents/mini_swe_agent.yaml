@@ -1,0 +1,19 @@
+# mini-SWE-agent を Harbor 経由でローカルの llama-server（Chat Completions API）へつなぐ設定。
+id: mini-swe-agent
+agent: mini-swe-agent
+model: openai/local
+base_url_suffix: "/v1"
+api_format: openai_chat_completions
+api_key_name: OPENAI_API_KEY
+kwargs:
+  version: "3.1.0"
+  # 1回の応答の出力上限（Harbor が model.model_kwargs.max_tokens へ渡す）
+  max_tokens: "{max_output}"
+  # 既定の mini.yaml に重ねる設定。推論サーバの文脈長を model.context_window に渡す
+  config:
+    model:
+      context_window: "{context_window}"
+env:
+  OPENAI_API_KEY: sk-local
+  # LiteLLM が起動時に費用表をネットから取りに行かないようにする
+  LITELLM_LOCAL_MODEL_COST_MAP: "True"

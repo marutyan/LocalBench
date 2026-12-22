@@ -1,0 +1,20 @@
+# PolyStrata で専門家(expert)の一部を CPU に置く構成。JSON の文法制約が無く、並列でクラッシュしたため不採用。
+defaults:
+  - /engine@engine: polystrata
+
+id: gemma4-polystrata-iq4xs
+name: PolyStrata UD-IQ4_XS・MTP・KV int8
+status: rejected
+for_weights: [gemma4-26b-a4b-it-ud-iq4_xs]
+cuda_visible_devices: "0"
+# PolyStrata の設定は emma の paperapp/evals/gemma4-opt-20261207/strata-gemma4-iq4xs.json にある
+args:
+  config: /home/emma/PrivateDev/paperapp/evals/gemma4-opt-20261207/strata-gemma4-iq4xs.json
+  kv: int8
+  batch: 8
+provenance:
+  decided_on: 2026-12-07
+  report: https://github.com/marutyan/paperapp/blob/main/evals/gemma4-opt-20261207/report.md
+  summary: >-
+    単発は 70.8秒・142.9 tok/s・38/40 成功（文法制約が無く JSON が崩れる）。同時実行4では
+    rms_norm: invalid argument でクラッシュを繰り返し完走できなかった。

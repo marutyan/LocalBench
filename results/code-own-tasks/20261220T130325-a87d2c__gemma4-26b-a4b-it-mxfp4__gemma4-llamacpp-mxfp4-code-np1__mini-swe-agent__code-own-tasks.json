@@ -1,0 +1,592 @@
+{
+  "run_id": "20261220T130325-a87d2c__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-own-tasks",
+  "created_at": "2026-12-20T15:25:28+09:00",
+  "status": "ok",
+  "weights_id": "gemma4-26b-a4b-it-mxfp4",
+  "base_model_id": "gemma4-26b-a4b-it",
+  "engine_id": "llamacpp-20261207",
+  "server_id": "gemma4-llamacpp-mxfp4-code-np1",
+  "bench_id": "code-own-tasks",
+  "host_id": "emma",
+  "production_paused": true,
+  "environment": {
+    "engine_commit": "8e821c729",
+    "localbench_commit": "0bc788f",
+    "harbor_version": "0.30.0",
+    "dataset_ref": "~/.local/share/localbench/own-tasks",
+    "trial": false,
+    "limit": null,
+    "started_at": "2026-12-20T13:03:25+09:00"
+  },
+  "engine_stats": {},
+  "metrics": {
+    "pass_rate": 0.75,
+    "passed": 15,
+    "total": 20,
+    "invalid": 1,
+    "errors": 0,
+    "timeouts": 2,
+    "time_per_task_min": 6.022371129166667,
+    "time_missing": 0,
+    "tool_calls": 863,
+    "tool_errors": null,
+    "tool_results_missing": 0,
+    "tool_error_rate": null,
+    "tool_error_rule": "unsupported",
+    "tool_trajectory_missing": 0,
+    "input_tokens": {
+      "total": 28937293,
+      "per_task": 1446864.65,
+      "missing": 0
+    },
+    "output_tokens": {
+      "total": 805259,
+      "per_task": 40262.95,
+      "missing": 0
+    },
+    "cache_tokens": {
+      "total": 26848571,
+      "per_task": 1342428.55,
+      "missing": 0
+    },
+    "per_task": [
+      {
+        "task_name": "localbench/own-paperapp-01",
+        "trial_name": "own-paperapp-01__6XEg3aE",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 68.666959,
+        "exception_type": null,
+        "tool_calls": 15,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-02",
+        "trial_name": "own-paperapp-02__AVPTZ36",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 111.570391,
+        "exception_type": null,
+        "tool_calls": 19,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-03",
+        "trial_name": "own-paperapp-03__2RbKP7t",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 124.294936,
+        "exception_type": null,
+        "tool_calls": 19,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-04",
+        "trial_name": "own-paperapp-04__PDHactG",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 1188.942292,
+        "exception_type": null,
+        "tool_calls": 117,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-05",
+        "trial_name": "own-paperapp-05__yeQVrtq",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 127.253832,
+        "exception_type": null,
+        "tool_calls": 19,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-06",
+        "trial_name": "own-paperapp-06__PKHBmne",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 1558.542444,
+        "exception_type": null,
+        "tool_calls": 123,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-07",
+        "trial_name": "own-paperapp-07__Xe7eBNA",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 1800.004613,
+        "exception_type": "AgentTimeoutError",
+        "tool_calls": 145,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-08",
+        "trial_name": "own-paperapp-08__fxaMcwi",
+        "reward": null,
+        "reward_valid": false,
+        "passed": false,
+        "duration_s": 265.083091,
+        "exception_type": "VerifierTimeoutError",
+        "tool_calls": 38,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-09",
+        "trial_name": "own-paperapp-09__LiyAaMr",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 584.56002,
+        "exception_type": null,
+        "tool_calls": 118,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-10",
+        "trial_name": "own-paperapp-10__XmseKVX",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 74.672312,
+        "exception_type": null,
+        "tool_calls": 22,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-01",
+        "trial_name": "own-paperbot-01__H7Ewuv6",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 180.161373,
+        "exception_type": null,
+        "tool_calls": 20,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-02",
+        "trial_name": "own-paperbot-02__3jihKi8",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 123.413993,
+        "exception_type": null,
+        "tool_calls": 13,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-03",
+        "trial_name": "own-paperbot-03__Zxsr4KR",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 86.034557,
+        "exception_type": null,
+        "tool_calls": 20,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-04",
+        "trial_name": "own-paperbot-04__aphndTe",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 237.324631,
+        "exception_type": null,
+        "tool_calls": 30,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-05",
+        "trial_name": "own-paperbot-05__rdEcJ8V",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 103.731673,
+        "exception_type": null,
+        "tool_calls": 26,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-06",
+        "trial_name": "own-paperbot-06__Asi5vSi",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 113.642143,
+        "exception_type": null,
+        "tool_calls": 15,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-07",
+        "trial_name": "own-paperbot-07__PDVfyhj",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 120.172628,
+        "exception_type": null,
+        "tool_calls": 27,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-08",
+        "trial_name": "own-paperbot-08__dPiEB3A",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 126.123766,
+        "exception_type": null,
+        "tool_calls": 17,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-09",
+        "trial_name": "own-paperbot-09__JJczdWa",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 191.840247,
+        "exception_type": null,
+        "tool_calls": 43,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-10",
+        "trial_name": "own-paperbot-10__fv7A5sg",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 40.809454,
+        "exception_type": null,
+        "tool_calls": 17,
+        "tool_errors": null
+      }
+    ],
+    "job_name": "20261220T130325-a87d2c__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-own-tasks",
+    "harbor_version": "0.30.0",
+    "job_finished": true,
+    "job_task_limit": null
+  },
+  "config": {
+    "host": {
+      "id": "emma",
+      "models_root": "/mnt/models",
+      "gdrive_remote": "gdrive",
+      "rclone_bin": "~/.local/bin/rclone",
+      "gpus": [
+        {
+          "index": 0,
+          "name": "RTX 5080",
+          "vram_gib": 16
+        },
+        {
+          "index": 1,
+          "name": "Quadro RTX 8000",
+          "vram_gib": 48
+        }
+      ],
+      "production_services": [
+        "actions-runner-paperbot",
+        "paperapp-worker",
+        "paperapp-translation-worker",
+        "gemma4-llm",
+        "paperapp-plamo-translate"
+      ],
+      "production_service_gpus": {
+        "paperapp-plamo-translate": [
+          "1"
+        ]
+      },
+      "harness_root": "~/.local/share/localbench/harnesses",
+      "node_version": "24.24.0",
+      "lock_file": "~/.local/share/localbench/run.lock",
+      "harbor_home": "~/.local/share/localbench/harbor/home",
+      "harbor_jobs_dir": "~/.local/share/localbench/harbor/jobs",
+      "harbor_datasets_dir": "~/.local/share/localbench/harbor/datasets",
+      "docker_config": "/home/emma/.docker",
+      "docker_bridge_host": "172.17.0.1",
+      "code_server_port": 18181
+    },
+    "weights": {
+      "base_model": {
+        "id": "gemma4-26b-a4b-it",
+        "name": "Gemma 4 26B-A4B-it",
+        "hf_repo": "google/gemma-4-26B-A4B-it",
+        "params_total_b": 25.2,
+        "params_active_b": 3.8,
+        "context_k": 256,
+        "license": "apache-2.0",
+        "published": {
+          "source": "https://huggingface.co/google/gemma-4-26B-A4B-it",
+          "checked_on": "2026-12-19",
+          "scores": {
+            "livecodebench_v6": 77.1,
+            "gpqa_diamond": 82.3,
+            "hle": 8.7,
+            "mmlu_pro": 82.6,
+            "aime_2026": 88.3,
+            "tau2": 68.2,
+            "codeforces_elo": 1718
+          },
+          "notes": {
+            "hle": "HLE no tools の値"
+          }
+        }
+      },
+      "id": "gemma4-26b-a4b-it-mxfp4",
+      "hf_repo": null,
+      "files": [
+        "gemma-4-26B-A4B-it-MXFP4.gguf"
+      ],
+      "quant": "MXFP4",
+      "size_gb": 14.0,
+      "sha256": "cdd9779e9d9dc5efaa238461b9b45459f225b5427e55226393370ec5fa0d8932",
+      "location": "local",
+      "tags": [],
+      "path": "/mnt/models/gemma4-26b-a4b-it-mxfp4/gemma-4-26B-A4B-it-MXFP4.gguf"
+    },
+    "server": {
+      "engine": {
+        "id": "llamacpp-20261207",
+        "kind": "llamacpp",
+        "binary": "/home/emma/PrivateDev/llamacpp-20261207/build/bin/llama-server",
+        "source_dir": "/home/emma/PrivateDev/llamacpp-20261207",
+        "env": {
+          "LD_LIBRARY_PATH": "/home/emma/PrivateDev/cuda-13.0/lib64"
+        },
+        "host": "127.0.0.1",
+        "port": 0,
+        "startup_timeout_s": 600
+      },
+      "id": "gemma4-llamacpp-mxfp4-code-np1",
+      "name": "llama.cpp MXFP4・コード向け1並列・文脈80K",
+      "status": "candidate",
+      "for_weights": [
+        "gemma4-26b-a4b-it-mxfp4"
+      ],
+      "cuda_visible_devices": "0",
+      "args": {
+        "n-gpu-layers": 999,
+        "flash-attn": "on",
+        "parallel": 1,
+        "ctx-size": 81920,
+        "cache-type-k": "q4_0",
+        "cache-type-v": "q4_0",
+        "cache-reuse": 256,
+        "alias": "local"
+      },
+      "provenance": {
+        "decided_on": "2026-12-19",
+        "report": null,
+        "summary": "ハーネスの接続確認のために置いた初期設定。最適化はしていない。"
+      }
+    },
+    "bench": {
+      "id": "code-own-tasks",
+      "kind": "code",
+      "suite": "own-tasks",
+      "harbor_path": "~/.local/share/localbench/own-tasks",
+      "n_tasks": 20,
+      "task_ids": [
+        "own-paperapp-01",
+        "own-paperapp-02",
+        "own-paperapp-03",
+        "own-paperapp-04",
+        "own-paperapp-05",
+        "own-paperapp-06",
+        "own-paperapp-07",
+        "own-paperapp-08",
+        "own-paperapp-09",
+        "own-paperapp-10",
+        "own-paperbot-01",
+        "own-paperbot-02",
+        "own-paperbot-03",
+        "own-paperbot-04",
+        "own-paperbot-05",
+        "own-paperbot-06",
+        "own-paperbot-07",
+        "own-paperbot-08",
+        "own-paperbot-09",
+        "own-paperbot-10"
+      ],
+      "agent_timeout_multiplier": 1.0
+    },
+    "results_dir": "results",
+    "pause_production": true,
+    "job_dir": "/home/emma/.local/share/localbench/harbor/jobs/20261220T130325-a87d2c__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-own-tasks",
+    "harbor_config": {
+      "schema_version": 2,
+      "job_name": "20261220T130325-a87d2c__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-own-tasks",
+      "jobs_dir": "/home/emma/.local/share/localbench/harbor/jobs",
+      "n_samples": 1,
+      "install_only": false,
+      "skip_credential_checks": false,
+      "atif_versions": null,
+      "atif_allow_major_conversion": false,
+      "timeout_multiplier": 1.0,
+      "agent_timeout_multiplier": 1.0,
+      "verifier_timeout_multiplier": null,
+      "agent_setup_timeout_multiplier": null,
+      "environment_build_timeout_multiplier": null,
+      "debug": false,
+      "n_concurrent_trials": 1,
+      "quiet": false,
+      "retry": {
+        "max_retries": 0,
+        "include_exceptions": null,
+        "exclude_exceptions": [
+          "APIResponseValidationError",
+          "AgentAuthenticationError",
+          "AgentSafetyRefusalError",
+          "AgentTimeoutError",
+          "AgentVersionTooOldError",
+          "ApiProviderResourceNotFoundError",
+          "AuthenticationError",
+          "BadRequestError",
+          "BudgetExceededError",
+          "CancelledError",
+          "ContentPolicyViolationError",
+          "ContextLengthExceededError",
+          "ContextWindowExceededError",
+          "DspyImportError",
+          "MissingExtraError",
+          "ModelNotFoundError",
+          "NonZeroAgentExitCodeError",
+          "NotFoundError",
+          "OutputLengthExceededError",
+          "OutputTokenExceededError",
+          "PermissionDeniedError",
+          "RegradeError",
+          "RewardFileEmptyError",
+          "RewardFileNotFoundError",
+          "ServiceOperationsUnsupportedError",
+          "UnprocessableEntityError",
+          "UnsupportedModelParametersError",
+          "UnsupportedParamsError",
+          "VercelScopeError",
+          "VerifierOutputParseError",
+          "VerifierTimeoutError"
+        ],
+        "wait_multiplier": 1.0,
+        "min_wait_sec": 1.0,
+        "max_wait_sec": 60.0
+      },
+      "override_error_policy": {},
+      "environment": {
+        "type": "docker",
+        "import_path": null,
+        "force_build": false,
+        "delete": true,
+        "stream": false,
+        "record": false,
+        "cpu_enforcement_policy": "auto",
+        "memory_enforcement_policy": "auto",
+        "override_cpus": null,
+        "override_memory_mb": null,
+        "override_storage_mb": null,
+        "override_gpus": null,
+        "override_tpu": null,
+        "mounts": null,
+        "extra_docker_compose": [
+          "/home/emma/PrivateDev/LocalBench/conf/harbor/hostgw.yaml"
+        ],
+        "kwargs": {},
+        "extra_allowed_hosts": []
+      },
+      "verifier": {
+        "override_timeout_sec": null,
+        "max_timeout_sec": null,
+        "disable": false
+      },
+      "metrics": [],
+      "agents": [
+        {
+          "name": "mini-swe-agent",
+          "import_path": null,
+          "model_name": "openai/local",
+          "base_url": "http://host.docker.internal:18181/v1",
+          "model_api_key_name": "OPENAI_API_KEY",
+          "model_api_format": "openai_chat_completions",
+          "skip_model_parsing": false,
+          "n_concurrent": null,
+          "concurrency_group": null,
+          "skills": [],
+          "override_timeout_sec": null,
+          "override_setup_timeout_sec": null,
+          "max_timeout_sec": null,
+          "resume_trajectory": false,
+          "load_trajectory": null,
+          "extra_allowed_hosts": [],
+          "kwargs": {
+            "version": "3.1.0",
+            "max_tokens": 8192,
+            "config": {
+              "model": {
+                "context_window": 81920
+              }
+            }
+          },
+          "env": {
+            "OPENAI_API_KEY": "****",
+            "LITELLM_LOCAL_MODEL_COST_MAP": "True"
+          },
+          "mcp_servers": []
+        }
+      ],
+      "user_agent": null,
+      "datasets": [
+        {
+          "path": "/home/emma/.local/share/localbench/own-tasks",
+          "name": null,
+          "version": null,
+          "ref": null,
+          "registry_url": null,
+          "registry_path": null,
+          "repo": null,
+          "overwrite": false,
+          "download_dir": null,
+          "task_names": [
+            "own-paperapp-01",
+            "own-paperapp-02",
+            "own-paperapp-03",
+            "own-paperapp-04",
+            "own-paperapp-05",
+            "own-paperapp-06",
+            "own-paperapp-07",
+            "own-paperapp-08",
+            "own-paperapp-09",
+            "own-paperapp-10",
+            "own-paperbot-01",
+            "own-paperbot-02",
+            "own-paperbot-03",
+            "own-paperbot-04",
+            "own-paperbot-05",
+            "own-paperbot-06",
+            "own-paperbot-07",
+            "own-paperbot-08",
+            "own-paperbot-09",
+            "own-paperbot-10"
+          ],
+          "exclude_task_names": null,
+          "n_tasks": null
+        }
+      ],
+      "tasks": [],
+      "artifacts": [],
+      "extra_instruction_paths": [],
+      "extra_instructions": [],
+      "source_jobs": []
+    }
+  },
+  "error": null,
+  "harness_id": "mini-swe-agent"
+}

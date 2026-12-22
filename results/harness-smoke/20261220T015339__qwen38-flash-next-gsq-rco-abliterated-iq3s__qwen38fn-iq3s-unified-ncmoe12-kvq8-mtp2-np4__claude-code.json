@@ -1,0 +1,244 @@
+{
+  "run_id": "20261220T015339__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-unified-ncmoe12-kvq8-mtp2-np4__claude-code",
+  "created_at": "2026-12-20T01:53:39+09:00",
+  "status": "ok",
+  "weights_id": "qwen38-flash-next-gsq-rco-abliterated-iq3s",
+  "base_model_id": "qwen38-flash-next",
+  "engine_id": "llamacpp-20261219",
+  "server_id": "qwen38fn-iq3s-unified-ncmoe12-kvq8-mtp2-np4",
+  "bench_id": "harness-smoke",
+  "host_id": "emma",
+  "production_paused": true,
+  "environment": {
+    "engine_commit": "075e6c7",
+    "localbench_commit": "489f59f",
+    "harness_version": "2.1.353"
+  },
+  "engine_stats": {
+    "command": [
+      "/home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server",
+      "--model",
+      "/mnt/models/qwen38-flash-next-gsq-rco-abliterated-iq3s/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-00001-of-00002.gguf",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "46627",
+      "--no-webui",
+      "--n-gpu-layers",
+      "999",
+      "--flash-attn",
+      "on",
+      "--cache-reuse",
+      "256",
+      "--jinja",
+      "--alias",
+      "local",
+      "--fit",
+      "off",
+      "--threads",
+      "12",
+      "--batch-size",
+      "2048",
+      "--ubatch-size",
+      "1024",
+      "--parallel",
+      "4",
+      "--kv-unified",
+      "--ctx-size",
+      "81920",
+      "--cache-type-k",
+      "q8_0",
+      "--cache-type-v",
+      "q8_0",
+      "--split-mode",
+      "layer",
+      "--tensor-split",
+      "16,44",
+      "--n-cpu-moe",
+      "12",
+      "--moe-cache-mib",
+      "4096",
+      "--spec-type",
+      "draft-mtp",
+      "--model-draft",
+      "/mnt/models/qwen38-flash-next-gsq-rco-abliterated-iq3s/mtp-Qwen3.8-Flash-Next-Q8_0.gguf",
+      "--spec-draft-n-max",
+      "2",
+      "--n-gpu-layers-draft",
+      "999"
+    ],
+    "load_s": 22.51,
+    "gpu_memory_used_mib_after_load": {
+      "0": 8614,
+      "1": 44762
+    },
+    "peak_rss_mib": 52972
+  },
+  "metrics": {
+    "status": "ok",
+    "passed": 0,
+    "total": 1,
+    "pass_rate": 0.0,
+    "reason": "テストが失敗した: Traceback (most recent call last):\n  File \"/home/emma/.local/share/localbench/harnesses/_runs/20261220T015339/claude-code/work/test_calc.py\", line 3, in <module>\n    assert add(2, 3) == 5\n           ^^^^^^^^^^^^^^\nAssertionError",
+    "exit_code": 1,
+    "duration_s": 182.8,
+    "run_dir": "/home/emma/.local/share/localbench/harnesses/_runs/20261220T015339/claude-code"
+  },
+  "config": {
+    "host": {
+      "id": "emma",
+      "models_root": "/mnt/models",
+      "gdrive_remote": "gdrive",
+      "rclone_bin": "~/.local/bin/rclone",
+      "gpus": [
+        {
+          "index": 0,
+          "name": "RTX 5080",
+          "vram_gib": 16
+        },
+        {
+          "index": 1,
+          "name": "Quadro RTX 8000",
+          "vram_gib": 48
+        }
+      ],
+      "production_services": [
+        "actions-runner-paperbot",
+        "paperapp-worker",
+        "paperapp-translation-worker",
+        "gemma4-llm",
+        "paperapp-plamo-translate"
+      ],
+      "production_service_gpus": {
+        "paperapp-plamo-translate": [
+          "1"
+        ]
+      },
+      "harness_root": "~/.local/share/localbench/harnesses",
+      "node_version": "24.24.0",
+      "lock_file": "~/.local/share/localbench/run.lock",
+      "harbor_home": "~/.local/share/localbench/harbor/home",
+      "harbor_jobs_dir": "~/.local/share/localbench/harbor/jobs",
+      "docker_config": "/home/emma/.docker",
+      "docker_bridge_host": "172.17.0.1",
+      "code_server_port": 18181
+    },
+    "weights": {
+      "base_model": {
+        "id": "qwen38-flash-next",
+        "name": "Qwen3.8-Flash-Next",
+        "hf_repo": "Qwen/Qwen3.8-Flash-Next",
+        "params_total_b": 125,
+        "params_active_b": 6,
+        "context_k": 256,
+        "license": "qwen-community-1.0",
+        "published": {
+          "source": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next",
+          "checked_on": "2026-12-19",
+          "scores": {
+            "livecodebench_v6": 91.9,
+            "gpqa_diamond": 91.7,
+            "hle": 35.9,
+            "swe_bench_pro": 62.5,
+            "swe_bench_multilingual": 81.0,
+            "deepswe_1_1": 58.7,
+            "ifbench": 81.3,
+            "toolathlon_verified": 73.5
+          },
+          "notes": {
+            "hle": "GPT-4o で採点。ツールの有無はカードに記載なし",
+            "swe_bench_pro": "Claude Code ハーネス",
+            "swe_bench_multilingual": "mini-SWE-agent ハーネス",
+            "deepswe_1_1": "Claude Code と mini-SWE-agent の高い方"
+          }
+        }
+      },
+      "id": "qwen38-flash-next-gsq-rco-abliterated-iq3s",
+      "hf_repo": "SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF",
+      "files": [
+        "Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-00001-of-00002.gguf",
+        "Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-00002-of-00002.gguf"
+      ],
+      "quant": "GSQ-RCO-IQ3_S",
+      "size_gb": 83.9,
+      "sha256": "40f369eca301ec6ea318dbb671b3132c26a2f0b89aa5458a7051b33215ee296c",
+      "location": "local",
+      "tags": [
+        "非検閲"
+      ],
+      "path": "/mnt/models/qwen38-flash-next-gsq-rco-abliterated-iq3s/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-00001-of-00002.gguf"
+    },
+    "server": {
+      "engine": {
+        "id": "llamacpp-20261219",
+        "kind": "llamacpp",
+        "binary": "/home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server",
+        "source_dir": "/home/emma/PrivateDev/llamacpp-20261219",
+        "env": {
+          "LD_LIBRARY_PATH": "/home/emma/PrivateDev/cuda-13.0/lib64"
+        },
+        "host": "127.0.0.1",
+        "port": 0,
+        "startup_timeout_s": 600
+      },
+      "id": "qwen38fn-iq3s-unified-ncmoe12-kvq8-mtp2-np4",
+      "name": "Qwen3.8FN 非検閲IQ3_S・2GPU統合・MoE 12層CPU・4並列・KV q8_0・MTP",
+      "status": "candidate",
+      "for_weights": [
+        "qwen38-flash-next-gsq-rco-abliterated-iq3s"
+      ],
+      "cuda_visible_devices": "0,1",
+      "args": {
+        "n-gpu-layers": 999,
+        "flash-attn": "on",
+        "cache-reuse": 256,
+        "jinja": true,
+        "alias": "local",
+        "fit": "off",
+        "threads": 12,
+        "batch-size": 2048,
+        "ubatch-size": 1024,
+        "parallel": 4,
+        "kv-unified": true,
+        "ctx-size": 81920,
+        "cache-type-k": "q8_0",
+        "cache-type-v": "q8_0",
+        "split-mode": "layer",
+        "tensor-split": "16,44",
+        "n-cpu-moe": 12,
+        "moe-cache-mib": 4096,
+        "spec-type": "draft-mtp",
+        "model-draft": "/mnt/models/qwen38-flash-next-gsq-rco-abliterated-iq3s/mtp-Qwen3.8-Flash-Next-Q8_0.gguf",
+        "spec-draft-n-max": 2,
+        "n-gpu-layers-draft": 999
+      },
+      "provenance": {
+        "decided_on": "2026-12-20",
+        "report": null,
+        "summary": "スイープ qwen38_flash_next_iq3s（role=unified）で上位選定。プローブ実測 decode 80.31 tok/s / prefill 976.5 tok/s / VRAM {'0': 8614, '1': 44762} MiB。"
+      }
+    },
+    "bench": {
+      "id": "speed",
+      "kind": "speed",
+      "input_tokens": [
+        512,
+        4096,
+        16384,
+        32768
+      ],
+      "output_tokens": 256,
+      "concurrency": [
+        1,
+        4
+      ],
+      "repeats": 3,
+      "warmup_requests": 1,
+      "request_timeout_s": 900
+    },
+    "results_dir": "results",
+    "pause_production": true
+  },
+  "error": null,
+  "harness_id": "claude-code"
+}

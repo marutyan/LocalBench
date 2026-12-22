@@ -1,0 +1,781 @@
+{
+  "run_id": "20261220T031813__nemochonk-nano-95b-a7b-uncensored-mxfp4-moe__nemo-nano-unified-kvq8-nospec-np4",
+  "created_at": "2026-12-20T03:18:13+09:00",
+  "status": "ok",
+  "weights_id": "nemochonk-nano-95b-a7b-uncensored-mxfp4-moe",
+  "base_model_id": "nemochonk-nano-95b-a7b",
+  "engine_id": "llamacpp-20261219",
+  "server_id": "nemo-nano-unified-kvq8-nospec-np4",
+  "bench_id": "speed",
+  "host_id": "emma",
+  "production_paused": true,
+  "environment": {
+    "gpus": [
+      {
+        "index": "0",
+        "name": "NVIDIA GeForce RTX 5080",
+        "uuid": "GPU-06d7ae1f-d3f8-b680-5d70-e532487fe7e7",
+        "driver": "580.178.04",
+        "memory_total_mib": "16303"
+      },
+      {
+        "index": "1",
+        "name": "Quadro RTX 8000",
+        "uuid": "GPU-e686a8ea-24dc-4cd0-e506-d9a6cd7c02d3",
+        "driver": "580.178.04",
+        "memory_total_mib": "49152"
+      }
+    ],
+    "engine_commit": "075e6c7",
+    "localbench_commit": "22e2178-dirty",
+    "kept_services": []
+  },
+  "engine_stats": {
+    "command": [
+      "/home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server",
+      "--model",
+      "/mnt/models/nemochonk-nano-95b-a7b-uncensored-mxfp4-moe/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MXFP4_MOE-00001-of-00002.gguf",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "35089",
+      "--no-webui",
+      "--n-gpu-layers",
+      "999",
+      "--flash-attn",
+      "on",
+      "--cache-reuse",
+      "256",
+      "--jinja",
+      "--alias",
+      "local",
+      "--fit",
+      "off",
+      "--threads",
+      "12",
+      "--batch-size",
+      "2048",
+      "--ubatch-size",
+      "512",
+      "--parallel",
+      "4",
+      "--kv-unified",
+      "--ctx-size",
+      "81920",
+      "--cache-type-k",
+      "q8_0",
+      "--cache-type-v",
+      "q8_0",
+      "--split-mode",
+      "layer",
+      "--tensor-split",
+      "16,44"
+    ],
+    "load_s": 25.27,
+    "gpu_memory_used_mib_after_load": {
+      "0": 13540,
+      "1": 38932
+    },
+    "peak_rss_mib": 50521
+  },
+  "metrics": {
+    "output_tokens": 256,
+    "points": [
+      {
+        "input_tokens": 512,
+        "concurrency": 1,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 1270.62,
+        "decode_tps": 70.59,
+        "ttft_s": 0.44,
+        "aggregate_output_tps": 63.16,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 512,
+                "prompt_tps": 1270.63,
+                "predicted_n": 256,
+                "decode_tps": 70.59,
+                "ttft_s": 0.439
+              }
+            ],
+            "wall_s": 4.053,
+            "aggregate_output_tps": 63.16
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 512,
+                "prompt_tps": 1269.06,
+                "predicted_n": 256,
+                "decode_tps": 70.6,
+                "ttft_s": 0.439
+              }
+            ],
+            "wall_s": 4.052,
+            "aggregate_output_tps": 63.18
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 512,
+                "prompt_tps": 1270.62,
+                "predicted_n": 256,
+                "decode_tps": 70.42,
+                "ttft_s": 0.438
+              }
+            ],
+            "wall_s": 4.06,
+            "aggregate_output_tps": 63.05
+          }
+        ]
+      },
+      {
+        "input_tokens": 512,
+        "concurrency": 4,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 340.87,
+        "decode_tps": 45.03,
+        "ttft_s": 1.67,
+        "aggregate_output_tps": 139.55,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 512,
+                "prompt_tps": 340.84,
+                "predicted_n": 256,
+                "decode_tps": 45.15,
+                "ttft_s": 1.538
+              },
+              {
+                "prompt_n": 512,
+                "prompt_tps": 340.57,
+                "predicted_n": 256,
+                "decode_tps": 45.15,
+                "ttft_s": 1.539
+              },
+              {
+                "prompt_n": 512,
+                "prompt_tps": 340.29,
+                "predicted_n": 256,
+                "decode_tps": 45.16,
+                "ttft_s": 1.539
+              },
+              {
+                "prompt_n": 512,
+                "prompt_tps": 341.12,
+                "predicted_n": 256,
+                "decode_tps": 45.14,
+                "ttft_s": 1.537
+              }
+            ],
+            "wall_s": 7.188,
+            "aggregate_output_tps": 142.47
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 512,
+                "prompt_tps": 342.24,
+                "predicted_n": 256,
+                "decode_tps": 45.02,
+                "ttft_s": 1.671
+              },
+              {
+                "prompt_n": 512,
+                "prompt_tps": 342.15,
+                "predicted_n": 256,
+                "decode_tps": 45.02,
+                "ttft_s": 1.671
+              },
+              {
+                "prompt_n": 512,
+                "prompt_tps": 342.19,
+                "predicted_n": 256,
+                "decode_tps": 45.01,
+                "ttft_s": 1.671
+              },
+              {
+                "prompt_n": 512,
+                "prompt_tps": 342.08,
+                "predicted_n": 256,
+                "decode_tps": 45.02,
+                "ttft_s": 1.672
+              }
+            ],
+            "wall_s": 7.338,
+            "aggregate_output_tps": 139.55
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 512,
+                "prompt_tps": 340.78,
+                "predicted_n": 256,
+                "decode_tps": 45.03,
+                "ttft_s": 1.675
+              },
+              {
+                "prompt_n": 512,
+                "prompt_tps": 340.71,
+                "predicted_n": 256,
+                "decode_tps": 45.03,
+                "ttft_s": 1.676
+              },
+              {
+                "prompt_n": 512,
+                "prompt_tps": 340.84,
+                "predicted_n": 256,
+                "decode_tps": 45.03,
+                "ttft_s": 1.675
+              },
+              {
+                "prompt_n": 512,
+                "prompt_tps": 340.9,
+                "predicted_n": 256,
+                "decode_tps": 45.03,
+                "ttft_s": 1.675
+              }
+            ],
+            "wall_s": 7.34,
+            "aggregate_output_tps": 139.51
+          }
+        ]
+      },
+      {
+        "input_tokens": 4096,
+        "concurrency": 1,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 1428.38,
+        "decode_tps": 67.26,
+        "ttft_s": 2.92,
+        "aggregate_output_tps": 38.14,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 1432.41,
+                "predicted_n": 256,
+                "decode_tps": 67.26,
+                "ttft_s": 3.034
+              }
+            ],
+            "wall_s": 6.826,
+            "aggregate_output_tps": 37.5
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 1428.38,
+                "predicted_n": 256,
+                "decode_tps": 67.26,
+                "ttft_s": 2.918
+              }
+            ],
+            "wall_s": 6.71,
+            "aggregate_output_tps": 38.15
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 1427.8,
+                "predicted_n": 256,
+                "decode_tps": 67.23,
+                "ttft_s": 2.919
+              }
+            ],
+            "wall_s": 6.712,
+            "aggregate_output_tps": 38.14
+          }
+        ]
+      },
+      {
+        "input_tokens": 4096,
+        "concurrency": 4,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 622.94,
+        "decode_tps": 33.13,
+        "ttft_s": 10.55,
+        "aggregate_output_tps": 54.95,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 546.51,
+                "predicted_n": 256,
+                "decode_tps": 39.02,
+                "ttft_s": 11.872
+              },
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 701.88,
+                "predicted_n": 256,
+                "decode_tps": 20.5,
+                "ttft_s": 5.885
+              },
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 530.13,
+                "predicted_n": 256,
+                "decode_tps": 27.32,
+                "ttft_s": 9.032
+              },
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 829.92,
+                "predicted_n": 256,
+                "decode_tps": 42.13,
+                "ttft_s": 12.39
+              }
+            ],
+            "wall_s": 18.444,
+            "aggregate_output_tps": 55.52
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 529.21,
+                "predicted_n": 256,
+                "decode_tps": 27.31,
+                "ttft_s": 9.219
+              },
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 700.54,
+                "predicted_n": 256,
+                "decode_tps": 20.49,
+                "ttft_s": 6.068
+              },
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 546.52,
+                "predicted_n": 256,
+                "decode_tps": 38.96,
+                "ttft_s": 12.052
+              },
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 831.02,
+                "predicted_n": 256,
+                "decode_tps": 42.05,
+                "ttft_s": 12.57
+              }
+            ],
+            "wall_s": 18.635,
+            "aggregate_output_tps": 54.95
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 699.36,
+                "predicted_n": 256,
+                "decode_tps": 20.46,
+                "ttft_s": 6.077
+              },
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 545.22,
+                "predicted_n": 256,
+                "decode_tps": 38.94,
+                "ttft_s": 12.078
+              },
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 828.78,
+                "predicted_n": 256,
+                "decode_tps": 42.04,
+                "ttft_s": 12.596
+              },
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 528.14,
+                "predicted_n": 256,
+                "decode_tps": 27.27,
+                "ttft_s": 9.237
+              }
+            ],
+            "wall_s": 18.664,
+            "aggregate_output_tps": 54.86
+          }
+        ]
+      },
+      {
+        "input_tokens": 16384,
+        "concurrency": 1,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 1391.07,
+        "decode_tps": 63.79,
+        "ttft_s": 11.87,
+        "aggregate_output_tps": 16.13,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 1390.4,
+                "predicted_n": 256,
+                "decode_tps": 63.79,
+                "ttft_s": 12.006
+              }
+            ],
+            "wall_s": 16.005,
+            "aggregate_output_tps": 15.99
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 1391.07,
+                "predicted_n": 256,
+                "decode_tps": 63.71,
+                "ttft_s": 11.865
+              }
+            ],
+            "wall_s": 15.868,
+            "aggregate_output_tps": 16.13
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 1392.6,
+                "predicted_n": 256,
+                "decode_tps": 63.79,
+                "ttft_s": 11.854
+              }
+            ],
+            "wall_s": 15.853,
+            "aggregate_output_tps": 16.15
+          }
+        ]
+      },
+      {
+        "input_tokens": 16384,
+        "concurrency": 4,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 855.82,
+        "decode_tps": 10.11,
+        "ttft_s": 37.19,
+        "aggregate_output_tps": 15.76,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 852.72,
+                "predicted_n": 256,
+                "decode_tps": 37.65,
+                "ttft_s": 57.939
+              },
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 1089.39,
+                "predicted_n": 256,
+                "decode_tps": 5.2,
+                "ttft_s": 15.126
+              },
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 768.3,
+                "predicted_n": 256,
+                "decode_tps": 12.99,
+                "ttft_s": 44.926
+              },
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 858.21,
+                "predicted_n": 256,
+                "decode_tps": 7.24,
+                "ttft_s": 29.177
+              }
+            ],
+            "wall_s": 64.716,
+            "aggregate_output_tps": 15.82
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 858.96,
+                "predicted_n": 256,
+                "decode_tps": 7.24,
+                "ttft_s": 29.446
+              },
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 768.71,
+                "predicted_n": 256,
+                "decode_tps": 12.99,
+                "ttft_s": 45.19
+              },
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 853.42,
+                "predicted_n": 256,
+                "decode_tps": 37.62,
+                "ttft_s": 58.197
+              },
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 1089.35,
+                "predicted_n": 256,
+                "decode_tps": 5.2,
+                "ttft_s": 15.416
+              }
+            ],
+            "wall_s": 64.978,
+            "aggregate_output_tps": 15.76
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 1088.91,
+                "predicted_n": 256,
+                "decode_tps": 5.2,
+                "ttft_s": 15.421
+              },
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 767.94,
+                "predicted_n": 256,
+                "decode_tps": 12.98,
+                "ttft_s": 45.219
+              },
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 858.4,
+                "predicted_n": 256,
+                "decode_tps": 7.24,
+                "ttft_s": 29.462
+              },
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 852.5,
+                "predicted_n": 256,
+                "decode_tps": 37.6,
+                "ttft_s": 58.24
+              }
+            ],
+            "wall_s": 65.024,
+            "aggregate_output_tps": 15.75
+          }
+        ]
+      },
+      {
+        "input_tokens": 32768,
+        "concurrency": 1,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 1309.76,
+        "decode_tps": 59.74,
+        "ttft_s": 25.18,
+        "aggregate_output_tps": 8.69,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 32768,
+                "prompt_tps": 1309.04,
+                "predicted_n": 256,
+                "decode_tps": 59.76,
+                "ttft_s": 25.431
+              }
+            ],
+            "wall_s": 29.701,
+            "aggregate_output_tps": 8.62
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 32768,
+                "prompt_tps": 1310.08,
+                "predicted_n": 256,
+                "decode_tps": 59.73,
+                "ttft_s": 25.17
+              }
+            ],
+            "wall_s": 29.44,
+            "aggregate_output_tps": 8.7
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 32768,
+                "prompt_tps": 1309.76,
+                "predicted_n": 256,
+                "decode_tps": 59.74,
+                "ttft_s": 25.179
+              }
+            ],
+            "wall_s": 29.449,
+            "aggregate_output_tps": 8.69
+          }
+        ]
+      },
+      {
+        "input_tokens": 32768,
+        "concurrency": 4,
+        "skip_reason": "4×33024 トークンが共有KV 81920 を超える",
+        "status": "skipped"
+      }
+    ]
+  },
+  "config": {
+    "host": {
+      "id": "emma",
+      "models_root": "/mnt/models",
+      "gdrive_remote": "gdrive",
+      "rclone_bin": "~/.local/bin/rclone",
+      "gpus": [
+        {
+          "index": 0,
+          "name": "RTX 5080",
+          "vram_gib": 16
+        },
+        {
+          "index": 1,
+          "name": "Quadro RTX 8000",
+          "vram_gib": 48
+        }
+      ],
+      "production_services": [
+        "actions-runner-paperbot",
+        "paperapp-worker",
+        "paperapp-translation-worker",
+        "gemma4-llm",
+        "paperapp-plamo-translate"
+      ],
+      "production_service_gpus": {
+        "paperapp-plamo-translate": [
+          "1"
+        ]
+      },
+      "harness_root": "~/.local/share/localbench/harnesses",
+      "node_version": "24.24.0",
+      "lock_file": "~/.local/share/localbench/run.lock",
+      "harbor_home": "~/.local/share/localbench/harbor/home",
+      "harbor_jobs_dir": "~/.local/share/localbench/harbor/jobs",
+      "docker_config": "/home/emma/.docker",
+      "docker_bridge_host": "172.17.0.1",
+      "code_server_port": 18181
+    },
+    "weights": {
+      "base_model": {
+        "id": "nemochonk-nano-95b-a7b",
+        "name": "Mistral 5 Nano (NemoChonk-Nano-95B-A7B)",
+        "hf_repo": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+        "params_total_b": 95.2,
+        "params_active_b": 6.7,
+        "context_k": 1024,
+        "license": "mistral-5-ecosystem-open-weight-license",
+        "published": {
+          "source": "https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview",
+          "checked_on": "2026-12-19",
+          "scores": {
+            "terminal_bench_4_1": 32.8,
+            "terminal_bench_science_0_1": 18.1,
+            "hle_diamond": 24.6
+          },
+          "notes": {
+            "scores": "モデルカードの reasoning effort = Max の値（Artificial Analysis 評価表）。Mistral Vibe 評価の Terminal-Bench 4.1 は 25.8"
+          }
+        }
+      },
+      "id": "nemochonk-nano-95b-a7b-uncensored-mxfp4-moe",
+      "hf_repo": "AtomicChat/NemoChonk-Nano-95B-A7B-Uncensored-GGUF",
+      "files": [
+        "NemoChonk-Nano-95B-A7B-Preview-Uncensored-MXFP4_MOE-00001-of-00002.gguf",
+        "NemoChonk-Nano-95B-A7B-Preview-Uncensored-MXFP4_MOE-00002-of-00002.gguf"
+      ],
+      "quant": "MXFP4_MOE",
+      "size_gb": 53.4,
+      "sha256": "441b004ff6e5328db1e96e561967085d06043338391ebaa0b91dd22cef79e1ac",
+      "location": "local",
+      "tags": [
+        "非検閲"
+      ],
+      "path": "/mnt/models/nemochonk-nano-95b-a7b-uncensored-mxfp4-moe/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MXFP4_MOE-00001-of-00002.gguf"
+    },
+    "server": {
+      "engine": {
+        "id": "llamacpp-20261219",
+        "kind": "llamacpp",
+        "binary": "/home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server",
+        "source_dir": "/home/emma/PrivateDev/llamacpp-20261219",
+        "env": {
+          "LD_LIBRARY_PATH": "/home/emma/PrivateDev/cuda-13.0/lib64"
+        },
+        "host": "127.0.0.1",
+        "port": 0,
+        "startup_timeout_s": 600
+      },
+      "id": "nemo-nano-unified-kvq8-nospec-np4",
+      "name": "Mistral 5 Nano 非検閲MXFP4・2GPU統合・4並列・KV q8_0・投機なし",
+      "status": "candidate",
+      "for_weights": [
+        "nemochonk-nano-95b-a7b-uncensored-mxfp4-moe"
+      ],
+      "cuda_visible_devices": "0,1",
+      "args": {
+        "n-gpu-layers": 999,
+        "flash-attn": "on",
+        "cache-reuse": 256,
+        "jinja": true,
+        "alias": "local",
+        "fit": "off",
+        "threads": 12,
+        "batch-size": 2048,
+        "ubatch-size": 512,
+        "parallel": 4,
+        "kv-unified": true,
+        "ctx-size": 81920,
+        "cache-type-k": "q8_0",
+        "cache-type-v": "q8_0",
+        "split-mode": "layer",
+        "tensor-split": "16,44"
+      },
+      "provenance": {
+        "decided_on": "2026-12-20",
+        "report": null,
+        "summary": "スイープ nemochonk_nano_95b（role=unified）で上位選定。プローブ実測 decode 67.37 tok/s / prefill 1441.38 tok/s / VRAM {'0': 13540, '1': 38932} MiB。"
+      }
+    },
+    "bench": {
+      "id": "speed",
+      "kind": "speed",
+      "input_tokens": [
+        512,
+        4096,
+        16384,
+        32768
+      ],
+      "output_tokens": 256,
+      "concurrency": [
+        1,
+        4
+      ],
+      "repeats": 3,
+      "warmup_requests": 1,
+      "request_timeout_s": 900
+    },
+    "results_dir": "results",
+    "pause_production": true
+  },
+  "error": null,
+  "harness_id": null
+}

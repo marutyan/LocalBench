@@ -1,0 +1,37 @@
+# localbench-tune により自動生成（role=unified）。
+defaults:
+- /engine@engine: llamacpp_20261219
+id: qwen38fn-iq3s-unified-ncmoe12-kvq8-mtp2-np4
+name: Qwen3.8FN 非検閲IQ3_S・2GPU統合・MoE 12層CPU・4並列・KV q8_0・MTP
+status: candidate
+for_weights:
+- qwen38-flash-next-gsq-rco-abliterated-iq3s
+cuda_visible_devices: 0,1
+args:
+  n-gpu-layers: 999
+  flash-attn: 'on'
+  cache-reuse: 256
+  jinja: true
+  alias: local
+  fit: 'off'
+  threads: 12
+  batch-size: 2048
+  ubatch-size: 1024
+  parallel: 4
+  kv-unified: true
+  ctx-size: 81920
+  cache-type-k: q8_0
+  cache-type-v: q8_0
+  split-mode: layer
+  tensor-split: 16,44
+  n-cpu-moe: 12
+  moe-cache-mib: 4096
+  spec-type: draft-mtp
+  model-draft: /mnt/models/qwen38-flash-next-gsq-rco-abliterated-iq3s/mtp-Qwen3.8-Flash-Next-Q8_0.gguf
+  spec-draft-n-max: 2
+  n-gpu-layers-draft: 999
+provenance:
+  decided_on: '2026-12-20'
+  report: null
+  summary: 'スイープ qwen38_flash_next_iq3s（role=unified）で上位選定。プローブ実測 decode 80.31 tok/s
+    / prefill 976.5 tok/s / VRAM {''0'': 8614, ''1'': 44762} MiB。'

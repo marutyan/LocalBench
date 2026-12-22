@@ -1,0 +1,22 @@
+# RTX 5080 と Quadro RTX 8000 に層を分けて載せる。両方の GPU 向けカーネルを持つビルドが要る。
+defaults:
+  - /engine@engine: llamacpp_master
+
+id: two-gpu-layer-split
+name: 2枚に層を分割（5080 + RTX 8000）
+status: baseline
+for_weights: null
+cuda_visible_devices: "0,1"
+args:
+  n-gpu-layers: 999
+  flash-attn: "on"
+  ctx-size: 36864
+  parallel: 4
+  kv-unified: true
+  split-mode: layer
+  # 比率は VRAM 容量 16:48 に合わせた初期値
+  tensor-split: "16,48"
+provenance:
+  decided_on: 2026-12-19
+  report: null
+  summary: 未計測。48GB の RTX 8000 を足して大きいモデルを GPU に載せる構成の基準。

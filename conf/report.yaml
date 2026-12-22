@@ -1,0 +1,41 @@
+# README の一覧表の作り方。localbench-report が読む（計測の設定には含まれない）。
+
+# 総合スコアに使う用途・コードの採点と重み。すべてそろった構成だけ総合を出す
+composite_weights:
+  code: 1
+  paperapp: 1
+  paperbot: 1
+
+# 主表の採点の列で使う metrics のキー（既定は score）。paperapp の score の大半（460項目中288項目）は
+# 和訳担当の PLaMo の採点で推論サーバを変えても動かないので、LLM が出す直訳と注釈の172項目だけの llm_score を使う
+score_keys:
+  paperapp: llm_score
+
+# 主表の code と総合に使う基準のハーネス（2026-12-20 決定）。最良のハーネスの値は、試したハーネスが多い構成ほど
+# 高く出やすいので主表の code には使わず、全ハーネス平均と並べて別の列に出す。mini-SWE-agent は SWE-bench 系の
+# 公開の比較で広く使われ、どのモデルにも同じ条件で使えるため基準にした
+code_reference_harness: mini-swe-agent
+
+# コーディングエージェントの表に出すコードベンチ。キーは conf/bench/*.yaml の id。
+# 総合の「code」は、全ベンチがそろったハーネスのうち合格率の平均が最も高いものの値を使う
+code_benches:
+  - {id: code-swebench-verified, label: "SWE-bench Verified"}
+  - {id: code-terminal-bench, label: "Terminal-Bench"}
+  - {id: code-own-tasks, label: "自前課題"}
+
+# 解説動画の表（ManimBench）に出すベンチ。キーは conf/bench/*.yaml の id。構成ごとの表とは分けて扱う
+manim_benches:
+  - {id: manimbench, label: "ViT の解説動画"}
+
+# 主表に出す速度の代表条件（Artificial Analysis の見出しの値に相当）
+headline_speed:
+  input_tokens: 4096
+  concurrency: 1
+
+# 主表に並べる公称値の列。キーは conf/base_model/*.yaml の published.scores のキー
+published_columns:
+  - {key: livecodebench_v6, label: "LCB v6"}
+  - {key: gpqa_diamond, label: "GPQA◇"}
+  - {key: hle, label: "HLE"}
+  - {key: swe_bench_pro, label: "SWE-bench Pro"}
+  - {key: mmlu_pro, label: "MMLU-Pro"}

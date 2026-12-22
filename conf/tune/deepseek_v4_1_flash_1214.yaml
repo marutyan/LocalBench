@@ -1,0 +1,71 @@
+# DeepSeek-V4.1-Flash-1214 Uncensored GSQ-RCO IQ2_XXS + Engram Q3_K (222.9GB + DSpark 8.5GB) の探索定義。
+weights: deepseek_v4_1_flash_1214_uncensored_gsq_rco_iq2_xxs
+engine: llamacpp_20261219
+probe:
+  input_tokens: [4096]
+  output_tokens: 128
+  concurrency: [1]
+  repeats: 1
+  warmup_requests: 1
+  request_timeout_s: 600
+base:
+  cuda_visible_devices: "0,1"
+  args:
+    n-gpu-layers: 999
+    flash-attn: "on"
+    cache-reuse: 256
+    jinja: true
+    alias: local
+    fit: "off"
+    threads: 12
+    batch-size: 2048
+    ubatch-size: 512
+    load-mode: mmap
+candidates:
+  - id: ds1214-iq2xxs-unified-moefit-np4
+    name: DeepSeek-V4.1-Flash-1214 非検閲IQ2_XXS・2GPU統合・moe-cache-fit
+    role: unified
+    vram_budget_mib: {"0": 15900, "1": 45200}
+    args:
+      parallel: 4
+      kv-unified: true
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      split-mode: layer
+      tensor-split: "16,44"
+      moe-cache-fit: true
+
+  - id: ds1214-iq2xxs-unified-ncmoe40-cache8g
+    name: DeepSeek-V4.1-Flash-1214 非検閲IQ2_XXS・2GPU統合・MoE 40層CPU・Cache 8GB
+    role: unified
+    vram_budget_mib: {"0": 15900, "1": 45200}
+    args:
+      parallel: 4
+      kv-unified: true
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      split-mode: layer
+      tensor-split: "16,44"
+      n-cpu-moe: 40
+      moe-cache-mib: 8192
+
+  - id: ds1214-iq2xxs-unified-ncmoe40-dspark
+    name: DeepSeek-V4.1-Flash-1214 非検閲IQ2_XXS・2GPU統合・MoE 40層CPU・DSpark
+    role: unified
+    vram_budget_mib: {"0": 15900, "1": 45200}
+    args:
+      parallel: 4
+      kv-unified: true
+      ctx-size: 81920
+      cache-type-k: q8_0
+      cache-type-v: q8_0
+      split-mode: layer
+      tensor-split: "16,44"
+      n-cpu-moe: 40
+      moe-cache-mib: 4096
+      spec-type: draft-dspark
+      model-draft: /mnt/models/deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs/DeepSeek-V4.1-Flash-1214-DSpark.gguf
+      spec-draft-n-max: 8
+      n-gpu-layers-draft: 999

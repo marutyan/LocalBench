@@ -1,0 +1,752 @@
+{
+  "run_id": "20261219T235457__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-gpu1-np16",
+  "created_at": "2026-12-19T23:54:57+09:00",
+  "status": "ok",
+  "weights_id": "gemma4-26b-a4b-it-mxfp4",
+  "base_model_id": "gemma4-26b-a4b-it",
+  "engine_id": "llamacpp-master",
+  "server_id": "gemma4-llamacpp-mxfp4-gpu1-np16",
+  "bench_id": "speed",
+  "host_id": "emma",
+  "production_paused": true,
+  "environment": {
+    "gpus": [
+      {
+        "index": "0",
+        "name": "NVIDIA GeForce RTX 5080",
+        "uuid": "GPU-06d7ae1f-d3f8-b680-5d70-e532487fe7e7",
+        "driver": "580.178.04",
+        "memory_total_mib": "16303"
+      },
+      {
+        "index": "1",
+        "name": "Quadro RTX 8000",
+        "uuid": "GPU-e686a8ea-24dc-4cd0-e506-d9a6cd7c02d3",
+        "driver": "580.178.04",
+        "memory_total_mib": "49152"
+      }
+    ],
+    "engine_commit": "b79696f1f",
+    "localbench_commit": "851b62b-dirty"
+  },
+  "engine_stats": {
+    "command": [
+      "/home/emma/PrivateDev/llamacpp-master/build/bin/llama-server",
+      "--model",
+      "/mnt/models/gemma4-26b-a4b-it-mxfp4/gemma-4-26B-A4B-it-MXFP4.gguf",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "52843",
+      "--no-webui",
+      "--n-gpu-layers",
+      "999",
+      "--flash-attn",
+      "on",
+      "--parallel",
+      "16",
+      "--kv-unified",
+      "--ctx-size",
+      "81920",
+      "--cache-type-k",
+      "q4_0",
+      "--cache-type-v",
+      "q4_0",
+      "--cache-reuse",
+      "256",
+      "--reasoning",
+      "off",
+      "--alias",
+      "local"
+    ],
+    "load_s": 7.2,
+    "gpu_memory_used_mib_after_load": {
+      "0": 2,
+      "1": 15460
+    },
+    "peak_rss_mib": 13787
+  },
+  "metrics": {
+    "output_tokens": 256,
+    "points": [
+      {
+        "input_tokens": 512,
+        "concurrency": 1,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 2754.79,
+        "decode_tps": 91.66,
+        "ttft_s": 0.22,
+        "aggregate_output_tps": 85.14,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 512,
+                "prompt_tps": 2754.79,
+                "predicted_n": 256,
+                "decode_tps": 92.43,
+                "ttft_s": 0.219
+              }
+            ],
+            "wall_s": 2.978,
+            "aggregate_output_tps": 85.95
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 512,
+                "prompt_tps": 2760.14,
+                "predicted_n": 256,
+                "decode_tps": 91.66,
+                "ttft_s": 0.224
+              }
+            ],
+            "wall_s": 3.007,
+            "aggregate_output_tps": 85.14
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 512,
+                "prompt_tps": 2643.84,
+                "predicted_n": 256,
+                "decode_tps": 90.89,
+                "ttft_s": 0.235
+              }
+            ],
+            "wall_s": 3.042,
+            "aggregate_output_tps": 84.17
+          }
+        ]
+      },
+      {
+        "input_tokens": 512,
+        "concurrency": 4,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 716.91,
+        "decode_tps": 48.04,
+        "ttft_s": 0.83,
+        "aggregate_output_tps": 166.25,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 512,
+                "prompt_tps": 717.51,
+                "predicted_n": 256,
+                "decode_tps": 48.33,
+                "ttft_s": 0.751
+              },
+              {
+                "prompt_n": 512,
+                "prompt_tps": 715.66,
+                "predicted_n": 256,
+                "decode_tps": 48.34,
+                "ttft_s": 0.753
+              },
+              {
+                "prompt_n": 512,
+                "prompt_tps": 713.82,
+                "predicted_n": 256,
+                "decode_tps": 48.35,
+                "ttft_s": 0.754
+              },
+              {
+                "prompt_n": 512,
+                "prompt_tps": 719.44,
+                "predicted_n": 256,
+                "decode_tps": 48.32,
+                "ttft_s": 0.75
+              }
+            ],
+            "wall_s": 6.03,
+            "aggregate_output_tps": 169.81
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 512,
+                "prompt_tps": 712.09,
+                "predicted_n": 256,
+                "decode_tps": 48.05,
+                "ttft_s": 0.881
+              },
+              {
+                "prompt_n": 512,
+                "prompt_tps": 714.2,
+                "predicted_n": 256,
+                "decode_tps": 48.03,
+                "ttft_s": 0.879
+              },
+              {
+                "prompt_n": 512,
+                "prompt_tps": 710.08,
+                "predicted_n": 256,
+                "decode_tps": 48.07,
+                "ttft_s": 0.883
+              },
+              {
+                "prompt_n": 512,
+                "prompt_tps": 716.32,
+                "predicted_n": 256,
+                "decode_tps": 48.02,
+                "ttft_s": 0.877
+              }
+            ],
+            "wall_s": 6.19,
+            "aggregate_output_tps": 165.43
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 512,
+                "prompt_tps": 729.63,
+                "predicted_n": 256,
+                "decode_tps": 47.88,
+                "ttft_s": 0.832
+              },
+              {
+                "prompt_n": 512,
+                "prompt_tps": 731.3,
+                "predicted_n": 256,
+                "decode_tps": 47.87,
+                "ttft_s": 0.829
+              },
+              {
+                "prompt_n": 512,
+                "prompt_tps": 727.98,
+                "predicted_n": 256,
+                "decode_tps": 47.89,
+                "ttft_s": 0.833
+              },
+              {
+                "prompt_n": 512,
+                "prompt_tps": 732.88,
+                "predicted_n": 256,
+                "decode_tps": 47.86,
+                "ttft_s": 0.829
+              }
+            ],
+            "wall_s": 6.159,
+            "aggregate_output_tps": 166.25
+          }
+        ]
+      },
+      {
+        "input_tokens": 4096,
+        "concurrency": 1,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 2910.56,
+        "decode_tps": 72.94,
+        "ttft_s": 1.47,
+        "aggregate_output_tps": 51.46,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 2922.18,
+                "predicted_n": 256,
+                "decode_tps": 72.94,
+                "ttft_s": 1.536
+              }
+            ],
+            "wall_s": 5.033,
+            "aggregate_output_tps": 50.86
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 2910.56,
+                "predicted_n": 256,
+                "decode_tps": 73.12,
+                "ttft_s": 1.46
+              }
+            ],
+            "wall_s": 4.948,
+            "aggregate_output_tps": 51.73
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 2893.15,
+                "predicted_n": 256,
+                "decode_tps": 72.84,
+                "ttft_s": 1.473
+              }
+            ],
+            "wall_s": 4.975,
+            "aggregate_output_tps": 51.46
+          }
+        ]
+      },
+      {
+        "input_tokens": 4096,
+        "concurrency": 4,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 1236.6,
+        "decode_tps": 27.45,
+        "ttft_s": 5.43,
+        "aggregate_output_tps": 68.21,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 1046.5,
+                "predicted_n": 256,
+                "decode_tps": 25.39,
+                "ttft_s": 4.509
+              },
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 1447.87,
+                "predicted_n": 256,
+                "decode_tps": 31.42,
+                "ttft_s": 6.535
+              },
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 1027.94,
+                "predicted_n": 256,
+                "decode_tps": 30.0,
+                "ttft_s": 6.103
+              },
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 1460.35,
+                "predicted_n": 256,
+                "decode_tps": 21.93,
+                "ttft_s": 2.866
+              }
+            ],
+            "wall_s": 14.653,
+            "aggregate_output_tps": 69.88
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 1016.64,
+                "predicted_n": 256,
+                "decode_tps": 29.52,
+                "ttft_s": 6.353
+              },
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 1036.73,
+                "predicted_n": 256,
+                "decode_tps": 25.0,
+                "ttft_s": 4.736
+              },
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 1433.59,
+                "predicted_n": 256,
+                "decode_tps": 30.88,
+                "ttft_s": 6.781
+              },
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 1446.8,
+                "predicted_n": 256,
+                "decode_tps": 21.62,
+                "ttft_s": 3.078
+              }
+            ],
+            "wall_s": 15.04,
+            "aggregate_output_tps": 68.08
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 1026.12,
+                "predicted_n": 256,
+                "decode_tps": 25.1,
+                "ttft_s": 4.753
+              },
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 1008.18,
+                "predicted_n": 256,
+                "decode_tps": 29.7,
+                "ttft_s": 6.377
+              },
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 1426.7,
+                "predicted_n": 256,
+                "decode_tps": 31.07,
+                "ttft_s": 6.803
+              },
+              {
+                "prompt_n": 4096,
+                "prompt_tps": 1433.77,
+                "predicted_n": 256,
+                "decode_tps": 21.65,
+                "ttft_s": 3.075
+              }
+            ],
+            "wall_s": 15.013,
+            "aggregate_output_tps": 68.21
+          }
+        ]
+      },
+      {
+        "input_tokens": 16384,
+        "concurrency": 1,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 2531.41,
+        "decode_tps": 44.71,
+        "ttft_s": 6.6,
+        "aggregate_output_tps": 20.81,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 2536.05,
+                "predicted_n": 256,
+                "decode_tps": 44.8,
+                "ttft_s": 6.689
+              }
+            ],
+            "wall_s": 12.382,
+            "aggregate_output_tps": 20.68
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 2531.41,
+                "predicted_n": 256,
+                "decode_tps": 44.71,
+                "ttft_s": 6.597
+              }
+            ],
+            "wall_s": 12.302,
+            "aggregate_output_tps": 20.81
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 2530.84,
+                "predicted_n": 256,
+                "decode_tps": 44.68,
+                "ttft_s": 6.573
+              }
+            ],
+            "wall_s": 12.283,
+            "aggregate_output_tps": 20.84
+          }
+        ]
+      },
+      {
+        "input_tokens": 16384,
+        "concurrency": 4,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 1519.97,
+        "decode_tps": 12.79,
+        "ttft_s": 20.7,
+        "aggregate_output_tps": 24.49,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 1389.24,
+                "predicted_n": 256,
+                "decode_tps": 15.31,
+                "ttft_s": 24.794
+              },
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 1505.17,
+                "predicted_n": 256,
+                "decode_tps": 10.22,
+                "ttft_s": 16.275
+              },
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 1529.94,
+                "predicted_n": 256,
+                "decode_tps": 26.85,
+                "ttft_s": 32.16
+              },
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 2007.44,
+                "predicted_n": 256,
+                "decode_tps": 7.8,
+                "ttft_s": 8.27
+              }
+            ],
+            "wall_s": 41.663,
+            "aggregate_output_tps": 24.58
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 1390.48,
+                "predicted_n": 256,
+                "decode_tps": 15.39,
+                "ttft_s": 25.034
+              },
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 1509.99,
+                "predicted_n": 256,
+                "decode_tps": 10.27,
+                "ttft_s": 16.521
+              },
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 1536.36,
+                "predicted_n": 256,
+                "decode_tps": 26.97,
+                "ttft_s": 32.355
+              },
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 2014.82,
+                "predicted_n": 256,
+                "decode_tps": 7.83,
+                "ttft_s": 8.524
+              }
+            ],
+            "wall_s": 41.815,
+            "aggregate_output_tps": 24.49
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 1383.64,
+                "predicted_n": 256,
+                "decode_tps": 15.34,
+                "ttft_s": 25.166
+              },
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 1500.34,
+                "predicted_n": 256,
+                "decode_tps": 10.22,
+                "ttft_s": 16.612
+              },
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 1530.84,
+                "predicted_n": 256,
+                "decode_tps": 26.88,
+                "ttft_s": 32.513
+              },
+              {
+                "prompt_n": 16384,
+                "prompt_tps": 2011.59,
+                "predicted_n": 256,
+                "decode_tps": 7.79,
+                "ttft_s": 8.55
+              }
+            ],
+            "wall_s": 42.003,
+            "aggregate_output_tps": 24.38
+          }
+        ]
+      },
+      {
+        "input_tokens": 32768,
+        "concurrency": 1,
+        "skip_reason": null,
+        "status": "ok",
+        "prefill_tps": 2099.06,
+        "decode_tps": 40.7,
+        "ttft_s": 15.83,
+        "aggregate_output_tps": 11.58,
+        "samples": [
+          {
+            "requests": [
+              {
+                "prompt_n": 32768,
+                "prompt_tps": 2099.06,
+                "predicted_n": 256,
+                "decode_tps": 40.75,
+                "ttft_s": 15.993
+              }
+            ],
+            "wall_s": 22.254,
+            "aggregate_output_tps": 11.5
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 32768,
+                "prompt_tps": 2098.62,
+                "predicted_n": 256,
+                "decode_tps": 40.64,
+                "ttft_s": 15.823
+              }
+            ],
+            "wall_s": 22.101,
+            "aggregate_output_tps": 11.58
+          },
+          {
+            "requests": [
+              {
+                "prompt_n": 32768,
+                "prompt_tps": 2099.88,
+                "predicted_n": 256,
+                "decode_tps": 40.7,
+                "ttft_s": 15.826
+              }
+            ],
+            "wall_s": 22.093,
+            "aggregate_output_tps": 11.59
+          }
+        ]
+      },
+      {
+        "input_tokens": 32768,
+        "concurrency": 4,
+        "skip_reason": "4×33024 トークンが共有KV 81920 を超える",
+        "status": "skipped"
+      }
+    ]
+  },
+  "config": {
+    "host": {
+      "id": "emma",
+      "models_root": "/mnt/models",
+      "gdrive_remote": "gdrive",
+      "rclone_bin": "~/.local/bin/rclone",
+      "gpus": [
+        {
+          "index": 0,
+          "name": "RTX 5080",
+          "vram_gib": 16
+        },
+        {
+          "index": 1,
+          "name": "Quadro RTX 8000",
+          "vram_gib": 48
+        }
+      ],
+      "production_services": [
+        "actions-runner-paperbot",
+        "paperapp-worker",
+        "paperapp-translation-worker",
+        "gemma4-llm",
+        "paperapp-plamo-translate"
+      ],
+      "harness_root": "~/.local/share/localbench/harnesses",
+      "node_version": "24.24.0",
+      "lock_file": "~/.local/share/localbench/run.lock"
+    },
+    "weights": {
+      "base_model": {
+        "id": "gemma4-26b-a4b-it",
+        "name": "Gemma 4 26B-A4B-it",
+        "hf_repo": "google/gemma-4-26B-A4B-it",
+        "params_total_b": 25.2,
+        "params_active_b": 3.8,
+        "context_k": 256,
+        "license": "apache-2.0",
+        "published": {
+          "source": "https://huggingface.co/google/gemma-4-26B-A4B-it",
+          "checked_on": "2026-12-19",
+          "scores": {
+            "livecodebench_v6": 77.1,
+            "gpqa_diamond": 82.3,
+            "hle": 8.7,
+            "mmlu_pro": 82.6,
+            "aime_2026": 88.3,
+            "tau2": 68.2,
+            "codeforces_elo": 1718
+          },
+          "notes": {
+            "hle": "HLE no tools の値"
+          }
+        }
+      },
+      "id": "gemma4-26b-a4b-it-mxfp4",
+      "hf_repo": null,
+      "files": [
+        "gemma-4-26B-A4B-it-MXFP4.gguf"
+      ],
+      "quant": "MXFP4",
+      "size_gb": 14.0,
+      "sha256": "cdd9779e9d9dc5efaa238461b9b45459f225b5427e55226393370ec5fa0d8932",
+      "location": "local",
+      "tags": [],
+      "path": "/mnt/models/gemma4-26b-a4b-it-mxfp4/gemma-4-26B-A4B-it-MXFP4.gguf"
+    },
+    "server": {
+      "engine": {
+        "id": "llamacpp-master",
+        "kind": "llamacpp",
+        "binary": "/home/emma/PrivateDev/llamacpp-master/build/bin/llama-server",
+        "source_dir": "/home/emma/PrivateDev/llamacpp-master",
+        "env": {},
+        "host": "127.0.0.1",
+        "port": 0,
+        "startup_timeout_s": 600
+      },
+      "id": "gemma4-llamacpp-mxfp4-gpu1-np16",
+      "name": "llama.cpp MXFP4・GPU1(RTX 8000)・16並列・KV q4_0",
+      "status": "candidate",
+      "for_weights": [
+        "gemma4-26b-a4b-it-mxfp4"
+      ],
+      "cuda_visible_devices": "1",
+      "args": {
+        "n-gpu-layers": 999,
+        "flash-attn": "on",
+        "parallel": 16,
+        "kv-unified": true,
+        "ctx-size": 81920,
+        "cache-type-k": "q4_0",
+        "cache-type-v": "q4_0",
+        "cache-reuse": 256,
+        "reasoning": "off",
+        "alias": "local"
+      },
+      "provenance": {
+        "decided_on": "2026-12-19",
+        "report": null,
+        "summary": "paperapp/paperbot を RTX 8000 へ集約し、RTX 5080 をコーディング用に空ける案（パターン B2）の計測用設定。"
+      }
+    },
+    "bench": {
+      "id": "speed",
+      "kind": "speed",
+      "input_tokens": [
+        512,
+        4096,
+        16384,
+        32768
+      ],
+      "output_tokens": 256,
+      "concurrency": [
+        1,
+        4
+      ],
+      "repeats": 3,
+      "warmup_requests": 1,
+      "request_timeout_s": 900
+    },
+    "results_dir": "results",
+    "pause_production": true
+  },
+  "error": null,
+  "harness_id": null
+}

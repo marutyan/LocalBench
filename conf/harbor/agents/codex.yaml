@@ -1,0 +1,18 @@
+# Codex CLI を Harbor 経由でローカルの llama-server（Responses API）へつなぐ設定。
+id: codex
+agent: codex
+model: openai/local
+base_url_suffix: "/v1"
+api_format: openai_responses
+api_key_name: null
+kwargs:
+  version: "0.179.0"
+  # 推論サーバの文脈長を Codex の config.toml に渡す
+  config:
+    model_context_window: "{context_window}"
+    # 利用統計の送信と起動時の更新確認を止める。Codex 0.179.0 には出力上限の設定項目が無い
+    analytics:
+      enabled: false
+    check_for_update_on_startup: false
+env:
+  OPENAI_API_KEY: sk-local

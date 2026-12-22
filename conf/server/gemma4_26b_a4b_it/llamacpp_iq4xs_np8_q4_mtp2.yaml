@@ -1,0 +1,28 @@
+# MTP（Gemma 4 の複数トークン予測ヘッド）を使った投機的デコード。1文あたりの待ち時間が最も短かった次点候補。
+defaults:
+  - /engine@engine: llamacpp_20261207
+
+id: gemma4-llamacpp-iq4xs-np8-q4-mtp2
+name: llama.cpp UD-IQ4_XS・8並列・KV q4_0・MTP 2トークン
+status: candidate
+for_weights: [gemma4-26b-a4b-it-ud-iq4_xs]
+cuda_visible_devices: "0"
+args:
+  n-gpu-layers: 999
+  flash-attn: "on"
+  parallel: 8
+  kv-unified: true
+  ctx-size: 81920
+  cache-type-k: q4_0
+  cache-type-v: q4_0
+  cache-reuse: 256
+  reasoning: "off"
+  spec-type: draft-mtp
+  model-draft: /home/emma/PrivateDev/models/gguf/model-swap-20261114/gemma4-26b-a4b-ud-q4_k_xl/MTP/mtp-gemma-4-26B-A4B-it-Q8_0.gguf
+  spec-draft-n-max: 2
+provenance:
+  decided_on: 2026-12-07
+  report: https://github.com/marutyan/paperapp/blob/main/evals/gemma4-opt-20261207/report.md
+  summary: >-
+    p50 4.77〜5.12秒で最短だが、40件ベンチは 22.3〜22.8秒で本番設定に及ばず次点。accuracy-set-v1 は 447/460（critical 4）。
+    MXFP4 と MTP の組み合わせは VRAM 不足で起動しなかった。
