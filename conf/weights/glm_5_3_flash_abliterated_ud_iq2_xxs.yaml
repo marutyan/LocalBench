@@ -3,6 +3,7 @@ defaults:
   - /base_model@base_model: glm_5_3_flash
 
 id: glm-5.3-flash-abliterated-ud-iq2-xxs
+name: "GLM-5.3-Flash 非検閲"
 hf_repo: huihui-ai/Huihui-GLM-5.3-Flash-abliterated-GGUF
 files:
   - GLM-5.3-Flash-UD-IQ2_XXS-00001-of-00004.gguf

@@ -3,6 +3,7 @@ defaults:
   - /base_model@base_model: qwen38_flash_next
 
 id: qwen38-flash-next-gsq-rco-abliterated-iq3s
+name: "Qwen3.8-Flash-Next 非検閲"
 hf_repo: SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF
 files:
   - Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-00001-of-00002.gguf

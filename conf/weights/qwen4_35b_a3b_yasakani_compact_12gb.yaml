@@ -3,6 +3,7 @@ defaults:
   - /base_model@base_model: qwen4_35b_a3b
 
 id: qwen4-35b-a3b-yasakani-compact-12gb
+name: "Qwen4-35B YASAKANI"
 hf_repo: yasakani-dev/Qwen4-35B-A3B-YASAKANI
 files: [qwen4-35b-a3b-speed-light-12gb-v2.yskn]
 quant: YASAKANI 12GB v2

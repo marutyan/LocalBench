@@ -5,6 +5,8 @@ defaults:
   - /base_model@base_model: gemma4_26b_a4b_it
 
 id: gemma4-26b-a4b-it-mxfp4
+# 図と README の表に出す表示名
+name: "Gemma 4 26B-A4B (MXFP4)"
 hf_repo: null
 files: [gemma-4-26B-A4B-it-MXFP4.gguf]
 quant: MXFP4

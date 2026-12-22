@@ -33,7 +33,7 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
 - sha256 は `conf/weights/` の `sha256` と照合する。分割ファイルでは先頭ファイルの値とみなし、null なら「未確認」と表示する。取得とコピーは `.partial` に書き、照合が済んでから本来の名前へ変える。
 - `push` は送信後に `rclone hashsum sha256` で Drive 側の値を取り、ローカルと一致するか確かめる。`evict` は Drive 側に同じ sha256 のファイルを確かめられたときだけ消す。
 - `import` は既存の場所（本番サービスが使っているパス）からコピーするだけで、元のファイルは消さない。
-- `location`（README の「置き場」の列）は今のところ手で書く。
+- `location`（docs/results.md の「置き場」の列）は今のところ手で書く。
 
 ## 構成の軸
 
@@ -119,11 +119,11 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
   - `incomplete`：`harbor run` が0以外で終わった、ジョブ直下の `result.json` に `finished_at` が無い、ベンチ設定に `task_ids` が無い、または実際の試行の課題名がベンチ設定の `task_ids` と一致しない（重複、欠け、予定外、件数が `n_tasks` と違う）。理由は記録の `error` に残す。
 - **自動取り込みの記録に残す実行条件**：`production_paused`（実際に本番を止めたか）、`base_model_id`、`config`（Hydra で解決した設定の全体に、`job_dir` と Harbor の `config.json` を加えたもの）、`environment`（`engine_commit`、`localbench_commit`、`harbor_version`、`dataset_ref`、`trial`、`limit`、`started_at`）。
 - 記録する値：課題ごとの合否（合格率）、1課題の時間、ツール呼び出しの失敗率、使ったトークン数。計測結果には使ったハーネスを `harness_id` として残す。
-- README の「コーディングエージェント」の表は1行が「重み × 推論サーバ設定 × ハーネス」。まだ測っていない構成は空欄で出す。主表の「code」と総合には、事前に決めた基準のハーネス（mini-SWE-agent。`conf/report.yaml` の `code_reference_harness`）の、3つのコードベンチの合格率の平均を使う。最良のハーネスの値は、試したハーネスが多い構成ほど高く出やすい（選択の偏り）ので、全ハーネス平均（8つすべてがそろった構成だけ）と並べて、名前とそろった数を添えた別の列に出す（2026-12-20 決定。独立レビューの指摘による）。
+- docs/results.md の「コーディングエージェント」の表は1行が「重み × 推論サーバ設定 × ハーネス」。まだ測っていない構成は空欄で出す。主表の「code」と総合には、事前に決めた基準のハーネス（mini-SWE-agent。`conf/report.yaml` の `code_reference_harness`）の、3つのコードベンチの合格率の平均を使う。最良のハーネスの値は、試したハーネスが多い構成ほど高く出やすい（選択の偏り）ので、全ハーネス平均（8つすべてがそろった構成だけ）と並べて、名前とそろった数を添えた別の列に出す（2026-12-20 決定。独立レビューの指摘による）。
 - コードエージェントは1本の会話で数万トークンの文脈を使うので、paperapp 向けに調整した推論サーバ設定（16並列で文脈を分け合う）とは別に、コード向けの設定（並列を減らし文脈を広く取る）が要る見込みである。
 - **Harbor の結果取り込み（`localbench-harbor-import`）**：コードベンチは Harbor（v0.30.0）で実行し、出力されたジョブディレクトリ（`config.json`、`result.json`、`lock.json`、各試行の `result.json`）を `localbench-harbor-import` で `results/<bench_id>/<run_id>.json` へ変換する。LocalBench 側は Harbor 本体に依存せず、JSON を直接読む。
   - **合格率（`pass_rate`）**：分母はジョブで指定した課題数（`result.json` の `n_total_trials` を優先）。無効（`reward_valid=False` や未完了試行）、例外あり、時間切れの試行はすべて分母に含めて不合格とし、`invalid`、`errors`（時間切れ以外の例外）、`timeouts`（`AgentTimeoutError` などの時間切れ例外）の件数を別に残す。Harbor 本体の平均は `reward_valid=False` を分母からも除くため、ここが Harbor の標準集計と異なる。
-  - **所要時間（`time_per_task_min`）**：試行ごとの `agent_execution` の終了 − 開始の平均（分）。時刻が無い試行は平均から除き、除いた件数を `time_missing` に残す。README の表の「1課題の時間」は、ベンチごとの値を実測件数（`total − time_missing`）で重み付けして平均する。
+  - **所要時間（`time_per_task_min`）**：試行ごとの `agent_execution` の終了 − 開始の平均（分）。時刻が無い試行は平均から除き、除いた件数を `time_missing` に残す。docs/results.md の表の「1課題の時間」は、ベンチごとの値を実測件数（`total − time_missing`）で重み付けして平均する。
   - **トークン数（`input_tokens`、`output_tokens`、`cache_tokens`）**：各試行の `agent_result` から合計（`total`）、値がある試行あたりの平均（`per_task`）、欠損件数（`missing`）を残す。
   - **ツール呼び出し失敗率（`tool_error_rate`）**：各試行の `agent/trajectory.json`（ATIF 形式）から、ハーネスごとの明示的な印だけを使って集計する（実装は `src/localbench/codebench/tool_errors.py`）。出力本文から「エラーらしい」と推測する判定は行わない。
   - **比較の範囲（注意）**：失敗の意味はハーネスごとに違う。Claude Code・Codex・pi はシェルのコマンドが0以外で終わった場合（修正前のテストの失敗など、普段の作業でも起こるもの）も失敗と記録し、opencode・DeepSeek Harness はツール自体の実行エラーだけを記録する。そのためこの値はハーネス間の比較には使わず、同じハーネスの中でモデルや推論サーバ設定を比べるときだけ使う（2026-12-20）。
@@ -218,17 +218,16 @@ opencode、pi、DeepSeek Harness、mini-SWE-agent、Hermes Agent、Claude Code�
 - **失敗時の継続とログ**：終了コードが 0 でない項目、または終了コード 0 でも実行前と比べて新たに条件を満たす `ok` 記録が作られない項目は「失敗」として記録し、次の項目へ進む（`code` に `limit` を付けた試走だけは、`localbench-code` の仕様に合わせて新規の `trial` 記録で「試走」完了とするが、`status` の済み判定には含めない）。最後に項目ごとの結果（済み・飛ばした・失敗・試走・中断・未実行）と所要時間を表で表示し、`outputs/queue/<日時>__<計画名>.log` にも残す。失敗が1件でもあれば終了コード 1 で終わる。
 - **中断時のシグナル転送**：子プロセスは別セッション（`start_new_session=True`）で起動する。`SIGTERM` または `SIGHUP` を受けたら同じシグナルを稼働中の子プロセスへ1回だけ転送し（端末の Ctrl-C の `SIGINT` は、子の `uv run` が計測プロセスへ渡さないことがあるため `SIGTERM` として送る）、子が後始末（`llama-server` の停止と本番サービスの復帰など）を終えるのを待ってから残りの項目を未実行のまま止め、結果表とログを残して `128 + シグナル番号` で終了する。
 
-## 一覧表（README）
+## 一覧表（README と docs/results.md）
 
-Artificial Analysis の一覧表にならい、`uv run localbench-report` が `results/` と `conf/` から作る。
+`uv run localbench-report` が `results/` と `conf/` から、次の3つを作る。
 
-- **解説動画（ManimBench）**：1行が「重み × 推論サーバ設定 × TTS」。動画の Drive のリンクは載せず、ファイル名だけを出す。
-- **総合ランキング**：1行が1構成。総合（コード・paperapp・paperbot の重み付き平均。すべてそろった構成だけ）の降順、総合が無いものは decode の速い順に並べる。速度の代表値は入力 4096 トークン・同時実行 1。公称値の列も並べる。
-- **重みの一覧**：計測前のものも含めた全ての重み。
-- **公称ベンチ**：元モデルごとの公称値と出典。
-- **速度の詳細**、**構成の詳細**：折りたたんで表示する。
-
-重みと列は `conf/report.yaml` で変える。
+- **README**：要点だけを載せる。Artificial Analysis にならった図3枚（コーディングの合格率、生成速度、その2つの散布図。`docs/figures/*.svg`）と、1行が1つの重みの表。
+  - コーディングは、基準のハーネスでコードベンチ3種をすべて測った推論サーバ設定の、合格率の平均。3種がそろわないモデルは空欄にし、図にも載せない。
+  - 生成速度は、入力 4096 トークン・同時実行 1 の中央値で、重みごとに最も速い推論サーバ設定の値。散布図の速度だけは、コーディングを測った設定の値を使う。
+  - 図は描画の依存を増やさないよう SVG を直接書く。GitHub では画像として表示され操作できないので、値は図の中に文字で書く。
+- **docs/results.md**：全ての構成の表と一覧。重みごとの最良構成の要約、コーディングエージェント（1行が「重み × 推論サーバ設定 × ハーネス」）、解説動画（ManimBench）、総合ランキング（公称値つき）、推論サーバ設定、重み、公称ベンチ、ハーネス、速度と構成の詳細。
+- 重みの表示名は `conf/weights/*.yaml` の `name`、列は `conf/report.yaml` で変える。
 
 ## 本番への載せ替え
 

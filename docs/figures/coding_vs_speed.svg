@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="440" viewBox="0 0 760 440" font-family="-apple-system, 'Hiragino Sans', 'Noto Sans CJK JP', 'Yu Gothic', 'Segoe UI', sans-serif">
+<title>コーディングと生成速度</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="20.0" y="30.0" font-size="17" fill="#191919" text-anchor="start" font-weight="600">コーディングと生成速度</text>
+<text x="20.0" y="52.0" font-size="12" fill="#666666" text-anchor="start">右上ほど、速くてよく解ける。速度はコーディングを測った推論サーバ設定の値</text>
+<line x1="64.0" y1="76" x2="64.0" y2="384" stroke="#bdbdbd" stroke-width="1"/>
+<text x="64.0" y="402.0" font-size="11" fill="#666666" text-anchor="middle">100</text>
+<line x1="232.0" y1="76" x2="232.0" y2="384" stroke="#e6e6e6" stroke-width="1"/>
+<text x="232.0" y="402.0" font-size="11" fill="#666666" text-anchor="middle">150</text>
+<line x1="400.0" y1="76" x2="400.0" y2="384" stroke="#e6e6e6" stroke-width="1"/>
+<text x="400.0" y="402.0" font-size="11" fill="#666666" text-anchor="middle">200</text>
+<line x1="568.0" y1="76" x2="568.0" y2="384" stroke="#e6e6e6" stroke-width="1"/>
+<text x="568.0" y="402.0" font-size="11" fill="#666666" text-anchor="middle">250</text>
+<line x1="736.0" y1="76" x2="736.0" y2="384" stroke="#e6e6e6" stroke-width="1"/>
+<text x="736.0" y="402.0" font-size="11" fill="#666666" text-anchor="middle">300</text>
+<line x1="64" y1="384.0" x2="736" y2="384.0" stroke="#bdbdbd" stroke-width="1"/>
+<text x="56.0" y="388.0" font-size="11" fill="#666666" text-anchor="end">40%</text>
+<line x1="64" y1="281.3" x2="736" y2="281.3" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56.0" y="285.3" font-size="11" fill="#666666" text-anchor="end">60%</text>
+<line x1="64" y1="178.7" x2="736" y2="178.7" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56.0" y="182.7" font-size="11" fill="#666666" text-anchor="end">80%</text>
+<line x1="64" y1="76.0" x2="736" y2="76.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56.0" y="80.0" font-size="11" fill="#666666" text-anchor="end">100%</text>
+<text x="400.0" y="426.0" font-size="12" fill="#666666" text-anchor="middle">生成速度（tok/s）</text>
+<text transform="translate(18 230.0) rotate(-90)" font-size="12" fill="#666666" text-anchor="middle">コーディング（%）</text>
+<text x="317.5" y="157.0" font-size="12" fill="#191919" text-anchor="start">Muse Glimmer 1.5 非検閲 (Q6_K)</text>
+<text x="428.8" y="174.1" font-size="12" fill="#191919" text-anchor="start">Muse Glimmer 1.5 (INT4)</text>
+<text x="271.4" y="182.7" font-size="12" fill="#191919" text-anchor="start">Qwen4-35B 非検閲</text>
+<text x="265.8" y="199.8" font-size="12" fill="#191919" text-anchor="start">Swift-Qwen4 非検閲</text>
+<text x="295.6" y="259.7" font-size="12" fill="#191919" text-anchor="start">SelfForge-35B</text>
+<text x="297.4" y="345.2" font-size="12" fill="#191919" text-anchor="start">Gemma 4 26B-A4B (MXFP4)</text>
+<text x="174.0" y="353.8" font-size="12" fill="#191919" text-anchor="start">Cascade-3 30B</text>
+<circle cx="552.6" cy="153.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="619.9" cy="170.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="262.4" cy="178.7" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="256.8" cy="195.8" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="286.6" cy="255.7" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="288.4" cy="341.2" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="286.0" cy="349.8" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+</svg>
