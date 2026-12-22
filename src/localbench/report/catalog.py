@@ -13,6 +13,8 @@ from omegaconf import OmegaConf
 @dataclass(frozen=True)
 class WeightsInfo:
     id: str
+    # 図と README の表に出す表示名。同じモデルの量子化違いも見分けられる名前にする
+    name: str
     base_model_id: str
     hf_repo: str | None
     quant: str
@@ -48,6 +50,7 @@ def load_weights(conf_dir: Path) -> list[WeightsInfo]:
         weights.append(
             WeightsInfo(
                 id=data["id"],
+                name=data["name"],
                 base_model_id=file_to_id[_base_model_file(data)],
                 hf_repo=data.get("hf_repo"),
                 quant=data["quant"],

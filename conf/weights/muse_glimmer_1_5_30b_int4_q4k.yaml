@@ -4,6 +4,7 @@ defaults:
   - /base_model@base_model: muse_glimmer_1_5_30b
 
 id: muse-glimmer-1.5-30b-int4-q4k
+name: "Muse Glimmer 1.5 (INT4)"
 hf_repo: meta-models/Muse-Glimmer-1.5-30B-GGUF
 files: [Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf]
 quant: INT4-Q4_K

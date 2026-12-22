@@ -3,6 +3,7 @@ defaults:
   - /base_model@base_model: qwen4_35b_a3b
 
 id: selfforge-35b-gen4-q4km
+name: "SelfForge-35B"
 hf_repo: joshuaswarren/SelfForge-35B
 files: [SelfForge-35B-gen4-Q4_K_M.gguf]
 quant: Q4_K_M

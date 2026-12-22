@@ -3,6 +3,7 @@ defaults:
   - /base_model@base_model: nemochonk_nano_95b_a7b
 
 id: nemochonk-nano-95b-a7b-uncensored-mxfp4-moe
+name: "Mistral 5 Nano 非検閲"
 hf_repo: AtomicChat/NemoChonk-Nano-95B-A7B-Uncensored-GGUF
 files:
   - NemoChonk-Nano-95B-A7B-Preview-Uncensored-MXFP4_MOE-00001-of-00002.gguf

@@ -6,13 +6,23 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from omegaconf import OmegaConf
 
-from localbench.records import load_records
-from localbench.report import tables
-from localbench.report.catalog import load_base_models, load_harnesses, load_servers, load_weights
+from localbench.records import RunRecord, load_records
+from localbench.report import figures, overview, tables
+from localbench.report.catalog import (
+    HarnessInfo,
+    ServerInfo,
+    WeightsInfo,
+    load_base_models,
+    load_harnesses,
+    load_servers,
+    load_weights,
+)
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 # README の中で自動生成する範囲。この2行の間は手で編集しない
@@ -20,21 +30,52 @@ START_MARKER = "<!-- localbench:report:start -->"
 END_MARKER = "<!-- localbench:report:end -->"
 
 
-def render(repo_root: Path) -> str:
-    """README に埋め込む自動生成部分の Markdown を作る。"""
+# 表と図を作るのに使う、conf/ と results/ から読んだもの
+@dataclass(frozen=True)
+class ReportInputs:
+    report_cfg: dict[str, Any]
+    base_models: dict[str, dict[str, Any]]
+    weights: list[WeightsInfo]
+    servers: list[ServerInfo]
+    harnesses: list[HarnessInfo]
+    # ManimBench 以外の記録を構成ごとにまとめたもの
+    rows: list[tables.ConfigRow]
+    # ManimBench の記録は1つに複数の TTS の結果を持つので、構成ごとの表とは分けて別の表にする
+    manim_records: list[RunRecord]
+    # 最も新しい記録の日付（YYYY-MM-DD）。記録が無ければ None
+    latest_date: str | None
+
+
+def load_inputs(repo_root: Path) -> ReportInputs:
+    """conf/ と results/ を読み、表と図を作るのに必要なものをまとめて返す。"""
     conf_dir = repo_root / "conf"
     report_cfg = OmegaConf.to_container(OmegaConf.load(conf_dir / "report.yaml"), resolve=True)
-    base_models = load_base_models(conf_dir)
-    weights = load_weights(conf_dir)
-    weights_by_id = {w.id: w for w in weights}
-    servers = load_servers(conf_dir)
-    servers_by_id = {s.id: s for s in servers}
-    harnesses = load_harnesses(conf_dir)
-    # ManimBench の記録は1つに複数の TTS の結果を持つので、構成ごとの表とは分けて別の表にする
     manim_ids = [b["id"] for b in report_cfg.get("manim_benches", [])]
     records = load_records(repo_root / "results")
-    rows = tables.group_by_config([r for r in records if r.bench_id not in manim_ids])
-    manim_records = [r for r in records if r.bench_id in manim_ids]
+    return ReportInputs(
+        report_cfg=report_cfg,
+        base_models=load_base_models(conf_dir),
+        weights=load_weights(conf_dir),
+        servers=load_servers(conf_dir),
+        harnesses=load_harnesses(conf_dir),
+        rows=tables.group_by_config([r for r in records if r.bench_id not in manim_ids]),
+        manim_records=[r for r in records if r.bench_id in manim_ids],
+        latest_date=max((r.created_at[:10] for r in records if r.status == "ok"), default=None),
+    )
+
+
+def render_details(inputs: ReportInputs) -> str:
+    """docs/results.md に載せる、全構成の表と一覧の Markdown を作る。リンクはリポジトリの最上位から見たパスで書く。"""
+    report_cfg = inputs.report_cfg
+    base_models = inputs.base_models
+    weights = inputs.weights
+    weights_by_id = {w.id: w for w in weights}
+    servers = inputs.servers
+    servers_by_id = {s.id: s for s in servers}
+    harnesses = inputs.harnesses
+    manim_ids = [b["id"] for b in report_cfg.get("manim_benches", [])]
+    rows = inputs.rows
+    manim_records = inputs.manim_records
     head = report_cfg["headline_speed"]
     has_code = tables.has_code_bench_results(rows, report_cfg)
     coding_section: list[str]
@@ -72,7 +113,7 @@ def render(repo_root: Path) -> str:
         ]
 
     sections = [
-        "### モデル別の最良構成（要約）",
+        "## モデル別の最良構成（要約）",
         "",
         f"重みごとに最良の 1 構成だけを抽出（速度は入力 {head['input_tokens']} トークン・同時実行 "
         f"{head['concurrency']}、32k は 32768 トークン・同時実行 1、c4 は 4 並列合計の中央値）。"
@@ -82,11 +123,11 @@ def render(repo_root: Path) -> str:
         if rows
         else "まだ計測していない。",
         "",
-        "### コーディングエージェント（本番ベンチ）",
+        "## コーディングエージェント（本番ベンチ）",
         "",
         *coding_section,
         "",
-        "### 解説動画（ManimBench）",
+        "## 解説動画（ManimBench）",
         "",
         "1つのローカル LLM に、Vision Transformer の解説動画の構成案、台本、事実確認、Manim の場面のコード、"
         "見た目の確認までを Claude Code の上で通しで行わせ、できた台本と場面から TTS ごとに動画を作った結果。"
@@ -98,7 +139,7 @@ def render(repo_root: Path) -> str:
         if manim_records
         else "公開している記録はまだ無い。計測の状況は [docs/design.md](docs/design.md) の ManimBench の節にある。",
         "",
-        "### 詳細一覧・カタログ",
+        "## 詳細一覧・カタログ",
         "",
         f"<details><summary>総合ランキング（全 {len(rows)} 構成・基準ハーネス / 公称値つき）</summary>",
         "",
@@ -161,7 +202,96 @@ def replace_between_markers(text: str, body: str) -> str:
     return pattern.sub(lambda _: f"{START_MARKER}\n{body}\n{END_MARKER}", text)
 
 
+# 図の置き場（リポジトリの最上位から見たパス）。README と docs/results.md から参照する
+FIGURE_DIR = "docs/figures"
+# 全構成の表と一覧を載せる、自動生成のページ
+DETAILS_PAGE = "docs/results.md"
+
+
+def render_overview(inputs: ReportInputs) -> tuple[str, dict[str, str]]:
+    """README の自動生成範囲（図とモデルごとの表）の Markdown と、図の SVG（ファイル名から中身）を作る。"""
+    cfg = inputs.report_cfg
+    head = cfg["headline_speed"]
+    summaries = overview.summarize_models(inputs.rows, {w.id: w for w in inputs.weights}, cfg)
+    coded = [s for s in summaries if s.coding is not None]
+    timed = [s for s in summaries if s.best_decode_tps is not None]
+    bench_labels = "、".join(b["label"] for b in cfg.get("code_benches", []))
+    harness = next((h.name for h in inputs.harnesses if h.id == cfg["code_reference_harness"]), "基準のハーネス")
+    svgs: dict[str, str] = {}
+    if coded:
+        svgs["coding.svg"] = figures.bar_chart(
+            "コーディング（合格率）",
+            f"コードベンチ3種の平均。ハーネスは {harness}",
+            [figures.Bar(s.name, s.coding, f"{s.coding:.0f}%") for s in coded],
+            axis_max=100,
+            unit="%",
+        )
+    if timed:
+        svgs["speed.svg"] = figures.bar_chart(
+            "生成速度（tok/s）",
+            f"入力 {head['input_tokens']:,} トークン・同時実行 {head['concurrency']}",
+            [figures.Bar(s.name, s.best_decode_tps, f"{s.best_decode_tps:.0f}") for s in timed],
+        )
+    scatter = [s for s in coded if s.coding_decode_tps is not None]
+    if scatter:
+        svgs["coding_vs_speed.svg"] = figures.scatter_chart(
+            "コーディングと生成速度",
+            "右上ほど、速くてよく解ける。速度はコーディングを測った推論サーバ設定の値",
+            [figures.Point(s.name, s.coding_decode_tps, s.coding) for s in scatter],
+            x_label="生成速度（tok/s）",
+            y_label="コーディング（%）",
+            y_bounds=(0, 100),
+            y_unit="%",
+        )
+
+    def img(name: str, alt: str, width: str) -> str:
+        # 高さの違う図を横に並べても上端がそろうよう align="top" を付ける（GitHub は style を消すが align は残す）
+        return f'<img src="{FIGURE_DIR}/{name}" alt="{alt}" width="{width}" align="top">' if name in svgs else ""
+
+    lines = [
+        f"最終更新: {inputs.latest_date}" if inputs.latest_date else "まだ計測していない。",
+        "",
+        "<p>",
+        img("coding.svg", "コーディングの合格率", "49%"),
+        img("speed.svg", "生成速度", "49%"),
+        "</p>",
+        "",
+        img("coding_vs_speed.svg", "コーディングと生成速度", "100%"),
+        "",
+        overview.overview_table(summaries, cfg) if summaries else "",
+        "",
+        f"- コーディング: {bench_labels}の各20問を {harness} で解かせた合格率の平均。3種とも測ったモデルだけに出す。",
+        f"- 生成速度: 入力 {head['input_tokens']:,} トークン・同時実行 {head['concurrency']} の中央値。"
+        "モデルごとに最も速い推論サーバ設定の値。",
+        f"- 全ての構成の数値、速度の詳細、推論サーバ設定は [{DETAILS_PAGE}]({DETAILS_PAGE}) にある。",
+    ]
+    return "\n".join(lines), svgs
+
+
+def details_page(inputs: ReportInputs) -> str:
+    """docs/results.md の中身を作る。docs/ に置くので、リポジトリの最上位から見たリンクを1段上から見たものに直す。"""
+    body = re.sub(r"\]\((?!https?://|#|\.\./)", "](../", render_details(inputs))
+    return "\n".join(
+        [
+            "# 計測結果の詳細",
+            "",
+            "`uv run localbench-report` が results/ と conf/ から自動で作る。手で編集しない。"
+            "要約は [README](../README.md) にある。",
+            "",
+            body,
+            "",
+        ]
+    )
+
+
 def main() -> None:
+    inputs = load_inputs(_REPO_ROOT)
     readme = _REPO_ROOT / "README.md"
-    readme.write_text(replace_between_markers(readme.read_text(), render(_REPO_ROOT)))
-    print(f"更新した: {readme}")
+    body, svgs = render_overview(inputs)
+    readme.write_text(replace_between_markers(readme.read_text(), body))
+    figure_dir = _REPO_ROOT / FIGURE_DIR
+    figure_dir.mkdir(parents=True, exist_ok=True)
+    for name, svg in svgs.items():
+        (figure_dir / name).write_text(svg)
+    (_REPO_ROOT / DETAILS_PAGE).write_text(details_page(inputs))
+    print(f"更新した: {readme}、{_REPO_ROOT / DETAILS_PAGE}、{figure_dir}（図 {len(svgs)} 枚）")

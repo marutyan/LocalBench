@@ -3,6 +3,7 @@ defaults:
   - /base_model@base_model: nemotron_cascade_3_30b_a3b
 
 id: nemotron-cascade-3-30b-a3b-q4km
+name: "Cascade-3 30B"
 hf_repo: Jpluethe/Nemotron-Labs-Cascade-3-30B-A3B-GGUF
 files: [cascade-3-Q4_K_M.gguf]
 quant: Q4_K_M

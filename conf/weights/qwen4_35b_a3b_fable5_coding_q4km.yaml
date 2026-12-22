@@ -3,6 +3,7 @@ defaults:
   - /base_model@base_model: qwen4_35b_a3b
 
 id: qwen4-35b-a3b-fable5-coding-q4km
+name: "Qwen4-35B Fable5 蒸留"
 hf_repo: banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF
 files: [Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF-Q4_K_M.gguf]
 quant: Q4_K_M

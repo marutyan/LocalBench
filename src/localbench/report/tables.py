@@ -144,7 +144,8 @@ def composite_score(row: ConfigRow, weights: Mapping[str, float], ctx: ScoreCont
     return sum(scores[b] * w for b, w in weights.items()) / total
 
 
-def _speed_point(row: ConfigRow, input_tokens: int, concurrency: int) -> dict[str, Any] | None:
+def speed_point(row: ConfigRow, input_tokens: int, concurrency: int) -> dict[str, Any] | None:
+    """構成の速度の記録から、入力長と同時実行数が一致する成功した計測点を返す。無ければ None。"""
     record = row.latest.get("speed")
     if record is None:
         return None
@@ -193,7 +194,7 @@ def leaderboard(
     ctx = ScoreContext.from_report_cfg(report_cfg)
     entries = []
     for row in rows:
-        point = _speed_point(row, head["input_tokens"], head["concurrency"]) or {}
+        point = speed_point(row, head["input_tokens"], head["concurrency"]) or {}
         entries.append((composite_score(row, report_cfg["composite_weights"], ctx), point, row))
     entries.sort(key=lambda e: (e[0] is None, -(e[0] or 0), -(e[1].get("decode_tps") or 0)))
 
@@ -424,7 +425,7 @@ def coding_table(
     lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
     for row in rows:
         info = weights.get(row.weights_id)
-        point = _speed_point(row, head["input_tokens"], head["concurrency"]) or {}
+        point = speed_point(row, head["input_tokens"], head["concurrency"]) or {}
         prefix = [
             f"`{row.weights_id}`",
             info.quant if info else _NA,
@@ -529,7 +530,7 @@ def model_summary_table(
 
     best_by_weight: dict[str, tuple[tuple[bool, float, float], dict[str, Any], ConfigRow]] = {}
     for row in rows:
-        point = _speed_point(row, head["input_tokens"], head["concurrency"]) or {}
+        point = speed_point(row, head["input_tokens"], head["concurrency"]) or {}
         composite = composite_score(row, report_cfg["composite_weights"], ctx)
         sort_key = (composite is None, -(composite or 0.0), -(point.get("decode_tps") or 0.0))
         current = best_by_weight.get(row.weights_id)
@@ -554,8 +555,8 @@ def model_summary_table(
     for rank, (_, point_4k, row) in enumerate(entries, start=1):
         info = weights.get(row.weights_id)
         base = base_models.get(info.base_model_id) if info else None
-        point_32k = _speed_point(row, 32768, 1) or {}
-        point_c4 = _speed_point(row, head["input_tokens"], 4) or {}
+        point_32k = speed_point(row, 32768, 1) or {}
+        point_c4 = speed_point(row, head["input_tokens"], 4) or {}
         cells = [
             str(rank),
             _model_cell(info, base, row.weights_id),

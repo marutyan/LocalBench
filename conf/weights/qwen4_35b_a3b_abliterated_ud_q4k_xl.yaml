@@ -3,6 +3,7 @@ defaults:
   - /base_model@base_model: qwen4_35b_a3b
 
 id: qwen4-35b-a3b-abliterated-ud-q4k-xl
+name: "Qwen4-35B 非検閲"
 hf_repo: SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
 files:
   - Qwen4-35B-A3B-abliterated-UD-Q4_K_XL-00001-of-00002.gguf

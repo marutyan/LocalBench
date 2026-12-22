@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="470" viewBox="0 0 520 470" font-family="-apple-system, 'Hiragino Sans', 'Noto Sans CJK JP', 'Yu Gothic', 'Segoe UI', sans-serif">
+<title>生成速度（tok/s）</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="20.0" y="30.0" font-size="17" fill="#191919" text-anchor="start" font-weight="600">生成速度（tok/s）</text>
+<text x="20.0" y="52.0" font-size="12" fill="#666666" text-anchor="start">入力 4,096 トークン・同時実行 1</text>
+<line x1="260.1" y1="70" x2="260.1" y2="436.0" stroke="#bdbdbd" stroke-width="1"/>
+<text x="260.1" y="454.0" font-size="11" fill="#666666" text-anchor="middle">0</text>
+<line x1="328.1" y1="70" x2="328.1" y2="436.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="328.1" y="454.0" font-size="11" fill="#666666" text-anchor="middle">100</text>
+<line x1="396.2" y1="70" x2="396.2" y2="436.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="396.2" y="454.0" font-size="11" fill="#666666" text-anchor="middle">200</text>
+<line x1="464.2" y1="70" x2="464.2" y2="436.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="464.2" y="454.0" font-size="11" fill="#666666" text-anchor="middle">300</text>
+<text x="250.1" y="96.0" font-size="12" fill="#191919" text-anchor="end">Muse Glimmer 1.5 (INT4)</text>
+<path d="M260.1,82.0 h176.7 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-176.7 z" fill="#257de0"/>
+<text x="446.7" y="96.0" font-size="12" fill="#191919" text-anchor="start" font-weight="600">265</text>
+<text x="250.1" y="126.0" font-size="12" fill="#191919" text-anchor="end">Muse Glimmer 1.5 非検閲 (Q6_K)</text>
+<path d="M260.1,112.0 h163.0 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-163.0 z" fill="#257de0"/>
+<text x="433.1" y="126.0" font-size="12" fill="#191919" text-anchor="start" font-weight="600">245</text>
+<text x="250.1" y="156.0" font-size="12" fill="#191919" text-anchor="end">Gemma 4 26B-A4B (MXFP4)</text>
+<path d="M260.1,142.0 h118.1 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-118.1 z" fill="#257de0"/>
+<text x="388.2" y="156.0" font-size="12" fill="#191919" text-anchor="start" font-weight="600">179</text>
+<text x="250.1" y="186.0" font-size="12" fill="#191919" text-anchor="end">SelfForge-35B</text>
+<path d="M260.1,172.0 h109.1 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-109.1 z" fill="#257de0"/>
+<text x="379.2" y="186.0" font-size="12" fill="#191919" text-anchor="start" font-weight="600">166</text>
+<text x="250.1" y="216.0" font-size="12" fill="#191919" text-anchor="end">Cascade-3 30B</text>
+<path d="M260.1,202.0 h109.0 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-109.0 z" fill="#257de0"/>
+<text x="379.1" y="216.0" font-size="12" fill="#191919" text-anchor="start" font-weight="600">166</text>
+<text x="250.1" y="246.0" font-size="12" fill="#191919" text-anchor="end">Qwen4-35B 非検閲</text>
+<path d="M260.1,232.0 h104.2 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-104.2 z" fill="#257de0"/>
+<text x="374.3" y="246.0" font-size="12" fill="#191919" text-anchor="start" font-weight="600">159</text>
+<text x="250.1" y="276.0" font-size="12" fill="#191919" text-anchor="end">Swift-Qwen4 非検閲</text>
+<path d="M260.1,262.0 h103.1 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-103.1 z" fill="#257de0"/>
+<text x="373.2" y="276.0" font-size="12" fill="#191919" text-anchor="start" font-weight="600">157</text>
+<text x="250.1" y="306.0" font-size="12" fill="#191919" text-anchor="end">Qwen3.8-Flash-Next 非検閲</text>
+<path d="M260.1,292.0 h58.2 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-58.2 z" fill="#257de0"/>
+<text x="328.3" y="306.0" font-size="12" fill="#191919" text-anchor="start" font-weight="600">91</text>
+<text x="250.1" y="336.0" font-size="12" fill="#191919" text-anchor="end">Mistral 5 Nano 非検閲</text>
+<path d="M260.1,322.0 h41.8 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-41.8 z" fill="#257de0"/>
+<text x="311.9" y="336.0" font-size="12" fill="#191919" text-anchor="start" font-weight="600">67</text>
+<text x="250.1" y="366.0" font-size="12" fill="#191919" text-anchor="end">DeepSeek-V4.1-Flash 非検閲</text>
+<path d="M260.1,352.0 h18.0 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-18.0 z" fill="#257de0"/>
+<text x="288.1" y="366.0" font-size="12" fill="#191919" text-anchor="start" font-weight="600">32</text>
+<text x="250.1" y="396.0" font-size="12" fill="#191919" text-anchor="end">GLM-5.3-Flash 非検閲</text>
+<path d="M260.1,382.0 h14.9 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-14.9 z" fill="#257de0"/>
+<text x="285.0" y="396.0" font-size="12" fill="#191919" text-anchor="start" font-weight="600">28</text>
+<text x="250.1" y="426.0" font-size="12" fill="#191919" text-anchor="end">Mistral 5 Flash 422B 非検閲</text>
+<path d="M260.1,412.0 h9.8 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-9.8 z" fill="#257de0"/>
+<text x="279.8" y="426.0" font-size="12" fill="#191919" text-anchor="start" font-weight="600">20</text>
+</svg>

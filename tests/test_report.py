@@ -1,12 +1,14 @@
 """記録と conf から README の表が作れること、総合と並び順の規則を確かめる。"""
 
+import dataclasses
+import re
 from pathlib import Path
 
 import pytest
 
 from localbench.records import RunRecord
-from localbench.report import tables
-from localbench.report.catalog import load_base_models, load_servers, load_weights
+from localbench.report import figures, overview, tables
+from localbench.report.catalog import WeightsInfo, load_base_models, load_servers, load_weights
 from localbench.report.cli import END_MARKER, START_MARKER, replace_between_markers
 
 CONF = Path(__file__).resolve().parents[1] / "conf"
@@ -440,3 +442,86 @@ def test_manim_records_stay_out_of_config_rows():
     record = _manim("2026-12-21T00:00:00+09:00", {"tts-1": {"status": "ok"}})
     entries = tables.latest_manim_entries([record, _record("a", "speed", _speed(10.0))], ["manimbench"])
     assert [(r.bench_id, tts_id) for r, tts_id, _ in entries] == [("manimbench", "tts-1")]
+
+
+def _on_server(record, server_id):
+    return dataclasses.replace(record, server_id=server_id, run_id=f"{record.run_id}-{server_id}")
+
+
+def _weights(weights_id, name):
+    return WeightsInfo(weights_id, name, "base", None, "Q4", 10.0, "local", None, [])
+
+
+OVERVIEW_CFG = {
+    **REPORT_CFG,
+    "code_reference_harness": "h1",
+    "code_benches": [{"id": "code-a", "label": "A"}, {"id": "code-b", "label": "B"}],
+}
+
+
+def test_summarize_models_takes_coding_from_complete_config_and_fastest_speed():
+    def code(weights_id, bench, passed, harness="h1"):
+        return _record(weights_id, bench, {"pass_rate": passed / 20, "passed": passed, "total": 20}, harness=harness)
+
+    records = [
+        # 重み a: コード向けの設定 code で2種とも測り（平均 75%、速度 100）、別の設定 fast の方が速い（150）
+        _on_server(code("a", "code-a", 16), "code"),
+        _on_server(code("a", "code-b", 14), "code"),
+        _on_server(_record("a", "speed", _speed(100.0)), "code"),
+        _on_server(_record("a", "speed", _speed(150.0)), "fast"),
+        # 基準以外のハーネスの成績は使わない
+        _on_server(code("a", "code-a", 20, harness="h2"), "fast"),
+        # 重み b: 1種だけ測ったのでコーディングは出さない
+        code("b", "code-a", 20),
+        _record("b", "speed", _speed(300.0)),
+    ]
+    rows = tables.group_by_config(records)
+    summaries = overview.summarize_models(rows, {"a": _weights("a", "A 4B"), "b": _weights("b", "B 8B")}, OVERVIEW_CFG)
+    assert [s.weights_id for s in summaries] == ["a", "b"]
+    a, b = summaries
+    assert a.coding == pytest.approx(75.0)
+    assert a.code_passed == {"code-a": (16, 20), "code-b": (14, 20)}
+    assert (a.coding_decode_tps, a.best_decode_tps) == (100.0, 150.0)
+    assert b.coding is None and b.code_passed == {"code-a": (20, 20)}
+
+    table = overview.overview_table(summaries, OVERVIEW_CFG).splitlines()
+    assert table[2] == "| 1 | A 4B | Q4 | **75%** | 16/20 | 14/20 | 150 | 10 |"
+    assert table[3] == "| 2 | B 8B | Q4 | — | 20/20 | — | 300 | 10 |"
+
+
+def test_bar_chart_sorts_bars_and_escapes_labels():
+    svg = figures.bar_chart(
+        "速度", "条件", [figures.Bar("small <a>", 10.0, "10"), figures.Bar("big & fast", 90.0, "90")], unit="%"
+    )
+    assert svg.startswith("<svg") and 'width="520"' in svg
+    assert "small &lt;a&gt;" in svg and "big &amp; fast" in svg
+    assert svg.index("big &amp; fast") < svg.index("small &lt;a&gt;")
+
+
+def test_scatter_chart_keeps_labels_of_close_points_apart():
+    points = [figures.Point("model one", 166.8, 48.3), figures.Point("model two", 166.1, 46.7)]
+    svg = figures.scatter_chart("図", "説明", points, x_label="x", y_label="y", y_bounds=(0, 100), y_unit="%")
+    boxes = []
+    for m in re.finditer(r'<text x="([\d.]+)" y="([\d.]+)" font-size="12"[^>]*>(model [a-z]+)</text>', svg):
+        x, y = float(m.group(1)), float(m.group(2))
+        boxes.append((x, y - 11, figures.text_width(m.group(3), 12), 14))
+    assert len(boxes) == 2
+    (x1, y1, w1, h1), (x2, y2, w2, h2) = boxes
+    assert not (x1 < x2 + w2 and x2 < x1 + w1 and y1 < y2 + h2 and y2 < y1 + h1)
+
+
+def test_nice_range_pads_points_and_stays_in_bounds():
+    assert figures.nice_range(46.7, 85.0, floor=0, ceiling=100) == (40, 100, 20)
+    assert figures.nice_max(265.5) == (300, 100)
+
+
+def test_overview_references_only_generated_figures_and_details_links_work_from_docs():
+    from localbench.report import cli
+
+    inputs = cli.load_inputs(CONF.parent)
+    body, svgs = cli.render_overview(inputs)
+    referenced = set(re.findall(r'src="docs/figures/([^"]+)"', body))
+    assert referenced == set(svgs)
+    details = cli.details_page(inputs)
+    # docs/ に置くページなので、リポジトリ内へのリンクは1段上から辿る
+    assert "](conf/" not in details and "](../conf/server/" in details

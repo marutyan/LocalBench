@@ -3,6 +3,7 @@ defaults:
   - /base_model@base_model: deepseek_v4_1_flash_1214
 
 id: deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs
+name: "DeepSeek-V4.1-Flash 非検閲"
 hf_repo: AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF
 files:
   - DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00001-of-00007.gguf
