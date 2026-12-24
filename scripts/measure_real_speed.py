@@ -239,13 +239,14 @@ def main() -> None:
     requests = [r for r in json.loads(args.inputs.read_text()) if not args.targets or r["target"] in args.targets]
     cfg = _load_config(args.overrides, _parse_pairs(args.set))
     for seed in range(args.first_seed, args.first_seed + args.repeats):
-        stem = args.out / f"{args.label}__seed{seed}"
-        if stem.with_suffix(".json").exists():
-            raise SystemExit(f"結果が既にある: {stem}.json")
+        # ラベルに小数点（p0.5 など）が入るので、with_suffix は使わず拡張子を足す
+        result_path = args.out / f"{args.label}__seed{seed}.json"
+        if result_path.exists():
+            raise SystemExit(f"結果が既にある: {result_path}")
         params = {"seed": seed, **_parse_pairs(args.request)}
-        record = measure(cfg, requests, params, stem.with_suffix(".log"))
+        record = measure(cfg, requests, params, args.out / f"{args.label}__seed{seed}.log")
         condition = {"label": args.label, "seed": seed, "server": cfg["server"], "weights_id": cfg["weights"]["id"]}
-        stem.with_suffix(".json").write_text(json.dumps(condition | record, ensure_ascii=False, indent=1))
+        result_path.write_text(json.dumps(condition | record, ensure_ascii=False, indent=1))
         print(args.label, f"seed={seed}", json.dumps(record["summary"], ensure_ascii=False), flush=True)
 
 
