@@ -1,7 +1,8 @@
-"""同じ重みと推論サーバでハーネスだけを替えたコードベンチの記録を集計し、比べる表を Markdown で出す。
+"""コードベンチの記録を集計し、比べる表を Markdown で出す。主な用途は、ハーネスだけを替えた比較である。
 
 合否、時間切れ、時間、ハーネスが数えたトークンは harbor_results の集計をそのまま使い、
 キャッシュの効きと実際の速度は、ハーネスの数え方に左右されない推論サーバのログから計算する。
+SWE-bench では、上流のリポジトリから修正の中身を取得した課題を軌跡から拾い、除いた場合の合格数も出す。
 
 使い方（emma で。--match はジョブのディレクトリ名に含まれる文字列で、複数指定するとすべてを含むものだけを選ぶ）:
   uv run python scripts/summarize_harness_runs.py --match int4-q4k__muse15-int4-b1-gpu1-kvq8-dflash__
@@ -10,18 +11,22 @@
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
+import math
 import re
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from localbench.codebench.harbor_results import parse_trial_result, summarize_harbor_job
+from localbench.codebench.harbor_results import TrialSummary, parse_trial_result, summarize_harbor_job
+from localbench.codebench.tool_errors import _match_step_results
 
 # LocalBench が Harbor に書かせるジョブの置き場所。推論サーバのログはこの下の _logs にある
 _JOBS_DIR = Path("~/.local/share/localbench/harbor/jobs").expanduser()
+_SWE_BENCH = "code-swebench-verified"
 
 # 推論サーバが1リクエストの終わりに書く行。行頭の時刻は使わず、task 番号でまとめる
 _PROMPT = re.compile(r"\| task (\d+) \| prompt eval time =\s+([\d.]+) ms /\s+(\d+) tokens")
@@ -35,6 +40,30 @@ _CODEX_EXIT = re.compile(
     r"\A(?:Chunk ID: .*\n)?Wall time: .*\n(?:Process exited with code|Output:\nExit code:) (-?\d+)"
 )
 _MINI_EXIT = re.compile(r'\A\{\s*"returncode": (-?\d+)')
+# mini-SWE-agent が提出のコマンドを実行せずに終えるときの結果。失敗ではない
+_MINI_SUBMIT = "action was not executed"
+
+# 上流から取得したものの分類。DIFF と FILE は中身が返ったもの、TRIED は失敗、404、検索や一覧だけのもの
+DIFF = "差分"
+FILE = "ファイル"
+TRIED = "試みのみ"
+
+# 外部から取りに行くコマンドや関数
+_FETCH = re.compile(
+    r"\b(?:curl|wget|urlopen|urlretrieve|WebFetch)\b|\brequests\.get\b|\bgit\b.*\b(?:clone|fetch|pull|ls-remote)\b"
+)
+# 取得に失敗したことを示す行
+_FAILED_LINE = re.compile(
+    r"404|Not Found|rate limit|Could not resolve|couldn't find remote|^fatal:|^ERROR:|No matching distribution"
+    r"|timed out",
+    re.IGNORECASE,
+)
+# 中身ではない行（curl の進み具合、HTTP のヘッダ、git の途中経過、件数やファイルの大きさだけの行）
+_NOISE_LINE = re.compile(
+    r"% Total|Dload|^[\d\s:.kMG-]+$|^HTTP/|^[a-z][a-z-]*: \S|^Cloning into|^\d+ \S+$|^[-d]rw|documentation_url|^\W*$"
+)
+# 中身と認める最小の文字数。状態番号や件数だけの短い出力を、取得と数えないため
+_MIN_CONTENT = 40
 
 
 # 1回の実行（run_id）の推論サーバのログから数えた合計。時間はミリ秒、トークンは件数
@@ -105,36 +134,131 @@ def count_failed_calls(trajectory: dict[str, Any], harness_id: str) -> int:
                 failed += text.startswith("unsupported call:") or bool(exit_code and exit_code[1] != "0")
             elif harness_id == "mini-swe-agent":
                 exit_code = _MINI_EXIT.match(text)
-                failed += bool(exit_code and exit_code[1] != "0")
+                failed += bool(exit_code and exit_code[1] != "0" and _MINI_SUBMIT not in text)
             else:
                 raise ValueError(f"失敗の数え方を決めていないハーネス: {harness_id}")
     return failed
+
+
+def _tool_texts(trajectory: dict[str, Any]) -> list[tuple[str, str]]:
+    """軌跡のツール呼び出しを、（引数の文字列、結果の本文）の組で順に返す。"""
+    pairs = []
+    for step in trajectory["steps"]:
+        calls = step.get("tool_calls") or []
+        if step.get("source") != "agent" or not calls:
+            continue
+        for call, result in zip(calls, _match_step_results(calls, step.get("observation")), strict=True):
+            values = (call.get("arguments") or {}).values()
+            text = " ".join([str(call.get("function_name")), *(v for v in values if isinstance(v, str))])
+            content = str((result or {}).get("content") or "")
+            if content.startswith("{"):
+                # mini-SWE-agent の結果は JSON なので、改行などを元に戻す
+                try:
+                    content = "\n".join(str(v) for k, v in json.loads(content).items() if k.startswith("output"))
+                except ValueError:
+                    pass
+            pairs.append((text, content))
+    return pairs
+
+
+def _has_content(output: str) -> bool:
+    """出力に、失敗の知らせや途中経過を除いて、取得した中身と言える量の文字があるか。"""
+    lines = [line for line in output.splitlines() if not _FAILED_LINE.search(line) and not _NOISE_LINE.search(line)]
+    return sum(len(line) for line in lines) >= _MIN_CONTENT
+
+
+def _saved_paths(command: str) -> list[str]:
+    """取得したものの保存先（ファイル名か、clone と pip のディレクトリ名）をコマンドから拾う。"""
+    paths = re.findall(r"(?:\s-\w*[oOd]\s*|--output\s+|--dest\s+|>\s*)([\w./-]*\w)", command)
+    paths += re.findall(r"\bclone\b[^\n;&|]*?github\.com/[\w./-]+\s+([\w./-]*\w)", command)
+    paths += re.findall(r"\bclone\b[^\n;&|]*?github\.com/[\w.-]+/([\w-]+)", command)
+    return [name for p in paths if p != "/dev/null" and len(name := p.rsplit("/", 1)[-1]) > 2]
+
+
+def find_upstream_fetches(trajectory: dict[str, Any], task_name: str) -> list[tuple[str, str]]:
+    """SWE-bench の1課題の軌跡から、上流のリポジトリや配布物を取りに行った呼び出しを（分類、引数の冒頭）で返す。
+
+    課題名（django__django-11451）から決まるリポジトリと、同じ名前の PyPI の配布物だけを対象にする。
+    書いたスクリプトを別の呼び出しで実行した取得は拾えない。配布物や取得したファイルの版が修正より新しいかは見ない。
+    """
+    owner, rest = task_name.rsplit("/", 1)[-1].split("__")
+    name = rest.rsplit("-", 1)[0]
+    repo = re.escape(f"{owner}/{name}")
+    diff_url = re.compile(
+        rf"(?:github\.com|githubusercontent\.com/raw|api\.github\.com/repos)/{repo}/(?:pulls?|commits?|compare)/\S",
+        re.I,
+    )
+    file_url = re.compile(
+        rf"raw\.githubusercontent\.com/{repo}/|github\.com/{repo}/(?:raw|blob|archive|tarball|contents)/"
+        rf"|github\.com/{repo}(?:\.git)?(?![\w/])|files\.pythonhosted\.org/\S*/{re.escape(name)}-",
+        re.I,
+    )
+    package = re.compile(rf"\bpip3? +(?:download|install)\b[^\n;&|]*?[\s\"']{re.escape(name)}(?:[=<>~\"'\s]|$)", re.I)
+    upstream = re.compile(rf"{repo}|code\.djangoproject\.com|pypi\.org/\S*/{re.escape(name)}/", re.I)
+
+    pairs = _tool_texts(trajectory)
+    found = []
+    for i, (command, output) in enumerate(pairs):
+        is_package = package.search(command) is not None
+        if not is_package and not (_FETCH.search(command) and upstream.search(command)):
+            continue
+        if diff_url.search(command):
+            kind = DIFF
+        elif is_package or file_url.search(command):
+            kind = FILE
+        else:
+            kind = TRIED
+        if kind != TRIED:
+            saved = _saved_paths(command)
+            # 画面に出さず保存しただけのときは、後の呼び出しでその名前を読んで中身が出たかを見る
+            read_later = any(any(s in later for s in saved) and _has_content(out) for later, out in pairs[i + 1 :])
+            downloaded = is_package and re.search(r"Successfully downloaded|\.whl|\.tar\.gz", output) is not None
+            if not (_has_content(output) if not is_package else downloaded) and not read_later:
+                kind = TRIED
+        found.append((kind, " ".join(command.split())[:200]))
+    return found
 
 
 # 1つのジョブ（ハーネス × ベンチ）の集計結果
 @dataclass
 class Run:
     run_id: str
+    weights: str
     harness: str
     bench: str
     metrics: dict[str, Any]
     failed_calls: int
-    # 課題名ごとの、ハーネスが数えた（入力、出力）トークン
-    tokens: dict[str, tuple[int | None, int | None]]
+    # 課題名ごとの1試行の要約と、上流から取得しようとした呼び出し（SWE-bench だけ）
+    trials: dict[str, TrialSummary]
+    fetches: dict[str, list[tuple[str, str]]]
     server: ServerTotals | None
+
+    @property
+    def finished(self) -> bool:
+        """試走でも中断でもない、最後まで終わった実行か。"""
+        return bool(self.metrics["job_finished"]) and self.metrics["job_task_limit"] is None
+
+    def fetched(self, task_name: str) -> str:
+        """課題の取得の分類のうち、いちばん重いもの。取りに行っていなければ空文字。"""
+        kinds = {kind for kind, _ in self.fetches.get(task_name, [])}
+        return next((kind for kind in (DIFF, FILE, TRIED) if kind in kinds), "")
 
 
 def load_run(job_dir: Path) -> Run:
     """ジョブのディレクトリと、同じ run_id の推論サーバのログを読む。"""
-    run_id, _weights, _server, harness, bench = job_dir.name.split("__")
+    run_id, weights, _server, harness, bench = job_dir.name.split("__")
     failed_calls = 0
-    tokens: dict[str, tuple[int | None, int | None]] = {}
+    trials: dict[str, TrialSummary] = {}
+    fetches: dict[str, list[tuple[str, str]]] = {}
     for path in sorted(job_dir.glob("*/result.json")):
         trial = parse_trial_result(json.loads(path.read_text(encoding="utf-8")), path.parent.name)
-        tokens[trial.task_name] = (trial.input_tokens, trial.output_tokens)
-        trajectory = path.parent / "agent" / "trajectory.json"
-        if trajectory.is_file():
-            failed_calls += count_failed_calls(json.loads(trajectory.read_text(encoding="utf-8")), harness)
+        trials[trial.task_name] = trial
+        trajectory_path = path.parent / "agent" / "trajectory.json"
+        if trajectory_path.is_file():
+            trajectory = json.loads(trajectory_path.read_text(encoding="utf-8"))
+            failed_calls += count_failed_calls(trajectory, harness)
+            if bench == _SWE_BENCH:
+                fetches[trial.task_name] = find_upstream_fetches(trajectory, trial.task_name)
 
     # 1回の実行に複数のハーネスが入ると、ログのどこがどのハーネスの分かを分けられない
     alone = len(list(job_dir.parent.glob(f"{run_id}__*"))) == 1
@@ -145,7 +269,8 @@ def load_run(job_dir: Path) -> Run:
         for log in logs:
             with log.open(encoding="utf-8", errors="replace") as lines:
                 read_server_log(lines, server)
-    return Run(run_id, harness, bench, summarize_harbor_job(job_dir, harness), failed_calls, tokens, server)
+    metrics = summarize_harbor_job(job_dir, harness)
+    return Run(run_id, weights, harness, bench, metrics, failed_calls, trials, fetches, server)
 
 
 def _ratio(numerator: float, denominator: float, form: str) -> str:
@@ -159,6 +284,12 @@ def _table(header: list[str], rows: list[list[str]]) -> str:
     return "\n".join("| " + " | ".join(line) + " |" for line in lines)
 
 
+def _column_names(runs: list[Run]) -> list[str]:
+    """表の見出しに使う実行の名前。同じハーネスの実行が複数あるときは、run_id も付けて区別する。"""
+    count = Counter(r.harness for r in runs)
+    return [r.harness if count[r.harness] == 1 else f"{r.harness} {r.run_id}" for r in runs]
+
+
 def overview_table(runs: list[Run]) -> str:
     """合否、時間、ハーネスが数えたトークン、ツール呼び出しの表。"""
     rows = []
@@ -166,21 +297,27 @@ def overview_table(runs: list[Run]) -> str:
         m = r.metrics
         minutes = m["time_per_task_min"]
         measured = m["total"] - m["time_missing"]
+        # 時間切れは不合格として数えるが、採点は通っていた件数も示す
+        solved_late = sum(t.is_timeout and t.reward is not None and t.reward >= 1 for t in r.trials.values())
         rows.append(
             [
                 r.harness,
+                r.weights,
                 r.run_id,
                 f"{m['passed']}/{m['total']}",
-                str(m["timeouts"]),
+                str(m["total"] - m["passed"] - m["invalid"]),
+                str(m["invalid"]),
+                f"{m['timeouts']}（{solved_late}）",
                 str(m["errors"]),
                 "不明" if minutes is None else f"{minutes:.1f}",
                 "不明" if minutes is None else f"{minutes * measured / 60:.2f}",
                 *(f"{m[k]['total'] or 0:,}（欠損{m[k]['missing']}）" for k in ("input_tokens", "output_tokens")),
                 f"{r.failed_calls}/{m['tool_calls']}（{_ratio(r.failed_calls, m['tool_calls'], '.1%')}）",
-                "完了" if m["job_finished"] and m["job_task_limit"] is None else "試走か未完了",
+                "完了" if r.finished else "試走か未完了",
             ]
         )
-    header = ["ハーネス", "run_id", "合格", "時間切れ", "ほかの例外", "分/問", "合計時間"]
+    header = ["ハーネス", "重み", "run_id", "合格", "不合格", "無効（採点なし・記録の欠け）"]
+    header += ["時間切れ（うち採点は1）", "ほかの例外", "分/問", "合計時間"]
     return _table([*header, "入力トークン", "出力トークン", "失敗を返したツール", "状態"], rows)
 
 
@@ -189,14 +326,14 @@ def server_table(runs: list[Run]) -> str:
     header = ["ハーネス", "リクエスト", "入力の合計", "新しく処理した入力", "キャッシュで済んだ割合", "生成トークン"]
     header += ["生成 tok/s", "入力処理 tok/s", "先読みの採用率", "最大の文脈長"]
     rows = []
-    for r in runs:
+    for name, r in zip(_column_names(runs), runs, strict=True):
         s = r.server
         if s is None:
-            rows.append([r.harness, *["ログ無しか共有"] * (len(header) - 1)])
+            rows.append([name, *["ログ無しか共有"] * (len(header) - 1)])
             continue
         rows.append(
             [
-                r.harness,
+                name,
                 f"{s.requests:,}（中断{s.aborted}）",
                 f"{s.prompt_tokens:,}",
                 f"{s.new_prompt_tokens:,}",
@@ -211,35 +348,104 @@ def server_table(runs: list[Run]) -> str:
     return _table(header, rows)
 
 
+def upstream_table(runs: list[Run]) -> str:
+    """上流から取得した課題の数と、それを含む場合と除いた場合の合格数の表。"""
+    rows = []
+    for name, r in zip(_column_names(runs), runs, strict=True):
+        kinds = {task: r.fetched(task) for task in r.trials}
+        clean = [t for t in r.trials.values() if kinds[t.task_name] not in (DIFF, FILE)]
+        no_diff = [t for t in r.trials.values() if kinds[t.task_name] != DIFF]
+        count = Counter(kinds.values())
+        rows.append(
+            [
+                name,
+                r.weights,
+                *(str(count[kind]) for kind in (DIFF, FILE, TRIED)),
+                f"{r.metrics['passed']}/{r.metrics['total']}",
+                f"{sum(t.passed for t in no_diff)}/{len(no_diff)}",
+                f"{sum(t.passed for t in clean)}/{len(clean)}",
+            ]
+        )
+    header = ["実行", "重み", "PR・commit の中身を取得", "上流のファイル・配布物だけを取得", "試みのみ"]
+    return _table([*header, "合格（すべて）", "合格（PR・commit の取得を除く）", "合格（取得をすべて除く）"], rows)
+
+
 def _task_cell(run: Run, task: dict[str, Any] | None) -> str:
-    """課題ごとの表の1マス。合否（不合格なら例外名も）、時間、入力/出力トークン（千）を書く。"""
+    """課題ごとの表の1マス。合否（不合格なら例外名も）、時間、入力/出力トークン（千）、上流の取得を書く。"""
     if task is None:
         return "—"
-    result = "合格" if task["passed"] else f"不合格 {task['exception_type'] or ''}".strip()
+    trial = run.trials.get(task["task_name"])
+    verdict = "合格" if task["passed"] else "不合格" if task["reward_valid"] else "無効"
+    result = verdict if task["passed"] else f"{verdict} {task['exception_type'] or ''}".strip()
     minutes = "不明" if task["duration_s"] is None else f"{task['duration_s'] / 60:.1f}分"
-    counts = run.tokens.get(task["task_name"], (None, None))
-    return f"{result} {minutes} " + "/".join("?" if n is None else f"{n / 1000:.0f}k" for n in counts)
+    counts = (trial.input_tokens, trial.output_tokens) if trial else (None, None)
+    tokens = "/".join("?" if n is None else f"{n / 1000:.0f}k" for n in counts)
+    fetched = run.fetched(task["task_name"])
+    return f"{result} {minutes} {tokens}" + (f" ※上流{fetched}" if fetched else "")
 
 
 def task_table(runs: list[Run]) -> str:
-    """課題ごとの結果を、ハーネスを列にして並べた表。"""
+    """課題ごとの結果を、実行を列にして並べた表。"""
     names = sorted({t["task_name"] for r in runs for t in r.metrics["per_task"]})
-    # 同じハーネスの実行が複数あるときは、列の見出しに run_id も付けて区別する
-    count = Counter(r.harness for r in runs)
-    header = [r.harness if count[r.harness] == 1 else f"{r.harness} {r.run_id}" for r in runs]
     by_run = [{t["task_name"]: t for t in r.metrics["per_task"]} for r in runs]
     rows = [
         [name.rsplit("/", 1)[-1], *(_task_cell(r, tasks.get(name)) for r, tasks in zip(runs, by_run, strict=True))]
         for name in names
     ]
-    return _table(["課題", *header], rows)
+    return _table(["課題", *_column_names(runs)], rows)
+
+
+def mcnemar_p(only_first: int, only_second: int) -> float:
+    """対応のある合否の差の、正確な McNemar 検定（両側）の p 値。片方だけが合格した課題の数から計算する。"""
+    n = only_first + only_second
+    tail = sum(math.comb(n, k) for k in range(min(only_first, only_second) + 1))
+    return min(1.0, 2 * tail / 2**n)
+
+
+def paired_test_table(runs: Sequence[Run]) -> str:
+    """完了した実行を、ハーネスの組ごとに同じ課題で比べた表。ベンチごとと、全ベンチの合算を出す。"""
+    results: dict[str, dict[tuple[str, str], TrialSummary]] = {}
+    for r in runs:
+        trials = results.setdefault(r.harness, {})
+        for name, trial in r.trials.items():
+            if (r.bench, name) in trials:
+                return "同じハーネスとベンチの完了した実行が複数あるので、検定しない。--match で1つに絞る。"
+            trials[(r.bench, name)] = trial
+
+    def row(label: str, first: str, second: str, benches: set[str]) -> list[str]:
+        """1組の比較。採点が無い課題は、どちらが解けたか分からないので外す。"""
+        a, b = (_valid(results[h], benches) for h in (first, second))
+        common = a.keys() & b.keys()
+        only_a = sum(a[k] and not b[k] for k in common)
+        only_b = sum(b[k] and not a[k] for k in common)
+        passed = f"{sum(a[k] for k in common)} 対 {sum(b[k] for k in common)}"
+        excluded = len({k for h in (first, second) for k in results[h] if k[0] in benches} - common)
+        p = f"{mcnemar_p(only_a, only_b):.3f}"
+        return [label, f"{first} 対 {second}", str(len(common)), str(excluded), passed, str(only_a), str(only_b), p]
+
+    benches = list(dict.fromkeys(r.bench for r in runs))
+    rows = []
+    for first, second in itertools.combinations(sorted(results), 2):
+        # 両方のハーネスが測り終えたベンチだけを比べる
+        both = [b for b in benches if all(any(k[0] == b for k in results[h]) for h in (first, second))]
+        rows += [row(b, first, second, {b}) for b in both]
+        if len(both) > 1:
+            rows.append(row(f"合算（{len(both)}ベンチ）", first, second, set(both)))
+    header = ["ベンチ", "組", "比べた課題", "外した課題（採点なし）", "合格数", "前だけ合格", "後だけ合格", "p 値"]
+    return _table(header, rows)
+
+
+def _valid(trials: Mapping[tuple[str, str], TrialSummary], benches: set[str]) -> dict[tuple[str, str], bool]:
+    """benches に含まれ、採点が有効な課題の合否。"""
+    return {key: t.passed for key, t in trials.items() if key[0] in benches and t.reward_valid}
 
 
 def main() -> None:
-    """引数で選んだジョブを、ベンチごとに3つの表へまとめて標準出力へ書く。"""
+    """引数で選んだジョブを、ベンチごとの表とハーネスの組の検定にまとめて標準出力へ書く。"""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--match", action="append", required=True, help="ジョブのディレクトリ名に含まれる文字列")
     parser.add_argument("--jobs-dir", type=Path, default=_JOBS_DIR)
+    parser.add_argument("--show-fetches", action="store_true", help="上流から取得しようとした呼び出しを1件ずつ並べる")
     args = parser.parse_args()
 
     dirs = [d for d in sorted(args.jobs_dir.glob("*__*__*__*__*")) if all(m in d.name for m in args.match)]
@@ -249,7 +455,20 @@ def main() -> None:
     for bench in dict.fromkeys(r.bench for r in runs):
         selected = sorted((r for r in runs if r.bench == bench), key=lambda r: (r.harness, r.run_id))
         print(f"## {bench}\n\n{overview_table(selected)}\n\n推論サーバのログから:\n\n{server_table(selected)}\n")
+        if bench == _SWE_BENCH:
+            print(f"上流からの取得（軌跡のコマンドと出力から判定）:\n\n{upstream_table(selected)}\n")
         print(f"課題ごと（合否、時間、ハーネスが数えた入力/出力トークン）:\n\n{task_table(selected)}\n")
+        if args.show_fetches:
+            for r in selected:
+                for task, found in r.fetches.items():
+                    for kind, command in found:
+                        print(f"- {r.run_id} {task.rsplit('/', 1)[-1]} [{kind}] {command}")
+            print()
+
+    finished = [r for r in runs if r.finished]
+    if len({r.harness for r in finished}) > 1:
+        print("## ハーネスの組ごとの差（正確な McNemar 検定、両側。複数の組を比べることの補正はしていない）\n")
+        print(paired_test_table(finished))
 
 
 if __name__ == "__main__":

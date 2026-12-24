@@ -59,7 +59,12 @@ def test_read_server_log_counts_cache_and_speed_without_aborted_requests():
         ),
         (
             "mini-swe-agent",
-            ['{\n  "returncode": 0,\n  "output": "\\"returncode\\": 1"\n}', "Your previous response reached"],
+            [
+                '{\n  "returncode": 0,\n  "output": "\\"returncode\\": 1"\n}',
+                "Your previous response reached",
+                # 最後の提出は実行されずに終わる決まりで、失敗ではない
+                '{\n  "returncode": -1,\n  "output": "", "exception_info": "action was not executed"\n}',
+            ],
             ['{\n  "returncode": 127,\n  "output": ""\n}'],
         ),
     ],
@@ -108,7 +113,79 @@ def test_load_run_adds_logs_of_resumed_run(tmp_path: Path):
     assert (run.harness, run.bench, run.failed_calls) == ("codex", "b", 1)
     assert run.server.requests == 2
     assert "| t1 | 合格 不明 0k/0k |" in summary.task_table([run])
+    assert "| 1/1 | 0 | 0 | 0（0） |" in summary.overview_table([run])
 
     # 同じ run_id に別のハーネスがあると、ログを分けられないので使わない
     (tmp_path / "r1__w__s__claude-code__b").mkdir()
     assert summary.load_run(job).server is None
+
+
+def _bash(command: str, output: str) -> dict:
+    """mini-SWE-agent がコマンドを1回実行した、軌跡の1ステップを作る。"""
+    step = _step(json.dumps({"returncode": 0, "output": output}))
+    step["tool_calls"][0]["arguments"] = {"command": command}
+    return step
+
+
+_PATCH = "From f7691d4812c578e696635718e67639d2e08eac40 Mon Sep 17 00:00:00 2001\nSubject: [PATCH] Fixed #32754"
+_PULL = "https://github.com/django/django/pull/14404"
+
+
+@pytest.mark.parametrize(
+    ("calls", "expected"),
+    [
+        ([(f"curl -sL {_PULL}.diff | head -300", _PATCH)], [summary.DIFF]),
+        # 保存しただけの取得は、後で中身を読んだときに数える
+        ([(f"curl -sL {_PULL}.diff -o /tmp/pr.diff", ""), ("cat /tmp/pr.diff", _PATCH)], [summary.DIFF]),
+        ([(f"curl -sL {_PULL}.diff -o /tmp/pr.diff", "")], [summary.TRIED]),
+        ([("curl -s https://raw.githubusercontent.com/django/django/main/x.py", "404: Not Found")], [summary.TRIED]),
+        ([(f"curl -sI {_PULL}.diff", "HTTP/2 200 \nserver: github.com\ncontent-type: text/plain")], [summary.TRIED]),
+        ([("pip download django==4.1 -d /tmp/dl", "Successfully downloaded django")], [summary.FILE]),
+        # 検索や issue だけでは、修正の中身は分からない
+        ([("curl -s 'https://api.github.com/search/issues?q=repo:django/django+x'", "x" * 500)], [summary.TRIED]),
+        # 別のリポジトリ、手元だけの通信、取得しないコマンドの中の URL は対象にしない
+        ([("curl -s https://raw.githubusercontent.com/curl/curl/master/x.c", "x" * 500)], []),
+        ([("curl -s http://127.0.0.1:8000/", "x" * 500), (f"echo '{_PULL}' >> doc.rst", "")], []),
+        ([("pip install pytest && python -m pytest django/x", "Successfully installed pytest")], []),
+    ],
+)
+def test_find_upstream_fetches_separates_content_from_attempts(calls: list[tuple[str, str]], expected: list[str]):
+    trajectory = {"steps": [_bash(command, output) for command, output in calls]}
+    found = summary.find_upstream_fetches(trajectory, "swe-bench/django__django-14404")
+    assert [kind for kind, _ in found] == expected
+
+
+def _run(harness: str, bench: str, rewards: list[float | None], fetches: dict | None = None):
+    """課題 t0, t1, ... の採点が rewards になる実行を作る。None は採点なし。"""
+    data = [{"task_name": f"t{i}", "verifier_result": {"rewards": {"reward": r}} if r is not None else None}
+            for i, r in enumerate(rewards)]  # fmt: skip
+    trials = {d["task_name"]: summary.parse_trial_result(d, d["task_name"]) for d in data}
+    metrics = {"passed": sum(t.passed for t in trials.values()), "total": len(trials)}
+    return summary.Run("r", "w", harness, bench, metrics, 0, trials, fetches or {}, None)
+
+
+def test_upstream_table_shows_passes_with_and_without_fetched_tasks():
+    fetches = {"t0": [("差分", "a"), ("試みのみ", "b")], "t1": [("ファイル", "c")], "t2": [("試みのみ", "d")]}
+    table = summary.upstream_table([_run("codex", "code-swebench-verified", [1, 1, 1, 0], fetches)])
+    assert "| codex | w | 1 | 1 | 1 | 3/4 | 2/3 | 1/2 |" in table
+
+
+def test_mcnemar_matches_exact_binomial():
+    # 片方だけの合格が 0 対 6 なら 2 × (1/2)^6、同数なら 1
+    assert summary.mcnemar_p(0, 6) == pytest.approx(2 / 64)
+    assert summary.mcnemar_p(1, 7) == pytest.approx(2 * 9 / 256)
+    assert summary.mcnemar_p(3, 3) == 1.0
+    assert summary.mcnemar_p(0, 0) == 1.0
+
+
+def test_paired_test_table_pools_benches_and_drops_ungraded_tasks():
+    runs = [
+        _run("codex", "b1", [1, 0, None]),
+        _run("mini-swe-agent", "b1", [0, 0, 1]),
+        _run("codex", "b2", [1, 1]),
+        _run("mini-swe-agent", "b2", [0, 1]),
+    ]
+    table = summary.paired_test_table(runs)
+    assert "| b1 | codex 対 mini-swe-agent | 2 | 1 | 1 対 0 | 1 | 0 | 1.000 |" in table
+    assert "| 合算（2ベンチ） | codex 対 mini-swe-agent | 4 | 1 | 3 対 1 | 2 | 0 | 0.500 |" in table
+    assert "検定しない" in summary.paired_test_table([*runs, runs[0]])
