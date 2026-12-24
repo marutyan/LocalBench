@@ -93,7 +93,8 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
 - SWE-bench Verified の除外7問のうち `scikit-learn__scikit-learn-14710` は、Harbor の adapter の README（`adapters/swebench/README.md`）に、Harbor のクラウド環境（Daytona）で時間切れになったという観測に基づく事前除外である。同じ README には、ローカルの Docker では 390.49 秒で成功した記録もある。emma では確かめていないが、2026-12-20 に合意した選び方を保つため除外したままにする。残り6問は正解のパッチでも失敗すると記録された課題である。
 - **モデル選びの方針**（2026-12-24 決定）：課題を解く能力を優先し、生成速度の低さだけを理由に候補から外さない。生成速度は推論サーバの調整で上がる見込みがあるため。どこまで上がるかはモデルごとに測って確かめる。
   - 合格率は時間切れを不合格に数えるので、生成の遅いモデルでは能力だけの値にならない。能力を見るときは `timeouts` の件数と、時間切れでも採点が 1 だった件数（`per_task` の `reward`）を合わせて読む。例：DeepSeek-V4.1-Flash の Terminal-Bench は合格 4/20 だが、時間切れが 13 問あり、そのうち 3 問は採点が 1 だった。
-  - 合格率の定義と時間制限は変えていない。
+  - 上の3種のベンチの合格率の定義と時間制限は変えていない。
+  - 能力を見極めるため、Terminal-Bench の同じ20問を制限時間3倍で測る別のベンチ（`conf/bench/code_terminal_bench_t3.yaml`）を足す。まず Muse Glimmer 1.5 非検閲 Q6_K、Qwen3.8-Flash-Next、DeepSeek-V4.1-Flash の3モデルで試す（`conf/queue/terminal_bench_t3.yaml`）。結果は同じ条件で測ったモデルの間だけで比べ、一覧表と合格率の平均には入れない。
 - 課題の時間制限は課題ごとの既定値を使い、各ベンチ設定の `agent_timeout_multiplier`（既定 `1.0`）で倍率を変えられるようにする。同時実行数は `-n 1` で1課題ずつ進める。
 - paperapp は private なので、自前課題の中身はこのリポジトリに置かず、emma 上の `harbor_path` に作って Harbor へ渡す。
 - **Harbor の導入と隔離**：Harbor は LocalBench の依存に入れず、`localbench-harness install` でハーネスと同じく `<harness_root>/harbor/<版>` の専用仮想環境へ入れる（`~/.local/bin` へ書く `uv tool install` は使わない）。実行時は `HOME` と `XDG_*` を `host.harbor_home`（`~/.local/share/localbench/harbor/home`）へ向け、`HARBOR_TELEMETRY=off` を必ず付け、本物のホームの dotfiles や `~/.local/bin` を参照させない。Docker のイメージ認証だけ `DOCKER_CONFIG=/home/emma/.docker` で元の場所を使い、ジョブ出力は `harbor_home` の外の `host.harbor_jobs_dir`（`~/.local/share/localbench/harbor/jobs`）へ書く。

@@ -10,6 +10,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from hydra import compose, initialize_config_dir
+from omegaconf import OmegaConf
 
 from localbench.queue import cli as queue_cli
 from localbench.queue.plan import QueuePlan, load_plan
@@ -1081,3 +1083,16 @@ items:
     with pytest.raises(SystemExit) as exc_info:
         queue_cli.main(["run", str(plan_path)])
     assert exc_info.value.code == 128 + int(signal.SIGTERM)
+
+
+def test_terminal_bench_t3_plan_changes_only_the_time_limit() -> None:
+    """制限時間3倍の計画が、元の Terminal-Bench と同じ課題を使い、id と倍率だけを変えることを確かめる。"""
+    plan = load_plan(CONF / "queue" / "terminal_bench_t3.yaml", conf_dir=CONF)
+    assert [i.bench_id for i in plan.items] == ["code-terminal-bench-t3"] * 3
+    others = [o for o in plan.items[0].overrides if not o.startswith("bench=")]
+    with initialize_config_dir(config_dir=str(CONF.resolve()), version_base=None):
+        base, t3 = (
+            OmegaConf.to_container(compose("config", overrides=[f"bench={name}", *others]).bench)
+            for name in ("code_terminal_bench", "code_terminal_bench_t3")
+        )
+    assert t3 == {**base, "id": "code-terminal-bench-t3", "agent_timeout_multiplier": 3.0}

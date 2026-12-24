@@ -1,0 +1,22 @@
+# 制限時間を3倍にした Terminal-Bench（20問）を、能力を見極めたい3モデルに流す計画。
+# 比べられるのは、この計画で測ったモデルの間だけ。早く終わる見込みのモデルから並べる。
+# 所要時間の見積もり：制限時間1倍で時間切れになった課題がすべて3倍まで使い切ると、順に約10、11、19時間（計約39時間）。
+# 実行例（emma で）: uv run localbench-queue run conf/queue/terminal_bench_t3.yaml
+description: 制限時間3倍の Terminal-Bench × 3モデル（mini-swe-agent）
+
+defaults:
+  bench: code_terminal_bench_t3
+  harness: mini-swe-agent
+
+items:
+  - kind: code
+    weights: muse_glimmer_1_5_30b_uncensored_q6k
+    server: muse_glimmer_1_5_30b/muse15_q6k_b2_kvq8_dflash
+
+  - kind: code
+    weights: qwen38_flash_next_gsq_rco_abliterated_iq3s
+    server: qwen38_flash_next/qwen38fn_iq3s_code_np1
+
+  - kind: code
+    weights: deepseek_v4_1_flash_1214_uncensored_gsq_rco_iq2_xxs
+    server: deepseek_v4_1_flash_1214/ds1214_iq2xxs_code_np1

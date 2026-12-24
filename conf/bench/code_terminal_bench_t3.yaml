@@ -1,0 +1,8 @@
+# Terminal-Bench の同じ20問を、制限時間だけ3倍にして解かせる。生成の遅いモデルの能力を、時間切れの影響を減らして見るため（2026-12-24 決定）。
+# 制限時間が違う結果は比べられないので id を分け、conf/report.yaml の code_benches（一覧表と合格率の平均）には入れない。
+defaults:
+  - code_terminal_bench
+  - _self_
+
+id: code-terminal-bench-t3
+agent_timeout_multiplier: 3.0
