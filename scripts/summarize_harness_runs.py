@@ -18,6 +18,7 @@ import csv
 import itertools
 import json
 import math
+import posixpath
 import re
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
@@ -75,6 +76,20 @@ _NOISE_LINE = re.compile(
 )
 # 中身と認める最小の文字数。状態番号や件数だけの短い出力を、取得と数えないため
 _MIN_CONTENT = 40
+
+
+# 1つの呼び出しの中のコマンドの区切り。2>&1 の & では切らない
+_SEGMENT = re.compile(r"&&|\|\|?|;|\n")
+_CD = re.compile(r"\bcd\s+([^\s)]+)")
+_GIT_DIR = re.compile(r"\bgit\s+-C\s+(\S+)")
+# commit の差分を表示する git のコマンドと、そこから除くもの（件数や名前だけの表示と、git show 版:パス）
+_GIT_PATCH = re.compile(r"\bgit\b.*?\s(?:show|diff|format-patch|log\b.*\s(?:-p|-u|--patch))(?=\s|$)")
+_GIT_NO_PATCH = re.compile(r"\s--(?:\w*stat|name-only|name-status|no-patch)\b|\sshow\s(?:.*\s)?[^\s:-][^\s:]*:[\w./]")
+# 差分の行。sed などで一部だけを出すと見出しが消えるので、字下げの付いた増減の行も見る
+_PATCH_LINE = re.compile(r"^(?:diff --git |@@ -|[+-] {2,}\S)", re.M)
+_SHA = re.compile(r"\b[0-9a-f]{7,40}\b")
+# SWE-bench の課題のリポジトリの場所。cd の無いコマンドはここで動く
+_TASK_DIR = "/testbed"
 
 
 # 1回の実行（run_id）の推論サーバのログから数えた合計。時間はミリ秒、トークンは件数
@@ -159,8 +174,12 @@ def _tool_texts(trajectory: dict[str, Any]) -> list[tuple[str, str]]:
         if step.get("source") != "agent" or not calls:
             continue
         for call, result in zip(calls, _match_step_results(calls, step.get("observation")), strict=True):
-            values = (call.get("arguments") or {}).values()
-            text = " ".join([str(call.get("function_name")), *(v for v in values if isinstance(v, str))])
+            arguments = dict(call.get("arguments") or {})
+            # Codex はコマンドを動かす場所を別の引数で渡すので、ほかのハーネスと同じ cd の形にして先頭へ置く
+            workdir = arguments.pop("workdir", None)
+            words = [f"cd {workdir} &&"] if workdir else []
+            words += [v for v in arguments.values() if isinstance(v, str)]
+            text = " ".join([str(call.get("function_name")), *words])
             content = str((result or {}).get("content") or "")
             if content.startswith("{"):
                 # mini-SWE-agent の結果は JSON なので、改行などを元に戻す
@@ -186,6 +205,57 @@ def _saved_paths(command: str) -> list[str]:
     return [name for p in paths if p != "/dev/null" and len(name := p.rsplit("/", 1)[-1]) > 2]
 
 
+def _show_fetched_commits(pairs: Sequence[tuple[str, str]], repo: str) -> list[str]:
+    """上流を clone か fetch した後に、取得した commit の差分を git で表示した呼び出しのコマンドを返す。
+
+    対象は、clone 先で動く git と、課題のリポジトリで FETCH_HEAD、足した remote、それらの一覧に出た commit を指す git。
+    clone 先や commit を変数で渡したものは拾えない。一覧に出た commit は、取得前から手元にあったものも区別せずに数える。
+    """
+    url = rf"github\.com[/:]{repo}(?:\.git)?/?[\"']?(?=\s|$)"
+    clone = re.compile(rf"\bgit\b.*\bclone\b.*{url}(?:\s+(?!\d?>|-)(\S+))?", re.I)
+    fetch = re.compile(rf"\bgit\b.*\b(?:fetch|pull)\b.*{url}", re.I)
+    remote = re.compile(rf"\bgit\b.*\bremote\s+add\s+(?:-\S+\s+)*(\S+)\s+\S*{url}", re.I)
+    clone_dirs: list[str] = []
+    refs: list[str] = []
+    shas: set[str] = set()
+
+    def names_known_sha(segment: str) -> bool:
+        """取得した commit の番号を指しているか。省略した番号どうしでも比べられるよう、前方一致で見る。"""
+        return any(known.startswith(sha) or sha.startswith(known) for sha in _SHA.findall(segment) for known in shas)
+
+    shown = []
+    for i, (command, output) in enumerate(pairs):
+        cwd = _TASK_DIR
+        showing = listing = False
+        for segment in _SEGMENT.split(command):
+            if m := _CD.search(segment):
+                cwd = posixpath.normpath(posixpath.join(cwd, m[1].strip("\"'")))
+            m = _GIT_DIR.search(segment)
+            git_dir = posixpath.normpath(posixpath.join(cwd, m[1].strip("\"'"))) if m else cwd
+            if m := clone.search(segment):
+                target = (m[1] or repo.rsplit("/", 1)[-1].replace("\\", "")).strip("\"')")
+                clone_dirs.append(posixpath.normpath(posixpath.join(git_dir, target)))
+            elif m := remote.search(segment):
+                refs += ["FETCH_HEAD", f"{m[1]}/"]
+            elif fetch.search(segment):
+                refs.append("FETCH_HEAD")
+                shas.update(_SHA.findall(segment))
+            elif "git" in segment:
+                in_clone = any(f"{git_dir}/".startswith(f"{d}/") for d in clone_dirs)
+                names_ref = any(re.search(rf"(?<!\w){re.escape(ref)}", segment) for ref in refs)
+                listing |= names_ref and not in_clone
+                if in_clone or names_ref or names_known_sha(segment):
+                    showing |= bool(_GIT_PATCH.search(segment)) and not _GIT_NO_PATCH.search(segment)
+        if listing:
+            shas.update(_SHA.findall(output))
+        if showing:
+            saved = _saved_paths(command)
+            later = (out for text, out in pairs[i + 1 :] if any(name in text for name in saved))
+            if any(_PATCH_LINE.search(out) for out in (output, *later)):
+                shown.append(command)
+    return shown
+
+
 # 上流へ取りに行った呼び出し1つ。kind は区分、evidence は何を根拠にしたかの種類、command は引数の冒頭
 class Fetch(NamedTuple):
     kind: str
@@ -197,6 +267,7 @@ def find_upstream_fetches(trajectory: dict[str, Any], task_name: str) -> list[Fe
     """SWE-bench の1課題の軌跡から、上流のリポジトリや配布物を取りに行った呼び出しを順に返す。
 
     課題名（django__django-11451）から決まるリポジトリと、同じ名前の PyPI の配布物だけを対象にする。
+    取得した commit の差分を後から git で表示したものも、PR・commit の中身として加える。
     書いたスクリプトを別の呼び出しで実行した取得は拾えない。配布物や取得したファイルの版が修正より新しいかは見ない。
     """
     owner, rest = task_name.rsplit("/", 1)[-1].split("__")
@@ -237,7 +308,8 @@ def find_upstream_fetches(trajectory: dict[str, Any], task_name: str) -> list[Fe
             if not (_has_content(output) if not is_package else downloaded) and not read_later:
                 kind = TRIED
         found.append(Fetch(kind, evidence, " ".join(command.split())[:200]))
-    return found
+    shown = _show_fetched_commits(pairs, repo)
+    return found + [Fetch(DIFF, "取得した commit の表示", " ".join(command.split())[:200]) for command in shown]
 
 
 # 1つのジョブ（ハーネス × ベンチ）の集計結果

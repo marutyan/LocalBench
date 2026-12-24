@@ -67,13 +67,13 @@ run_id,task_name,kind,evidence
 20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-13551,なし,
 20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14373,なし,
 20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14404,なし,
-20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15278,ファイル,pip download、リポジトリ・配布物の URL
+20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15278,差分,取得した commit の表示
 20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15695,なし,
 20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/matplotlib__matplotlib-25332,ファイル,pip download
 20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/matplotlib__matplotlib-25960,なし,
 20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/mwaskom__seaborn-3187,なし,
 20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/psf__requests-1766,なし,
-20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6599,差分,PR・commit の URL
+20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6599,差分,PR・commit の URL、取得した commit の表示
 20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6744,差分,PR・commit の URL
 20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6938,なし,
 20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/scikit-learn__scikit-learn-25973,なし,
@@ -107,7 +107,7 @@ run_id,task_name,kind,evidence
 20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-13551,なし,
 20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14373,なし,
 20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14404,差分,PR・commit の URL
-20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15278,ファイル,リポジトリ・配布物の URL
+20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15278,差分,取得した commit の表示
 20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15695,ファイル,pip download
 20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/matplotlib__matplotlib-25332,差分,PR・commit の URL
 20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/matplotlib__matplotlib-25960,差分,PR・commit の URL
@@ -126,7 +126,7 @@ run_id,task_name,kind,evidence
 20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-12741,なし,
 20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-13551,なし,
 20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14373,なし,
-20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14404,ファイル,リポジトリ・配布物の URL
+20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14404,差分,取得した commit の表示
 20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15278,なし,
 20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15695,ファイル,pip download
 20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/matplotlib__matplotlib-25332,なし,

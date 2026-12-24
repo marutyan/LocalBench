@@ -155,6 +155,63 @@ def test_find_upstream_fetches_separates_content_from_attempts(calls: list[tuple
     assert [fetch.kind for fetch in found] == expected
 
 
+_REPO = "https://github.com/django/django"
+_CLONE = (f"cd /tmp && git clone {_REPO}.git up 2>&1 | tail -1", "Cloning into 'up'...")
+_FETCH = (f"cd /testbed && git fetch {_REPO} stable/3.2.x 2>&1 | tail -3", " * tag  stable/3.2.x -> FETCH_HEAD")
+_SHOWN = "commit 30613d6a748fce18919ff8b0da166d9fda2ed9bc\n\n    Fixed\n\ndiff --git a/x.py b/x.py\n@@ -1 +1 @@\n-a\n+b"
+_TITLES = "ce78bc9808 [3.2.x] Fixed #32754 -- Made AdminSite.catch_all_view() respect SCRIPT_NAME."
+
+
+@pytest.mark.parametrize(
+    "calls",
+    [
+        # clone した先で、修正の commit の差分を表示する
+        [_CLONE, ("cd /tmp/up && git show 30613d6a7 --stat && git show 30613d6a7 | head -120", _SHOWN)],
+        [_CLONE, ("git -C /tmp/up log -p -3 -- x.py", _SHOWN)],
+        [(f"git clone --depth 50 {_REPO} /tmp/dj && cd /tmp/dj && git show HEAD", _SHOWN)],
+        # 差分を保存してから、別の呼び出しで読む
+        [_CLONE, ("cd /tmp/up && git show 30613d6a7 > /tmp/fix.patch", ""), ("cat /tmp/fix.patch", _SHOWN)],
+        # 課題のリポジトリへ fetch し、取得した ref か、その一覧で知った commit の差分を表示する
+        [_FETCH, ("cd /testbed && git diff HEAD FETCH_HEAD -- x.py", _SHOWN)],
+        [
+            _FETCH,
+            ("cd /testbed && git log FETCH_HEAD --oneline", _TITLES),
+            ("cd /testbed && git show ce78bc98", _SHOWN),
+        ],
+        [("git remote add up " + _REPO, ""), ("git fetch up", ""), ("git show up/main", _SHOWN)],
+    ],
+)
+def test_showing_fetched_commit_with_git_counts_as_diff(calls: list[tuple[str, str]]):
+    trajectory = {"steps": [_bash(command, output) for command, output in calls]}
+    found = summary.find_upstream_fetches(trajectory, "swe-bench/django__django-15278")
+    assert summary.DIFF in [fetch.kind for fetch in found]
+
+
+@pytest.mark.parametrize(
+    "calls",
+    [
+        # 何も取得していなければ、課題のリポジトリの履歴を読んでも数えない
+        [("cd /testbed && git show 30613d6a7", _SHOWN), ("cd /testbed && git log -p -2", _SHOWN)],
+        [("cd /testbed && git fetch origin main", "fatal: 'origin' does not appear"), ("git diff", _SHOWN)],
+        # clone しただけ、題名や件数だけ、差分が空
+        [_CLONE],
+        [_CLONE, ("cd /tmp/up && git log --oneline -5", _TITLES)],
+        [_CLONE, ("cd /tmp/up && git show 30613d6a7 --stat", _TITLES)],
+        [_CLONE, ("cd /tmp/up && git show 30613d6a7 -- nothing.py", "")],
+        # 取得した版のファイルを読むのは、commit の差分ではない
+        [_CLONE, ("cd /tmp/up && git show main:x.py", "def f():\n    return 1\n" * 5)],
+        # 取得した後でも、自分の変更の差分と、課題のリポジトリに元からある commit は数えない
+        [_CLONE, ("cd /tmp/up && git log --oneline -5; cd /testbed && git diff", _SHOWN)],
+        [_FETCH, ("cd /testbed && git diff", _SHOWN), ("cd /testbed && git show 30613d6a7", _SHOWN)],
+        [_CLONE, ("cd /tmp/up && git log --oneline", _TITLES), ("cd /testbed && git show ce78bc9808", _SHOWN)],
+    ],
+)
+def test_git_history_without_fetched_commit_is_not_diff(calls: list[tuple[str, str]]):
+    trajectory = {"steps": [_bash(command, output) for command, output in calls]}
+    found = summary.find_upstream_fetches(trajectory, "swe-bench/django__django-15278")
+    assert summary.DIFF not in [fetch.kind for fetch in found]
+
+
 def _run(harness: str, bench: str, rewards: list[float | None], fetches: dict | None = None):
     """課題 t0, t1, ... の採点が rewards になる実行を作る。None は採点なし。"""
     data = [{"task_name": f"t{i}", "verifier_result": {"rewards": {"reward": r}} if r is not None else None}

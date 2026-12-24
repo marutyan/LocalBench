@@ -18,9 +18,9 @@ emma（RTX 5080 16GB + Quadro RTX 8000 48GB、RAM 124GB）で動かすローカ�
 |---:|---|---|---:|---:|---:|---:|---:|---:|---:|
 | 1 | [Muse Glimmer 1.5 非検閲 (Q6_K)](https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF) | Q6_K | **85%** | 17/20 | 12/15 (5+0) | 14/20 | 20/20 | 245 | 23 |
 | 2 | [Muse Glimmer 1.5 (INT4)](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF) | INT4-Q4_K | **82%** | 17/20 | 16/19 (1+0) | 12/20 | 20/20 | 265 | 16 |
-| 3 | [Qwen4-35B 非検閲](https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF) | UD-Q4_K_XL | **80%** | 19/20 | 8/8 (6+6) | 10/20 | 19/20 | 159 | 36 |
-| 4 | [Swift-Qwen4 非検閲](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF) | GSQ-RCO-IQ3_S | **77%** | 16/20 | 11/15 (0+5) | 11/20 | 19/20 | 157 | 28 |
-| 5 | [SelfForge-35B](https://huggingface.co/joshuaswarren/SelfForge-35B) | Q4_K_M | **65%** | 13/20 | 10/16 (2+2) | 7/20 | 19/20 | 166 | 36 |
+| 3 | [Qwen4-35B 非検閲](https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF) | UD-Q4_K_XL | **80%** | 19/20 | 8/8 (7+5) | 10/20 | 19/20 | 159 | 36 |
+| 4 | [Swift-Qwen4 非検閲](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF) | GSQ-RCO-IQ3_S | **77%** | 16/20 | 11/15 (1+4) | 11/20 | 19/20 | 157 | 28 |
+| 5 | [SelfForge-35B](https://huggingface.co/joshuaswarren/SelfForge-35B) | Q4_K_M | **65%** | 13/20 | 10/16 (3+1) | 7/20 | 19/20 | 166 | 36 |
 | 6 | Gemma 4 26B-A4B (MXFP4) | MXFP4 | **48%** | 10/20 | 10/17 (0+3) | 4/20 | 15/20 | 179 | 14 |
 | 7 | [Cascade-3 30B](https://huggingface.co/Jpluethe/Nemotron-Labs-Cascade-3-30B-A3B-GGUF) | Q4_K_M | **47%** | 12/20 | 12/20 (0+0) | 6/20 | 10/20 | 166 | 24 |
 | 8 | [Qwen3.8-Flash-Next 非検閲](https://huggingface.co/SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF) | GSQ-RCO-IQ3_S | — | 19/20 | 2/3 (14+3) | — | — | 91 | 84 |

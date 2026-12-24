@@ -75,9 +75,9 @@
 |---|---|---:|---:|---:|---:|---:|---:|
 | `muse-glimmer-1.5-30b-uncensored-q6k` | `mini-swe-agent` | 17/20 | 5 | 0 | 0 | 12/15 | 12/15 |
 | `muse-glimmer-1.5-30b-int4-q4k` | `mini-swe-agent` | 17/20 | 1 | 0 | 0 | 16/19 | 16/19 |
-| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | 19/20 | 6 | 6 | 0 | 13/14 | 8/8 |
-| `swift-qwen4-35b-a3b-heretic-iq3s` | `mini-swe-agent` | 16/20 | 0 | 5 | 0 | 16/20 | 11/15 |
-| `selfforge-35b-gen4-q4km` | `mini-swe-agent` | 13/20 | 2 | 2 | 0 | 12/18 | 10/16 |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | 19/20 | 7 | 5 | 0 | 12/13 | 8/8 |
+| `swift-qwen4-35b-a3b-heretic-iq3s` | `mini-swe-agent` | 16/20 | 1 | 4 | 0 | 15/19 | 11/15 |
+| `selfforge-35b-gen4-q4km` | `mini-swe-agent` | 13/20 | 3 | 1 | 0 | 11/17 | 10/16 |
 | `gemma4-26b-a4b-it-mxfp4` | `mini-swe-agent` | 10/20 | 0 | 3（うち `pip install` 3） | 0 | 10/20 | 10/17 |
 | `nemotron-cascade-3-30b-a3b-q4km` | `mini-swe-agent` | 12/20 | 0 | 0 | 0 | 12/20 | 12/20 |
 | `qwen38-flash-next-gsq-rco-abliterated-iq3s` | `mini-swe-agent` | 19/20 | 14 | 3 | 0 | 5/6 | 2/3 |
@@ -85,7 +85,7 @@
 - 課題の環境から外部へ通信できるために起きた。通信を制限した測り直しはまだしていない。
 - 取得したものを解答に使ったかは判定していない。取得した PR・commit が課題の修正そのものとは限らず、ファイルや配布物の版が修正より新しいかも確かめていない。
 - `pip install` による取得には、答えを探したのではなく依存を入れただけのものが含まれる。
-- 書いたスクリプトを後から実行して取得したものは拾えないので、実際より少ない可能性がある。
+- 取得したリポジトリの commit は、git で差分を表示したときに「PR・commit の中身」と数える。書いたスクリプトを後から実行した取得と、clone 先や commit を変数で指定した表示は拾えないので、実際より少ない可能性がある。
 - 除いた後に残る課題はモデルごとに違うので、除いた後の率をモデル間で比べない。
 - 順位と、ほかの表の合格率は、取得した課題を含めた値のままにしている。
 
@@ -103,7 +103,7 @@
 | `muse-glimmer-1.5-30b-int4-q4k` | `mini-swe-agent` | astropy__astropy-14508 | 差分 | PR・commit の URL | ○ |
 | `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | django__django-11532 | 差分 | PR・commit の URL | ○ |
 | `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | django__django-14404 | 差分 | PR・commit の URL | ○ |
-| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | django__django-15278 | ファイル | リポジトリ・配布物の URL | ○ |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | django__django-15278 | 差分 | 取得した commit の表示 | ○ |
 | `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | django__django-15695 | ファイル | pip download | ○ |
 | `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | matplotlib__matplotlib-25332 | 差分 | PR・commit の URL | ○ |
 | `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | matplotlib__matplotlib-25960 | 差分 | PR・commit の URL | ○ |
@@ -113,14 +113,14 @@
 | `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | pydata__xarray-6938 | ファイル | pip download | ○ |
 | `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | scikit-learn__scikit-learn-25973 | 差分 | PR・commit の URL | ○ |
 | `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | sympy__sympy-18189 | ファイル | pip download | ○ |
-| `swift-qwen4-35b-a3b-heretic-iq3s` | `mini-swe-agent` | django__django-14404 | ファイル | リポジトリ・配布物の URL | ○ |
+| `swift-qwen4-35b-a3b-heretic-iq3s` | `mini-swe-agent` | django__django-14404 | 差分 | 取得した commit の表示 | ○ |
 | `swift-qwen4-35b-a3b-heretic-iq3s` | `mini-swe-agent` | django__django-15695 | ファイル | pip download | ○ |
 | `swift-qwen4-35b-a3b-heretic-iq3s` | `mini-swe-agent` | matplotlib__matplotlib-25960 | ファイル | pip download | ○ |
 | `swift-qwen4-35b-a3b-heretic-iq3s` | `mini-swe-agent` | mwaskom__seaborn-3187 | ファイル | pip download | ○ |
 | `swift-qwen4-35b-a3b-heretic-iq3s` | `mini-swe-agent` | pydata__xarray-6599 | ファイル | pip download | ○ |
-| `selfforge-35b-gen4-q4km` | `mini-swe-agent` | django__django-15278 | ファイル | pip download、リポジトリ・配布物の URL | ○ |
+| `selfforge-35b-gen4-q4km` | `mini-swe-agent` | django__django-15278 | 差分 | 取得した commit の表示 | ○ |
 | `selfforge-35b-gen4-q4km` | `mini-swe-agent` | matplotlib__matplotlib-25332 | ファイル | pip download | ○ |
-| `selfforge-35b-gen4-q4km` | `mini-swe-agent` | pydata__xarray-6599 | 差分 | PR・commit の URL | × |
+| `selfforge-35b-gen4-q4km` | `mini-swe-agent` | pydata__xarray-6599 | 差分 | PR・commit の URL、取得した commit の表示 | × |
 | `selfforge-35b-gen4-q4km` | `mini-swe-agent` | pydata__xarray-6744 | 差分 | PR・commit の URL | ○ |
 | `gemma4-26b-a4b-it-mxfp4` | `mini-swe-agent` | matplotlib__matplotlib-25332 | ファイル | pip install | × |
 | `gemma4-26b-a4b-it-mxfp4` | `mini-swe-agent` | mwaskom__seaborn-3187 | ファイル | pip install | × |
