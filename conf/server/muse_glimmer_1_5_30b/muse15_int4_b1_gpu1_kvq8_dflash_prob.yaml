@@ -1,0 +1,34 @@
+# Glimmer INT4 を GPU1 だけで動かす、コーディング作業の普段使い向けの構成（GPU0 は本番の Gemma 4 に残す）。
+# 実際の会話を送り直す計測（scripts/measure_real_speed.py）で、設定ごとの生成速度を比べて決めた。
+defaults:
+- /engine@engine: llamacpp_20261224
+id: muse15-int4-b1-gpu1-kvq8-dflash-prob
+name: Muse Glimmer 1.5 INT4・GPU1(B1)・KV q8_0・DFlash2（確率的な下書き）
+status: candidate
+for_weights:
+- muse-glimmer-1.5-30b-int4-q4k
+cuda_visible_devices: '1'
+args:
+  n-gpu-layers: 999
+  flash-attn: 'on'
+  cache-reuse: 256
+  jinja: true
+  alias: local
+  fit: 'off'
+  parallel: 1
+  ctx-size: 81920
+  cache-type-k: q8_0
+  cache-type-v: q8_0
+  spec-type: draft-dflash
+  model-draft: /mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+  # この GPU では一度に検証する本数が8本以下だと1本ずつ増える計算になり遅い。先読み7より15のほうが1回の検証が短い
+  spec-draft-n-max: 15
+  # 下書きを確率で選び、棄却サンプリングで検証する。温度0の要求では通常の下書きと同じ動作になる
+  spec-draft-sampling: probabilistic
+  n-gpu-layers-draft: 999
+provenance:
+  decided_on: '2026-12-25'
+  report: null
+  summary: '実作業の会話12要求×3 seed（出力の上限8192、温度1.0）で生成 67.9〜71.2 tok/s。同じ要求で、先読み15・p-min 0.5 は
+    53.4〜61.4、先読み2 は 50.8〜52.5。投機なしは別の計測（20要求×1 seed、上限1024）で 29.7。入力は約 760 tok/s。
+    ubatch 1024 と 2048 は入力が約2%速いだけなので既定の512のまま。VRAM は起動直後で 17590 MiB。'
