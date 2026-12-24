@@ -1,0 +1,38 @@
+# Glimmer 1.5 INT4（通常版）を同じ推論サーバ設定で動かし、ハーネスだけを替えて、3種のコードベンチ（各20問）を測る計画。
+#
+# 推論サーバ設定を差し替える場所は、下の defaults.server の1行だけ（GPU1 単独の設定を使う）。
+#
+# 条件（2026-12-24 決定）
+# - effort は3つとも xhigh にそろえる。Claude Code の既定は high なので、conf/harbor/agents/claude_code.yaml で xhigh を明示した。
+#   Codex と mini-SWE-agent は effort を送らず、Glimmer のテンプレートが未指定を xhigh として扱う。
+# - この条件は 2026-12-24 より前の Claude Code の記録とは違うので、それらとは比べない。
+# - 制限時間の倍率は 1.0（ベンチ設定の値のまま）。
+# - 1回の応答の出力上限は Claude Code と mini-SWE-agent が 8192。Codex には設定項目が無く、そろえられない。
+# - 推論サーバに画像の入力部が無いので、3つとも画像を読めないモデルとして動かす。画像の読み取りが要る課題
+#   （Terminal-Bench の code-from-image）も除外しない。
+#
+# 実行（emma で。接続が切れても続く。終わったベンチは飛ばすので、止まったら同じコマンドで続きから進む）:
+#   cd ~/PrivateDev/LocalBench-exp
+#   setsid nohup ~/.local/bin/uv run localbench-queue run conf/queue/glimmer_harness_20261224.yaml \
+#     > outputs/glimmer_harness_20261224.log 2>&1 < /dev/null &
+# 1項目の途中で止まったときは、先にその項目だけを `localbench-code run <ハーネス> -o ... --resume <run_id>` で終わらせると、
+# 済んだ課題を測り直さずに済む。
+description: Glimmer 1.5 INT4 × ハーネス3つ（Codex、Claude Code、mini-SWE-agent）× コードベンチ3種
+
+defaults:
+  weights: muse_glimmer_1_5_30b_int4_q4k
+  # 仮の設定。最良の設定が決まったら、この1行だけを差し替える
+  server: muse_glimmer_1_5_30b/muse15_int4_b1_gpu1_kvq8_dflash
+
+items:
+  - {kind: code, bench: code_terminal_bench, harness: codex}
+  - {kind: code, bench: code_terminal_bench, harness: claude-code}
+  - {kind: code, bench: code_terminal_bench, harness: mini-swe-agent}
+
+  - {kind: code, bench: code_swebench_verified, harness: codex}
+  - {kind: code, bench: code_swebench_verified, harness: claude-code}
+  - {kind: code, bench: code_swebench_verified, harness: mini-swe-agent}
+
+  - {kind: code, bench: code_own_tasks, harness: codex}
+  - {kind: code, bench: code_own_tasks, harness: claude-code}
+  - {kind: code, bench: code_own_tasks, harness: mini-swe-agent}
