@@ -43,7 +43,7 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
 - **公称値**は元モデル（`conf/base_model/`）に置く。量子化前のモデルについて配布元が発表した値であり、ここで測った値とは列を分けて表示する。値ごとに出典の URL と確認日を残す。
 - **推論サーバ設定**（`conf/server/<元モデル>/<手法>.yaml`）はモデルごとに調整した起動設定で、使うエンジン、GPU、起動オプション（llama-server の長い名前）、対象の重み、状態（本番・候補・旧本番・不採用・基準）、決めた経緯（日付、報告書、要約）を持つ。手法が2つあれば2つの設定になり、一覧表にも2行出る。試して不採用になった手法も経緯とともに残す。
 - **エンジン**（`conf/engine/`）は llama.cpp のビルドごとに分ける（ビルドによって対応する GPU が違う）。独自の推論エンジン（YASAKANI、PolyStrata など）も同じ形で置く。LocalBench から起動できるのは今は llama.cpp だけで、他は記録のみ。
-- 推論サーバの最適化は後で別の担当（Antigravity）が行う。2026-12-19 時点の設定は、paperapp の `evals/gemma4-opt-20261207/report.md` などの過去の記録から起こした。
+- 推論サーバ設定の探索と、上位の構成の `conf/server/` への追加は `localbench-tune` で行う。2026-12-19 時点の設定は、paperapp の `evals/gemma4-opt-20261207/report.md` などの過去の記録から起こした。
 
 ## ベンチ
 
@@ -151,7 +151,7 @@ opencode、pi、DeepSeek Harness、mini-SWE-agent、Hermes Agent、Claude Code�
   - 2026-12-19 の導入では、前後で chezmoi の管理ファイル288件の sha256、`~/.local/bin` の中身、`chezmoi status` が変わらないことを確かめた。
 - **接続確認**（`localbench-harness check`）：ハーネスごとに実行ごとの一時ホームと作業ディレクトリ（`harnesses/_runs/<実行ID>/<ハーネス>`）を作り、そこへ接続設定を書いて、calc.py のバグを直す最小の課題を解かせる。テストファイルが書き換えられておらず、テストが通れば合格とする。2026-12-19 に Gemma 4 MXFP4（コード向け1並列の設定）で8つ全てが合格した。
 - emma（Ubuntu 24.04）では AppArmor が非特権の名前空間を制限しているため、Codex の OS サンドボックスは全コマンドを拒否する。Codex は `danger-full-access` で動かし、隔離は一時ホームと一時作業ディレクトリで行う。本番の計測（SWE-bench など）は Harbor で Docker の中で動かす。
-- 計測とハーネスの接続確認は、ロック（`~/.local/share/localbench/run.lock`）で1つずつ順に実行する。複数の担当（人、Claude、Antigravity）が emma で同時に計測しても、GPU と本番サービスの停止が重ならない。
+- 計測とハーネスの接続確認は、ロック（`~/.local/share/localbench/run.lock`）で1つずつ順に実行する。複数の人やエージェントが emma で同時に計測しても、GPU と本番サービスの停止が重ならない。
 
 - Claude Code は `ANTHROPIC_BASE_URL` で llama-server の Anthropic Messages API（`/v1/messages`）へ向ける。
 - Codex は `config.toml` の `[model_providers.<名前>]` に llama-server を登録する。Codex は Responses API（`/v1/responses`）を使う。
