@@ -43,11 +43,11 @@ emma（RTX 5080 16GB + Quadro RTX 8000 48GB、RAM 124GB）で動かすローカ�
 
 ## セットアップ
 
-Python 3.12 以上と `uv` を使う。GPU を使う計測は emma で行い、レポート生成やテストは手元の PC でも動かせる。
+Python 3.12 以上と `uv` を使う。以下のコマンドは、開発と検証のものも含めて、リポジトリのルートで実行する。GPU を使う計測は emma で行い、レポート生成とテストは手元の PC でも動かせる。
 
 ```bash
 uv sync
-# どこでも: results/ と conf/ から README の図表と docs/results.md を作り直す
+# emma でも手元の PC でも: results/ と conf/ から README の図表と docs/results.md を作り直す
 uv run localbench-report
 ```
 

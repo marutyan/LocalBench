@@ -78,7 +78,7 @@ class ProductionPause:
             log.info("本番サービスを停止: %s", service)
 
     def _restart_logged(self) -> None:
-        """止めた分を戻し、戻せなかったサービスはログに残す。元の例外を隠さないため、例外は送出しない。"""
+        """止めた分を戻す。systemctl が失敗を返したサービスは、元の例外を隠さないよう、例外にせずログに残す。"""
         failed = self._restart()
         if failed:
             log.error("本番サービスを再開できなかった: %s", ", ".join(failed))
