@@ -82,7 +82,7 @@ class PaperbotDryRunBench:
         self._repo = Path(bench_cfg["paperbot_dir"])
 
     def run(self, base_url: str) -> dict[str, Any]:
-        """指定した commit の paperbot を一時ディレクトリへ写して記事を生成させ、投稿できる割合を metrics の形で返す。"""
+        """指定した commit の paperbot を一時ディレクトリへ写して記事を作らせ、投稿できる割合を metrics の形で返す。"""
         commit = _git(self._repo, "rev-parse", str(self._cfg["ref"])).decode().strip()
         output = self._work_dir / "paperbot-eval.json"
         with tempfile.TemporaryDirectory(prefix="localbench-paperbot-") as tmp:
