@@ -1,6 +1,6 @@
 # LocalBench
 
-emma（RTX 5080 16GB + Quadro RTX 8000 48GB、RAM 124GB）で動かすローカル LLM を、コーディングエージェントとしての成績と生成速度で比べる。
+emma（RTX 5080 16GB + Quadro RTX 8000 48GB、RAM 124GB）で動かすローカル LLM を、コーディングエージェントとしての成績、生成速度、用途別ベンチマークで評価し記録する。速度・paperapp・paperbot・コードベンチと順番待ち実行（`localbench-queue`）を実装済みで、本番起動設定の自動差し替えは未実装、ManimBench は評価条件の見直しのため計測を保留している。
 
 ## 結果
 
@@ -34,8 +34,44 @@ emma（RTX 5080 16GB + Quadro RTX 8000 48GB、RAM 124GB）で動かすローカ�
 - 全ての構成の数値、速度の詳細、推論サーバ設定は [docs/results.md](docs/results.md) にある。
 <!-- localbench:report:end -->
 
-## 詳しく
+## 主な機能
 
-- [計測結果の詳細](docs/results.md)：全ての構成の数値、速度の詳細、推論サーバ設定、重み、ハーネスの一覧
-- [使い方](docs/usage.md)：計測、順番待ち、重みの出し入れ、コードベンチの実行
-- [設計と決定事項](docs/design.md)：何をどう測るか、評価の条件と、その理由
+- 速度・paperapp・paperbot の自動計測（`localbench`）と順番待ち実行（`localbench-queue`）
+- Harbor と8つのコーディングエージェントハーネスによるコードベンチ実行・取り込み（`localbench-harness`、`localbench-code`、`localbench-harbor-import`、`localbench-own-tasks`）
+- 重みのローカル／Google Drive 管理（`localbench-models`）と推論サーバ設定の探索（`localbench-tune`）
+- `results/` と `conf/` からの図表・一覧ページの自動生成（`localbench-report`）
+
+## セットアップ
+
+Python 3.12 以上と `uv` を使う。GPU を使う計測は emma で行い、レポート生成やテストは手元の PC でも動かせる。
+
+```bash
+uv sync
+# どこでも: results/ と conf/ から README の図表と docs/results.md を作り直す
+uv run localbench-report
+```
+
+計測や重み管理の詳しいコマンドは [docs/usage.md](docs/usage.md) にまとめている。
+
+## 開発と検証
+
+```bash
+uv run pytest -q
+uv run ruff check .
+```
+
+## フォルダ構成
+
+- `conf/`: 重み・元モデル・推論サーバ・エンジン・ベンチ・ハーネス・キューの設定 YAML
+- `src/localbench/`: 計測、ハーネス管理、コードベンチ、順番待ち、レポート生成の実装
+- `results/`: 計測結果の JSON 記録
+- `docs/`: 設計書、使い方、計測結果の詳細、図（`docs/figures/`）
+- `scripts/`: llama.cpp ビルド、課題選定、チューニング自動化スクリプト
+- `tests/`: 自動テスト
+
+## 詳しい文書
+
+- [計測結果の詳細](docs/results.md): 全ての構成の数値、速度の詳細、推論サーバ設定、重み、ハーネスの一覧
+- [使い方](docs/usage.md): 計測、順番待ち、重みの出し入れ、コードベンチ、自前課題の実行手順
+- [設計と決定事項](docs/design.md): 何をどう測るか、評価の条件と、その理由
+- [コード向け推論サーバ設定](docs/code-servers.md): 1並列・文脈 80K 設定の設計と VRAM 見積もり
