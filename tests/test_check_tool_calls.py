@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import importlib.util
 import json
 import sys
@@ -80,6 +81,44 @@ def test_null_string_is_not_counted_as_broken() -> None:
     assert "null_string" not in ctc.BROKEN_KINDS
 
 
+# 実際の課題と同じ長さの本文。大きな破損と軽い写し間違いの例に使う
+LONG = next(t for t in ctc.make_session(1, 0, 5) if t.expected[0].name == "write_file").expected[0]
+TEXT = LONG.args["content"]
+THIRD = len(TEXT) // 3
+# 別の課題の本文。元の本文と書き方が似ているので、無関係な文より見分けにくい
+OTHER = ctc.make_session(1, 1, 5)[1].expected[0].args["content"] * 2
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        pytest.param(TEXT[:THIRD] + TEXT[2 * THIRD :], id="中央の1/3が欠けた"),
+        pytest.param(TEXT[: len(TEXT) // 2] + OTHER[: len(TEXT) // 2], id="後半が別の文になった"),
+        pytest.param(TEXT[:200] + TEXT[150:], id="50文字が重複した"),
+        pytest.param(TEXT[: 2 * THIRD] + "x7#" * (THIRD // 3), id="末尾の1/3がごみになった"),
+    ],
+)
+def test_large_damage_in_long_text_is_broken(content: str) -> None:
+    kinds = _kinds(LONG, content=content)
+    assert kinds and kinds <= set(ctc.BROKEN_KINDS)
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        pytest.param(TEXT[:100] + "Q" + TEXT[101:], id="1文字の置換"),
+        pytest.param(TEXT[:100] + TEXT[103:], id="3文字の欠落"),
+        pytest.param(TEXT.replace("（", "(").replace("）", ")"), id="全角の括弧が半角になった"),
+        pytest.param(TEXT.replace("\n    ", "\n  "), id="字下げの幅が変わった"),
+        pytest.param(TEXT.replace('"', '\\"'), id="引用符が余分にエスケープされた"),
+        pytest.param(TEXT.replace("\n\n", "\n"), id="空行が消えた"),
+    ],
+)
+def test_light_copy_errors_are_not_broken(content: str) -> None:
+    assert content != TEXT
+    assert _kinds(LONG, content=content) == {"near"}
+
+
 def test_broken_json_is_detected() -> None:
     assert ctc.judge_call(WRITE, '{"path": "src/a')[0][0] == "bad_json"
 
@@ -136,9 +175,27 @@ def test_streams_are_joined_for_each_api() -> None:
 
 
 def test_statistics() -> None:
-    # 各200回で基準が0回なら、6回で差があると言え、5回では言えない
-    assert ctc.fisher_p(0, 200, 6, 200) < 0.05 < ctc.fisher_p(0, 200, 5, 200)
+    # 各600回の判定表: 下書きなしの回数と、差があると言える最小の回数
+    for base, least in ((0, 6), (1, 8), (2, 10), (3, 12), (4, 13)):
+        assert ctc.fisher_p(base, 600, least, 600) < 0.05 < ctc.fisher_p(base, 600, least - 1, 600)
     # Issue #35393 の表（8回中2回と5回中0回）は、それだけでは差があると言えない
     assert ctc.fisher_p(0, 5, 2, 8) > 0.4
-    assert ctc.upper_bound(0, 200) == pytest.approx(1 - 0.05 ** (1 / 200))
+    assert ctc.upper_bound(0, 600) == pytest.approx(1 - 0.05 ** (1 / 600))
     assert ctc.upper_bound(200, 200) == 1.0
+
+
+def test_compare_uses_common_sessions_and_reports_any(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    def write(name: str, findings_by_session: list[list[list[str]]]) -> Path:
+        path = tmp_path / f"{name}.jsonl"
+        rows = [{"session": i, "findings": f, "seconds": 1.0} for i, f in enumerate(findings_by_session)]
+        path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+        return path
+
+    none = write("none", [[], [["null_string", "$.cwd"]]])
+    cand = write("cand", [[["near", "$.path"]], [["damaged", "$.content"]], [["damaged", "$.content"]]])
+    ctc.compare(argparse.Namespace(files=[none, cand]))
+    first, second = map(json.loads, capsys.readouterr().out.splitlines())
+    assert first["共通の会話"] == 2
+    assert (first["none"]["broken"], first["none"]["any"], first["none"]["any_but_null_string"]) == (0, 1, 0)
+    assert (second["cand"]["requests"], second["cand"]["broken"], second["cand"]["any"]) == (2, 1, 2)
+    assert set(second["p_vs_none"]) == {"broken", "any", "any_but_null_string"}

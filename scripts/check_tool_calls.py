@@ -9,12 +9,13 @@ llama.cpp の Issue #35393（投機的デコードのときだけ引数がまれ
   python3 scripts/check_tool_calls.py run --base-url http://127.0.0.1:8080 --label new-d15 --out outputs/toolargs/run1
   python3 scripts/check_tool_calls.py compare outputs/toolargs/run1/new-none.jsonl outputs/toolargs/run1/new-d15.jsonl
 
-統計の見方（測る前に決めたもの）:
-  主な指標は BROKEN_KINDS が1つでも出たリクエストの割合。DIFFERS_KINDS は普通の写し間違いを含むので参考にとどめる。
-  2条件の差は Fisher の正確検定（両側、有意水準5%）で見る。各200回なら、基準が0回のとき6回以上で差があると言える
-  （5回は p=0.061 で言えない）。この基準で8割以上の確率で差を拾えるのは、各200回では真の割合が5%程度のとき、
-  各600回では1.3%程度のときである。0回でも「起きない」とは言えず、200回中0回で言えるのは真の割合が1.5%未満、
-  600回中0回なら0.5%未満（片側95%）まで。
+統計の見方（測る前に決めたもの。各条件120会話＝600リクエスト）:
+  主な指標は BROKEN_KINDS が1つでも出たリクエストの割合。2条件の差は Fisher の正確検定（両側、有意水準5%）で見る。
+  下書きなしが 0、1、2、3、4 回のとき、比べる条件が 6、8、10、12、13 回以上なら差があると言える。
+  差を拾える確率は、下書きなしが0%で、比べる条件の真の割合が 1.25% なら76%、2% なら98%。
+  600回中0回で言えるのは、真の割合が0.5%未満（片側95%）まで。「起きない」とは言えない。
+  何らかの異常が出た割合（any）も検定に出すが、普通の写し間違いを含むので参考にとどめる。
+  途中で止めた場合は、全条件で終わっている会話だけを比べる。結果を見て止める時点を選ばない。
 """
 
 from __future__ import annotations
@@ -35,12 +36,17 @@ from typing import Any
 import httpx
 
 # 呼び出しとして使えない壊れ方。主な指標にする
-BROKEN_KINDS = ("http_error", "bad_json", "schema", "placeholder", "markup", "truncated", "garbage")
+BROKEN_KINDS = ("http_error", "bad_json", "schema", "placeholder", "markup", "truncated", "garbage", "damaged")
 # 指示と違うが、モデルの普通の間違いや既知の別の不具合（null_string は #35590）でも起こるもの。別に数える
 DIFFERS_KINDS = ("value", "near", "null_string", "no_call", "wrong_tool", "extra_call", "length")
 
 # 似ている度合いがこの値を下回る文字列は、写し間違いではなく無関係な値とみなす
 _GARBAGE_RATIO = 0.5
+# 長い文字列の一部だけが大きく壊れた場合を、写し間違いと分ける基準（文字数）。
+# _ANCHOR 文字以上続けて一致する部分を正しい部分とみなし、その間の食い違いが _DAMAGE_RUN 文字以上なら破損とする。
+# 30文字以上の行が丸ごと抜けた場合も破損に入る
+_ANCHOR = 8
+_DAMAGE_RUN = 30
 # Issue で報告された壊れ方。値の全体が x だけのものと、途中で切れて ="x" が続くもの
 _PLACEHOLDER = re.compile(r"\W*x\W*|.*=\W*x\W*", re.DOTALL)
 # Muse Glimmer の書式の記号。引数や本文に出ていれば、解析が呼び出しの区切りを取り違えている
@@ -148,6 +154,17 @@ def schema_errors(value: Any, schema: dict[str, Any], path: str = "$") -> list[s
     return errors
 
 
+def longest_mismatch(matcher: difflib.SequenceMatcher) -> int:
+    """正しく写せた部分にはさまれた、欠落・重複・置換の区間のうち最長の文字数を返す。"""
+    longest = want_end = got_end = 0
+    for block in matcher.get_matching_blocks():
+        # 最後の1つは長さ0で、両方の文字列の終わりを指す
+        if block.size >= _ANCHOR or block.size == 0:
+            longest = max(longest, block.a - want_end, block.b - got_end)
+            want_end, got_end = block.a + block.size, block.b + block.size
+    return longest
+
+
 def classify_text(want: str, got: str) -> str | None:
     """期待と違う文字列の違い方を分類する。前後の改行だけの違いは、囲みの写し方で変わるので同じとみなす。"""
     want, got = want.strip("\r\n"), got.strip("\r\n")
@@ -159,8 +176,10 @@ def classify_text(want: str, got: str) -> str | None:
         return "markup"
     if want.startswith(got.rstrip()):
         return "truncated"
-    ratio = difflib.SequenceMatcher(None, want, got, autojunk=False).ratio()
-    return "garbage" if ratio < _GARBAGE_RATIO else "near"
+    matcher = difflib.SequenceMatcher(None, want, got, autojunk=False)
+    if matcher.ratio() < _GARBAGE_RATIO:
+        return "garbage"
+    return "damaged" if longest_mismatch(matcher) >= _DAMAGE_RUN else "near"
 
 
 def compare_values(want: Any, got: Any, path: str = "$") -> list[tuple[str, str]]:
@@ -524,38 +543,54 @@ def ask(client: httpx.Client, api: str, body: dict[str, Any], stream: bool) -> R
 # ---- 実行と集計 ----
 
 
+def run_session(client: httpx.Client, opts: argparse.Namespace, session: int) -> list[dict[str, Any]]:
+    """1会話を流し、1リクエスト1件の記録を返す。"""
+    # 実際のクライアントはストリームを使うが、ストリームでない経路も同じ数だけ確かめる
+    stream = session % 2 == 1
+    history: list[dict[str, Any]] = []
+    records = []
+    for number, turn in enumerate(make_session(opts.seed, session, opts.context_lines)):
+        seed = opts.seed * 1_000_000 + session * 10 + number
+        record: dict[str, Any] = {"api": opts.api, "session": session, "turn": number, "stream": stream}
+        body = build_body(opts.api, history + history_items(opts.api, turn, None, ""), opts, seed)
+        started = time.monotonic()
+        try:
+            reply = ask(client, opts.api, body, stream)
+            findings = judge_reply(turn.expected, reply)
+            record |= {"finish": reply.finish, "output_tokens": reply.output_tokens}
+        except ServerError as exc:
+            reply, findings = Reply(), [("http_error", str(exc))]
+        record |= {"seconds": round(time.monotonic() - started, 2), "findings": findings}
+        if findings:
+            # 後から人が判定を確かめられるよう、異常があったときだけ実物を残す
+            record |= {"text": reply.text, "calls": reply.calls, "expected": [c.args for c in turn.expected]}
+        records.append(record)
+        # 間違った呼び出しは正しいものに置き換え、その考えも残さない
+        kept = Reply() if findings else reply
+        history += history_items(opts.api, turn, kept, f"call_{session}_{number}_")
+    return records
+
+
 def run(opts: argparse.Namespace) -> None:
-    """課題を順に流し、1リクエスト1行の記録を <out>/<label>.jsonl に残す。"""
+    """指定した範囲の会話を順に流し、<out>/<label>.jsonl へ足す。記録済みの会話は飛ばすので、中断後に続けられる。"""
     opts.out.mkdir(parents=True, exist_ok=True)
     path = opts.out / f"{opts.label}.jsonl"
-    with path.open("x", encoding="utf-8") as sink, httpx.Client(base_url=opts.base_url, timeout=opts.timeout) as client:
-        for session in range(opts.sessions):
-            # 実際のクライアントはストリームを使うが、ストリームでない経路も同じ数だけ確かめる
-            stream = session % 2 == 1
-            history: list[dict[str, Any]] = []
-            for number, turn in enumerate(make_session(opts.seed, session, opts.context_lines)):
-                seed = opts.seed * 1_000_000 + session * 10 + number
-                record: dict[str, Any] = {"api": opts.api, "session": session, "turn": number, "stream": stream}
-                body = build_body(opts.api, history + history_items(opts.api, turn, None, ""), opts, seed)
-                started = time.monotonic()
-                try:
-                    reply = ask(client, opts.api, body, stream)
-                    findings = judge_reply(turn.expected, reply)
-                    record |= {"finish": reply.finish, "output_tokens": reply.output_tokens}
-                except ServerError as exc:
-                    reply, findings = Reply(), [("http_error", str(exc))]
-                record |= {"seconds": round(time.monotonic() - started, 2), "findings": findings}
-                if findings:
-                    # 後から人が判定を確かめられるよう、異常があったときだけ実物を残す
-                    record |= {"text": reply.text, "calls": reply.calls, "expected": [c.args for c in turn.expected]}
-                sink.write(json.dumps(record, ensure_ascii=False) + "\n")
-                sink.flush()
-                # 間違った呼び出しは正しいものに置き換え、その考えも残さない
-                kept = Reply() if findings else reply
-                history += history_items(opts.api, turn, kept, f"call_{session}_{number}_")
-            if client.get("/health").status_code != 200:
+    done = {r["session"] for r in load(path)} if path.exists() else set()
+    with httpx.Client(base_url=opts.base_url, timeout=opts.timeout) as client:
+        for session in range(opts.first_session, opts.first_session + opts.sessions):
+            if session in done:
+                continue
+            records = run_session(client, opts, session)
+            # 途中の会話を残さないよう、1会話が終わってからまとめて書く
+            with path.open("a", encoding="utf-8") as sink:
+                sink.write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records))
+            try:
+                healthy = client.get("/health").status_code == 200
+            except httpx.TransportError:
+                healthy = False
+            if not healthy:
                 raise SystemExit("サーバが応答しなくなったので止める")
-    print(json.dumps(summarize(load(path)), ensure_ascii=False, indent=2))
+    print(json.dumps(summarize(load(path)), ensure_ascii=False))
 
 
 def probe_no_tools(opts: argparse.Namespace) -> None:
@@ -582,13 +617,16 @@ def load(path: Path) -> list[dict[str, Any]]:
 def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
     """分類ごとに、それが1回以上出たリクエストの数を数える。"""
     kinds = collections.Counter(kind for r in records for kind in {f[0] for f in r["findings"]})
-    broken = sum(any(f[0] in BROKEN_KINDS for f in r["findings"]) for r in records)
     n = len(records)
+    broken = sum(any(f[0] in BROKEN_KINDS for f in r["findings"]) for r in records)
     seconds = sum(r["seconds"] for r in records)
     return {
         "requests": n,
         "broken": broken,
         "broken_rate_upper95": round(upper_bound(broken, n), 4),
+        "any": sum(bool(r["findings"]) for r in records),
+        # null が文字列になる既知の不具合は、下書きと関係なく同じ課題で出るので、除いた数も出す
+        "any_but_null_string": sum(any(f[0] != "null_string" for f in r["findings"]) for r in records),
         "kinds": {k: kinds[k] for k in (*BROKEN_KINDS, *DIFFERS_KINDS) if kinds[k]},
         "seconds": round(seconds, 1),
         "output_tokens": sum(r.get("output_tokens") or 0 for r in records),
@@ -616,12 +654,17 @@ def fisher_p(k1: int, n1: int, k2: int, n2: int) -> float:
 
 
 def compare(opts: argparse.Namespace) -> None:
-    """最初の記録を基準に、ほかの条件との差を検定する。"""
-    base, *others = [(p.stem, summarize(load(p))) for p in opts.files]
-    print(json.dumps({base[0]: base[1]}, ensure_ascii=False))
+    """全ての記録で終わっている会話だけを使い、最初の記録を基準に差を検定する。"""
+    loaded = {path.stem: load(path) for path in opts.files}
+    common = set.intersection(*({r["session"] for r in records} for records in loaded.values()))
+    base, *others = [(name, summarize([r for r in rs if r["session"] in common])) for name, rs in loaded.items()]
+    print(json.dumps({"共通の会話": len(common), base[0]: base[1]}, ensure_ascii=False))
     for name, summary in others:
-        p = fisher_p(base[1]["broken"], base[1]["requests"], summary["broken"], summary["requests"])
-        print(json.dumps({name: summary, "p_vs_" + base[0]: round(p, 4)}, ensure_ascii=False))
+        p_values = {
+            measure: round(fisher_p(base[1][measure], base[1]["requests"], summary[measure], summary["requests"]), 4)
+            for measure in ("broken", "any", "any_but_null_string")
+        }
+        print(json.dumps({name: summary, "p_vs_" + base[0]: p_values}, ensure_ascii=False))
 
 
 def main() -> None:
@@ -639,8 +682,9 @@ def main() -> None:
     run_parser.add_argument("--api", choices=sorted(_PATHS), default="chat")
     run_parser.add_argument("--label", required=True)
     run_parser.add_argument("--out", type=Path, required=True)
-    run_parser.add_argument("--sessions", type=int, default=40, help="会話の数。1会話は5リクエスト")
-    run_parser.add_argument("--context-lines", type=int, default=250, help="最初に読ませるファイルの行数")
+    run_parser.add_argument("--first-session", type=int, default=0, help="何番目の会話から始めるか")
+    run_parser.add_argument("--sessions", type=int, default=120, help="会話の数。1会話は5リクエスト")
+    run_parser.add_argument("--context-lines", type=int, default=150, help="最初に読ませるファイルの行数")
     run_parser.set_defaults(func=run)
     probe_parser = commands.add_parser("probe-no-tools", parents=[server], help="ツールなしのターンのエラーを数える")
     probe_parser.add_argument("--count", type=int, default=20)
