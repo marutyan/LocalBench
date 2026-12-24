@@ -16,12 +16,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol
 
+from localbench import REPO_ROOT
 from localbench.manimbench.runner import HARNESS_ID as MANIM_HARNESS_ID
 from localbench.queue.plan import QueueItem, QueuePlan
-from localbench.records import RunRecord
+from localbench.records import RunRecord, load_bench_records
 
 log = logging.getLogger(__name__)
-_REPO_ROOT = Path(__file__).resolve().parents[3]
 
 # 各項目の実行結果を表す内部状態と表示名
 STATUS_DONE = "done"
@@ -99,15 +99,6 @@ def _signal_name(signum: int) -> str:
         return signal.Signals(signum).name
     except ValueError:
         return f"signal {signum}"
-
-
-def load_bench_records(results_dir: Path, bench_id: str) -> list[RunRecord]:
-    """results_dir/<bench_id>/ 以下の記録を作成日時の昇順で返す。ディレクトリが無ければ空を返す。"""
-    bench_dir = results_dir / bench_id
-    if not bench_dir.is_dir():
-        return []
-    records = [RunRecord(**json.loads(p.read_text(encoding="utf-8"))) for p in sorted(bench_dir.glob("*.json"))]
-    return sorted(records, key=lambda r: r.created_at)
 
 
 def _snapshot_bench_dir(results_dir: Path, bench_id: str) -> dict[str, bytes]:
@@ -218,7 +209,7 @@ def _item_results_dir(item: QueueItem, repo_root: Path, results_dir: Path | None
 def check_plan_status(
     plan: QueuePlan,
     *,
-    repo_root: Path = _REPO_ROOT,
+    repo_root: Path = REPO_ROOT,
     results_dir: Path | None = None,
 ) -> list[ItemStatus]:
     """計画の全項目について、results/<bench>/ の ok 記録の有無を調べる。"""
@@ -391,7 +382,7 @@ def run_queue(
     plan: QueuePlan,
     *,
     force: bool = False,
-    repo_root: Path = _REPO_ROOT,
+    repo_root: Path = REPO_ROOT,
     results_dir: Path | None = None,
     log_dir: Path | None = None,
     popen_factory: PopenFactory = subprocess.Popen,

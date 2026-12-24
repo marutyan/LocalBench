@@ -13,6 +13,7 @@ import logging
 from collections.abc import Sequence
 from pathlib import Path
 
+from localbench import REPO_ROOT
 from localbench.queue.plan import load_plan
 from localbench.queue.runner import (
     STATUS_FAILED,
@@ -22,8 +23,6 @@ from localbench.queue.runner import (
     format_summary_table,
     run_queue,
 )
-
-_REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -49,7 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _resolve_plan_path(plan: Path, repo_root: Path = _REPO_ROOT) -> Path:
+def _resolve_plan_path(plan: Path, repo_root: Path = REPO_ROOT) -> Path:
     """相対パスを現在ディレクトリ優先、無ければリポジトリの根基準で解決する。"""
     if plan.is_absolute():
         return plan
@@ -70,16 +69,16 @@ def main(argv: Sequence[str] | None = None) -> None:
         raise SystemExit(str(exc)) from None
 
     if args.command == "status":
-        statuses = check_plan_status(plan, repo_root=_REPO_ROOT)
+        statuses = check_plan_status(plan, repo_root=REPO_ROOT)
         print(format_status_table(statuses))
         return
 
     if args.dry_run:
-        statuses = check_plan_status(plan, repo_root=_REPO_ROOT)
+        statuses = check_plan_status(plan, repo_root=REPO_ROOT)
         print(format_dry_run(plan, statuses, force=args.force))
         return
 
-    result = run_queue(plan, force=args.force, repo_root=_REPO_ROOT)
+    result = run_queue(plan, force=args.force, repo_root=REPO_ROOT)
     print("")
     print(format_summary_table(result.outcomes))
     print(f"ログ: {result.log_path}")

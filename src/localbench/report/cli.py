@@ -12,6 +12,7 @@ from typing import Any
 
 from omegaconf import OmegaConf
 
+from localbench import REPO_ROOT
 from localbench.records import RunRecord, load_records
 from localbench.report import figures, overview, tables
 from localbench.report.catalog import (
@@ -24,7 +25,6 @@ from localbench.report.catalog import (
     load_weights,
 )
 
-_REPO_ROOT = Path(__file__).resolve().parents[3]
 # README の中で自動生成する範囲。この2行の間は手で編集しない
 START_MARKER = "<!-- localbench:report:start -->"
 END_MARKER = "<!-- localbench:report:end -->"
@@ -285,13 +285,13 @@ def details_page(inputs: ReportInputs) -> str:
 
 
 def main() -> None:
-    inputs = load_inputs(_REPO_ROOT)
-    readme = _REPO_ROOT / "README.md"
+    inputs = load_inputs(REPO_ROOT)
+    readme = REPO_ROOT / "README.md"
     body, svgs = render_overview(inputs)
     readme.write_text(replace_between_markers(readme.read_text(), body))
-    figure_dir = _REPO_ROOT / FIGURE_DIR
+    figure_dir = REPO_ROOT / FIGURE_DIR
     figure_dir.mkdir(parents=True, exist_ok=True)
     for name, svg in svgs.items():
         (figure_dir / name).write_text(svg)
-    (_REPO_ROOT / DETAILS_PAGE).write_text(details_page(inputs))
-    print(f"更新した: {readme}、{_REPO_ROOT / DETAILS_PAGE}、{figure_dir}（図 {len(svgs)} 枚）")
+    (REPO_ROOT / DETAILS_PAGE).write_text(details_page(inputs))
+    print(f"更新した: {readme}、{REPO_ROOT / DETAILS_PAGE}、{figure_dir}（図 {len(svgs)} 枚）")

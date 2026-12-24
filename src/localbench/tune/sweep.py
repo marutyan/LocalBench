@@ -14,8 +14,7 @@ from typing import Any
 
 from omegaconf import OmegaConf
 
-from localbench import cli as bench_cli
-from localbench import hostinfo, lock
+from localbench import hostinfo, lock, preflight
 from localbench.benches.speed import SpeedBench
 from localbench.engines.llamacpp import LlamaCppServer
 from localbench.production import ProductionPause
@@ -204,10 +203,6 @@ def _candidate_server_rel_stem(candidate: Mapping[str, Any]) -> str:
     return candidate["id"].replace("-", "_")
 
 
-def _raise_on_signal(signum: int, frame: object) -> None:
-    raise SystemExit(f"signal {signum}")
-
-
 def run_sweep(
     repo_root: Path,
     spec_path: Path,
@@ -220,7 +215,7 @@ def run_sweep(
 ) -> Path | None:
     """探索スイープを実行し、集計を outputs/tune/ へ保存する。必要に応じて上位候補を昇格・本計測する。"""
     for sig in (signal.SIGTERM, signal.SIGHUP):
-        signal.signal(sig, _raise_on_signal)
+        signal.signal(sig, preflight.raise_on_signal)
 
     spec = _load_spec(spec_path)
     hcfg, wcfg, ecfg, bm_file = _resolve_weights_and_engine(repo_root, spec, host_name)
@@ -235,7 +230,7 @@ def run_sweep(
             print(f"    args={c['args']}")
         return None
 
-    missing = bench_cli.missing_weights_files(OmegaConf.create(wcfg))
+    missing = preflight.missing_weights_files(OmegaConf.create(wcfg))
     if missing:
         raise SystemExit("重みのファイルが無い: " + ", ".join(str(p) for p in missing))
 

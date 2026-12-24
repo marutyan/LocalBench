@@ -15,8 +15,8 @@ import logging
 import signal
 from collections.abc import Sequence
 
-from localbench.cli import _raise_on_signal
 from localbench.manimbench.runner import build_plan, format_dry_run, run_manimbench
+from localbench.preflight import raise_on_signal
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -62,7 +62,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     """localbench-manim の入口。SIGTERM / SIGHUP でも本番サービスの復帰と子プロセスの停止を通す。"""
     args = build_parser().parse_args(argv)
     for sig in (signal.SIGTERM, signal.SIGHUP):
-        signal.signal(sig, _raise_on_signal)
+        signal.signal(sig, raise_on_signal)
     logging.basicConfig(level=logging.INFO, format="[%(asctime)s][%(name)s][%(levelname)s] - %(message)s")
     try:
         plan = build_plan(args.override, args.tts, skip_llm=args.skip_llm, continue_run=args.continue_run)

@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import hashlib
 import shutil
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from localbench.checksum import sha256_file
 from localbench.store.layout import WeightsFiles, local_dir, local_paths
 
 # sha256 の照合結果の表示。期待値が null なら照合を省いて「未確認」とする
@@ -18,7 +18,6 @@ SHA_UNVERIFIED = "未確認"
 SHA_ABSENT = "—"
 # 転送やコピーの途中のファイルに付ける接尾辞。照合が済んでから本来の名前へ変えるので、途中のファイルを計測に使わない
 PARTIAL_SUFFIX = ".partial"
-_HASH_CHUNK_BYTES = 8 * 1024 * 1024
 
 
 # 置き場の操作が前提を満たさず止めたことを表す。メッセージは利用者にそのまま見せる
@@ -56,15 +55,6 @@ class WeightsStatus:
     # ローカルにすべてそろっていればローカルの合計、なければ Drive にそろっていれば Drive の合計。どちらも無ければ None
     size_bytes: int | None
     sha256: str
-
-
-def sha256_file(path: Path) -> str:
-    """ファイルの sha256 を16進の小文字で返す。重みは数十 GB あるので少しずつ読む。"""
-    digest = hashlib.sha256()
-    with path.open("rb") as f:
-        while chunk := f.read(_HASH_CHUNK_BYTES):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def check_first_file(weights: WeightsFiles, path: Path) -> str:

@@ -18,16 +18,15 @@ from typing import Any
 
 from omegaconf import OmegaConf
 
-from localbench import hostinfo
+from localbench import REPO_ROOT, hostinfo
 from localbench.codebench.harbor_results import STATUS_OK, import_harbor_job, load_harbor_job_config
 from localbench.codebench.tool_errors import UNSUPPORTED_RULE
 from localbench.records import RunRecord
 from localbench.report.catalog import load_harnesses, load_servers, load_weights
 
-# このファイルから見たリポジトリの根と既定の設定・保存先ディレクトリ
-_REPO_ROOT = Path(__file__).resolve().parents[3]
-_DEFAULT_CONF_DIR = _REPO_ROOT / "conf"
-_DEFAULT_RESULTS_DIR = _REPO_ROOT / "results"
+# 既定の設定・保存先ディレクトリ
+_DEFAULT_CONF_DIR = REPO_ROOT / "conf"
+_DEFAULT_RESULTS_DIR = REPO_ROOT / "results"
 
 
 def _load_code_benches(conf_dir: Path) -> dict[str, dict[str, Any]]:
@@ -135,7 +134,7 @@ def run_cli(args: argparse.Namespace) -> tuple[RunRecord, Path]:
     if harbor_config is not None:
         record_config["harbor_config"] = harbor_config
 
-    environment = {"localbench_commit": hostinfo.git_commit(_REPO_ROOT)}
+    environment = {"localbench_commit": hostinfo.git_commit(REPO_ROOT)}
     bench = code_benches[args.bench]
     # 自動取り込みと同じく、ベンチ設定の task_ids・n_tasks と照合して正式な結果かを判定する。
     # 試走かどうかはジョブの config.json の datasets[].n_tasks（-l）から読む

@@ -23,8 +23,7 @@ from typing import Any
 
 from omegaconf import OmegaConf
 
-from localbench import cli as bench_cli
-from localbench import hostinfo, lock
+from localbench import REPO_ROOT, hostinfo, lock, preflight
 from localbench.engines import build_server
 from localbench.engines.base import InferenceServer
 from localbench.harness import check as harness_check
@@ -33,10 +32,9 @@ from localbench.production import ProductionPause
 
 log = logging.getLogger(__name__)
 
-# リポジトリの根と設定・ソースの置き場所（Harbor へ渡す Compose ファイルと PYTHONPATH に使う）
-_REPO_ROOT = Path(__file__).resolve().parents[3]
-_CONF_DIR = _REPO_ROOT / "conf"
-_SRC_DIR = _REPO_ROOT / "src"
+# 設定とソースの置き場所（Harbor へ渡す Compose ファイルと PYTHONPATH に使う）
+_CONF_DIR = REPO_ROOT / "conf"
+_SRC_DIR = REPO_ROOT / "src"
 
 # 課題コンテナから host.docker.internal でホストの llama-server へ届くようにする Compose 上書き
 HOSTGW_COMPOSE_PATH = _CONF_DIR / "harbor" / "hostgw.yaml"
@@ -431,7 +429,7 @@ def build_run_environment(
     bench = cfg.bench
     return {
         "engine_commit": commit_reader(str(cfg.server.engine.source_dir)),
-        "localbench_commit": commit_reader(_REPO_ROOT),
+        "localbench_commit": commit_reader(REPO_ROOT),
         "harbor_version": harbor_version,
         "dataset_ref": str(bench.get("harbor_dataset") or bench.get("harbor_path")),
         "trial": limit is not None,
@@ -451,7 +449,7 @@ def run_codebench(
     run_cmd: CommandRunner = subprocess.run,
     server_factory: Callable[[Mapping[str, Any], str, Path], InferenceServer] = build_server,
     pause_factory: Callable[[Sequence[str]], contextlib.AbstractContextManager[Any]] = ProductionPause,
-    gpu_check: Callable[[str], None] = bench_cli._check_gpus_free,
+    gpu_check: Callable[[str], None] = preflight.check_gpus_free,
     commit_reader: Callable[[str | Path], str | None] = hostinfo.git_commit,
     now: datetime | None = None,
     run_id: str | None = None,
@@ -463,7 +461,7 @@ def run_codebench(
     明示的に再開を指定しない限り失敗させる（Harbor は既存ジョブの完了済み試行を再利用するため）。
     """
     cfg = harness_check.load_config(list(overrides))
-    bench_cli._check_server_fits_weights(cfg)
+    preflight.check_server_fits_weights(cfg)
 
     server_dict = OmegaConf.to_container(cfg.server, resolve=True)
     bench_dict = OmegaConf.to_container(cfg.bench, resolve=True)
@@ -540,7 +538,7 @@ def run_codebench(
         return server_command, [HarborJobOutcome(plan=plan, returncode=None) for plan in plans]
 
     # 実実行では、本番サービスを止める前に重み・Harbor 本体・自前課題ディレクトリ・課題名を確かめる
-    bench_cli._require_weights_files(cfg.weights)
+    preflight.require_weights_files(cfg.weights)
     if not harbor_bin.exists():
         raise SystemExit(
             f"Harbor が導入されていない: {harbor_bin}\n先に `uv run localbench-harness install harbor` を実行する。"

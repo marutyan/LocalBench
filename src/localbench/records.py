@@ -49,3 +49,17 @@ def load_records(results_dir: Path) -> list[RunRecord]:
     """results_dir 以下の記録をすべて読み、作成日時の昇順で返す。"""
     records = [RunRecord(**json.loads(p.read_text())) for p in sorted(results_dir.glob("*/*.json"))]
     return sorted(records, key=lambda r: r.created_at)
+
+
+def load_bench_records(
+    results_dir: Path,
+    bench_id: str,
+    *,
+    sort_by_created_at: bool = True,
+) -> list[RunRecord]:
+    """results_dir/<bench_id>/ 以下の記録を読む。ディレクトリが無ければ空を返し、指定時は作成日時の昇順に並べる。"""
+    bench_dir = results_dir / bench_id
+    if not bench_dir.is_dir():
+        return []
+    records = [RunRecord(**json.loads(p.read_text(encoding="utf-8"))) for p in sorted(bench_dir.glob("*.json"))]
+    return sorted(records, key=lambda r: r.created_at) if sort_by_created_at else records

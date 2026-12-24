@@ -11,12 +11,11 @@ import yaml
 from hydra import compose, initialize_config_dir
 from hydra.errors import HydraException
 
-from localbench import cli as bench_cli
+from localbench import REPO_ROOT, preflight
 from localbench.codebench.runner import load_harbor_agents
 from localbench.manimbench.runner import load_tts_configs
 
-_REPO_ROOT = Path(__file__).resolve().parents[3]
-_CONF_DIR = _REPO_ROOT / "conf"
+_CONF_DIR = REPO_ROOT / "conf"
 
 # 計画ファイルで指定できる計測の種類。種類ごとに呼ぶ既存コマンドと既定のベンチが決まる
 VALID_KINDS: tuple[str, ...] = ("speed", "paperapp", "paperbot", "code", "manim")
@@ -338,7 +337,7 @@ def load_plan(plan_path: Path, *, conf_dir: Path = _CONF_DIR) -> QueuePlan:
                     f"{label}: kind={kind} にベンチ {merged_groups['bench']}（kind={actual_bench_kind}）は指定できない"
                 )
             try:
-                bench_cli._check_server_fits_weights(cfg)
+                preflight.check_server_fits_weights(cfg)
             except ValueError as exc:
                 raise ValueError(f"{label}: {exc}") from exc
 
