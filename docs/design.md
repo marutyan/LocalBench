@@ -80,7 +80,7 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
 
 - 課題は3種類：SWE-bench Verified の一部（20問）、Terminal-Bench の一部（20問）、自前課題（paperapp・paperbot で過去に merge した変更から20問）。設定は `conf/bench/code_*.yaml`。
 - paperapp は private なので、自前課題の中身（仕様 YAML と生成した課題ディレクトリ）はこのリポジトリに置かず、実行環境のリポジトリ外ディレクトリへ作る。
-- 自前課題の探索と生成は `localbench-own-tasks`（`src/localbench/codebench/own_tasks.py`）で行う。`candidates <repo>` で first-parent 上のテスト変更を含む commit（merge commit と通常 commit の両方）から仕様 YAML の雛形を出し、`generate <spec.yaml> --out <dir> [--force]` で Harbor v0.30.0 形式の課題ディレクトリ（`task.toml`、`instruction.md`、`.git` 履歴を除いた `environment/`、隠しテストと採点スクリプトの `tests/`、oracle 確認用の `solution/`）を書き出す。
+- 自前課題の探索と生成は `localbench-own-tasks`（`src/localbench/codebench/own_tasks.py`、候補探しは `own_task_candidates.py`）で行う。`candidates <repo>` で first-parent 上のテスト変更を含む commit（merge commit と通常 commit の両方）から仕様 YAML の雛形を出し、`generate <spec.yaml> --out <dir> [--force]` で Harbor v0.30.0 形式の課題ディレクトリ（`task.toml`、`instruction.md`、`.git` 履歴を除いた `environment/`、隠しテストと採点スクリプトの `tests/`、oracle 確認用の `solution/`）を書き出す。
 - **自前課題の選び方**：main に merge 済みの変更のうち、テストを足すか変えていて、そのテストが Docker の中でネットワーク・GPU・秘密情報なしに決定的に通り、変更の目的を課題文で説明できるものを選ぶ。採点時に `pyproject.toml` を正解の版へ戻し、依存も入れ直さないので、依存の宣言（`pyproject.toml`、`uv.lock`）を変える必要がある変更は選ばない。課題文は英語で、PR や Issue の要求を正解のコードを明かさずに書く。ID は中身を表さない `own-paperapp-NN`・`own-paperbot-NN`（merge した順の通し番号）とする。
 - **採点での改ざん対策**：採点は Harbor の `environment_mode = "shared"` で、エージェントが変更した作業場所のまま隠しテストを動かす。テストの設定や収集の仕組みを書き換えて合格するのを防ぐため、`tests/test.sh` はテストの実行前に次を solution_commit の版へ戻す。
   - 各テストファイルの最も外側のテストディレクトリ（`tests/`、`server/tests/` など）の全体。中の `conftest.py`、`__init__.py`、テストが読む補助ファイルを含み、エージェントが足したファイルは消える。
