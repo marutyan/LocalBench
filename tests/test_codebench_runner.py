@@ -114,12 +114,21 @@ def test_harbor_configs_match_design_constants():
                 "base_url": "http://host.docker.internal:18181",
                 "api_format": "anthropic_messages",
                 "api_key_name": "ANTHROPIC_AUTH_TOKEN",
-                "ak": ["version=2.1.353"],
+                "ak": [
+                    "version=2.1.353",
+                    "reasoning_effort=xhigh",
+                    "disallowed_tools=WebSearch",
+                    r"""config={"hooks":{"PreToolUse":[{"matcher":"Read","hooks":[{"type":"command","command":"""
+                    r""""grep -qiE '\"file_path\": *\"[^\"]*[.](png|jpe?g|gif|webp|bmp)\"' || exit 0; """
+                    r"""echo 'This model does not support image input. Inspect the image with command-line tools """
+                    r"""or a script instead.' >&2; exit 2"}]}]}}""",
+                ],
                 "ae": [
                     "ANTHROPIC_AUTH_TOKEN=sk-local",
                     "CLAUDE_CODE_MAX_CONTEXT_TOKENS=81920",
                     "CLAUDE_CODE_MAX_OUTPUT_TOKENS=8192",
                     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+                    "CLAUDE_CODE_ATTRIBUTION_HEADER=0",
                 ],
             },
         ),
@@ -133,7 +142,10 @@ def test_harbor_configs_match_design_constants():
                 "api_key_name": None,
                 "ak": [
                     "version=0.179.0",
-                    'config={"model_context_window":81920,"analytics":{"enabled":false},'
+                    "web_search=disabled",
+                    'config={"model_context_window":81920,"model_provider":"localbench","model_providers":{"localbench":'
+                    '{"name":"LocalBench llama-server","env_key":"OPENAI_API_KEY","wire_api":"responses"}},'
+                    '"features":{"view_image":false},"allow_login_shell":false,"analytics":{"enabled":false},'
                     '"check_for_update_on_startup":false}',
                 ],
                 "ae": ["OPENAI_API_KEY=sk-local"],

@@ -1,4 +1,5 @@
 # Claude Code を Harbor 経由でローカルの llama-server（Anthropic Messages API）へつなぐ設定。
+# 2026-12-24 に effort、Web 検索、画像の扱いを変えた。それより前の Claude Code の記録とは条件が違うので比べない。
 id: claude-code
 agent: claude-code
 model: anthropic/local
@@ -8,6 +9,22 @@ api_format: anthropic_messages
 api_key_name: ANTHROPIC_AUTH_TOKEN
 kwargs:
   version: "2.1.353"
+  # 既定は high。Codex と mini-SWE-agent は effort を送らず、Muse Glimmer 1.5 のテンプレートでは xhigh になるので合わせる（2026-12-24 決定）
+  reasoning_effort: xhigh
+  # WebSearch は Anthropic 側で動くツールで、ローカルでは推論サーバの作文が検索結果として返る。WebFetch は動くので残す
+  disallowed_tools: WebSearch
+  # Claude Code の settings.json に入れる内容
+  config:
+    hooks:
+      PreToolUse:
+        # 推論サーバに画像の入力部が無く、画像を送ると 500 エラーの再試行の末に課題が異常終了する。
+        # 権限の deny では画像を扱う Bash まで拒否されるので、Read で画像を開くときだけ止めて理由を返す
+        - matcher: Read
+          hooks:
+            - type: command
+              command: >-
+                grep -qiE '"file_path": *"[^"]*[.](png|jpe?g|gif|webp|bmp)"' || exit 0;
+                echo 'This model does not support image input. Inspect the image with command-line tools or a script instead.' >&2; exit 2
 env:
   ANTHROPIC_AUTH_TOKEN: sk-local
   # 認識しないモデル ID（local）に対し、Claude Code が想定する文脈長を推論サーバの値にする
@@ -16,3 +33,6 @@ env:
   CLAUDE_CODE_MAX_OUTPUT_TOKENS: "{max_output}"
   # 自動更新・利用統計・エラー報告などの不要な通信を止める（Harbor も同じ値を設定する）
   CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
+  # システムプロンプトの先頭に付く識別行を消す。1つの会話の中では一定だが、最初の要約の後、補助Agent、課題ごとに
+  # 値が変わり、推論サーバがツール定義とシステムプロンプト（約13,000トークン）を毎回読み直すことになる
+  CLAUDE_CODE_ATTRIBUTION_HEADER: "0"

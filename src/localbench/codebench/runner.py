@@ -42,6 +42,9 @@ _SRC_DIR = _REPO_ROOT / "src"
 HOSTGW_COMPOSE_PATH = _CONF_DIR / "harbor" / "hostgw.yaml"
 # 1回の応答の出力上限トークン。harness/adapters.py の既定値とそろえる
 DEFAULT_MAX_OUTPUT_TOKENS = 8192
+# 課題コンテナへハーネスを導入する時間の制限に掛ける倍率。Harbor の既定は360秒だが、SWE-bench のコンテナへの Codex の
+# 導入に345秒かかった実測があり、回線が遅いだけで時間切れの不合格になる。課題を解く時間の制限とは別に数えられる
+AGENT_SETUP_TIMEOUT_MULTIPLIER = 4.0
 # 全インターフェース待ち受け（tailscale 側へ開く）を防ぐために拒否するホスト指定
 _DISALLOWED_BIND_HOSTS = frozenset({"0.0.0.0", "::", ""})
 
@@ -263,6 +266,7 @@ def build_harbor_command(
         command.extend(["-l", str(limit)])
     if multiplier is not None:
         command.extend(["--agent-timeout-multiplier", str(multiplier)])
+    command.extend(["--agent-setup-timeout-multiplier", str(AGENT_SETUP_TIMEOUT_MULTIPLIER)])
 
     suffix = str(agent_cfg.get("base_url_suffix") or "")
     base_url = f"http://host.docker.internal:{server_port}{suffix}"
@@ -440,6 +444,35 @@ def build_run_environment(
     }
 
 
+def server_log_path(logs_dir: Path, run_id: str) -> Path:
+    """この実行の推論サーバのログの置き場所を返す。
+
+    サーバは起動のたびにログを新しく書き始めるので、--resume で再開した実行では番号を付け、中断前のログを残す。
+    """
+    path = logs_dir / f"{run_id}-llama-server.log"
+    number = 2
+    while path.exists():
+        path = logs_dir / f"{run_id}-llama-server-{number}.log"
+        number += 1
+    return path
+
+
+def set_aside_cancelled_trials(job_dir: Path) -> list[Path]:
+    """--resume の前に、中断で打ち切られた課題の記録をジョブの外へ移し、移した先を返す。
+
+    Harbor は止められたときに実行中だった課題も CancelledError の結果として書き、同じジョブ名で流し直しても
+    測り直さない。そのままだと、中断しただけの課題が不合格として正式な結果に入る。
+    """
+    moved: list[Path] = []
+    for path in sorted(job_dir.glob("*/result.json")):
+        exception = json.loads(path.read_text(encoding="utf-8")).get("exception_info") or {}
+        if exception.get("exception_type") == "CancelledError":
+            target = job_dir.parent / "_interrupted" / job_dir.name / path.parent.name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            moved.append(path.parent.rename(target))
+    return moved
+
+
 def run_codebench(
     harness_ids: Sequence[str],
     overrides: Sequence[str],
@@ -532,7 +565,7 @@ def run_codebench(
         )
 
     server = server_factory(
-        code_server_cfg, str(cfg.weights.path), jobs_dir / "_logs" / f"{resolved_run_id}-llama-server.log"
+        code_server_cfg, str(cfg.weights.path), server_log_path(jobs_dir / "_logs", resolved_run_id)
     )
     server_command = server.command()
 
@@ -562,6 +595,11 @@ def run_codebench(
         run_cmd=run_cmd,
         run_id=resolved_run_id,
     )
+
+    if resume_run_id is not None:
+        for plan in plans:
+            for moved in set_aside_cancelled_trials(plan.job_dir):
+                log.info("中断された課題を測り直すため、前の記録を移した: %s", moved)
 
     production_paused = bool(cfg.pause_production)
     resolved_config = OmegaConf.to_container(cfg, resolve=True)
