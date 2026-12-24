@@ -1,0 +1,34 @@
+# Qwen4-35B-A3B 非検閲 UD-Q4_K_XL を GPU1 だけで動かす、コーディング作業の普段使い向けの構成（GPU0 は本番の Gemma 4 に残す）。
+# 実際の会話を送り直す計測（scripts/measure_real_speed.py）で、設定ごとの生成速度を比べて決めた。
+defaults:
+- /engine@engine: llamacpp_20261224
+id: qwen4-q4kxl-b1-gpu1-kvq8-mtp2-prob
+name: Qwen4-35B 非検閲UD-Q4_K_XL・GPU1(B1)・KV q8_0・MTP(n=2・確率的な下書き)
+status: candidate
+for_weights:
+- qwen4-35b-a3b-abliterated-ud-q4k-xl
+cuda_visible_devices: '1'
+args:
+  n-gpu-layers: 999
+  flash-attn: 'on'
+  cache-reuse: 256
+  jinja: true
+  alias: local
+  fit: 'off'
+  threads: 12
+  parallel: 1
+  ctx-size: 81920
+  cache-type-k: q8_0
+  cache-type-v: q8_0
+  spec-type: draft-mtp
+  model-draft: /mnt/models/qwen4-35b-a3b-abliterated-ud-q4k-xl/mtp-Qwen4-35B-A3B-Q8_0.gguf
+  spec-draft-n-max: 2
+  # 下書きを確率で選び、棄却サンプリングで検証する。温度0の要求では通常の下書きと同じ動作になる
+  spec-draft-sampling: probabilistic
+  n-gpu-layers-draft: 999
+provenance:
+  decided_on: '2026-12-25'
+  report: null
+  summary: '実作業の会話12要求×3 seed（出力の上限8192、温度1.0）で生成 119.7〜125.1 tok/s。同じ要求で、確率的でない先読み2 は
+    112.3〜116.9、先読み3 は 108.4〜122.9。確率的な先読み3 は 122.3〜124.1 で同等のため、先読みが小さい2を選んだ。投機なしは別の計測
+    （20要求×1 seed、上限1024）で 82.5。入力は約 2000 tok/s。VRAM は起動直後で 26600 MiB。'
