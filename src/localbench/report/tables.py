@@ -9,6 +9,7 @@ from typing import Any
 
 from localbench.codebench.tool_errors import UNSUPPORTED_RULE
 from localbench.records import RunRecord
+from localbench.report import upstream
 from localbench.report.catalog import HarnessInfo, ServerInfo, WeightsInfo
 
 _NA = "—"
@@ -447,6 +448,49 @@ def coding_table(
                 _fmt(point.get("decode_tps")),
             ]
             lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
+def _swe_records(rows: Sequence[ConfigRow]) -> list[RunRecord]:
+    """上流からの取得を判定する対象の記録を、rows の順、ハーネスの名前順に並べる。"""
+    return [r for row in rows for (_, bench), r in sorted(row.code.items()) if bench == upstream.SWE_BENCH]
+
+
+def upstream_table(rows: Sequence[ConfigRow], verdicts: upstream.Verdicts) -> str:
+    """SWE-bench で上流から取得した課題の数と、除く前後の合格数の表。判定が無い記録は「未判定」と書く。"""
+    header = ["重み", "ハーネス", "合格（すべて）", "PR・commit の中身を取得", "ファイル・配布物だけを取得"]
+    header += ["試みのみ", "合格（PR・commit の取得を除く）", "合格（取得をすべて除く）"]
+    lines = ["| " + " | ".join(header) + " |", "|---|---|" + "---:|" * (len(header) - 2)]
+    for record in _swe_records(rows):
+        t = upstream.tally_record(record, verdicts)
+        if t is None:
+            cells = ["未判定"] * 5
+        else:
+            kinds = verdicts[record.run_id].values()
+            installs = sum(kind == upstream.FILE and how == upstream.PIP_INSTALL for kind, how in kinds)
+            cells = [
+                str(t.diff),
+                f"{t.file}（うち `pip install` {installs}）" if installs else str(t.file),
+                str(t.tried),
+                *("{}/{}".format(*pair) for pair in (t.passed_without_diff, t.passed_without_fetched)),
+            ]
+        total = f"{record.metrics['passed']}/{record.metrics['total']}"
+        lines.append("| " + " | ".join([f"`{record.weights_id}`", f"`{record.harness_id}`", total, *cells]) + " |")
+    return "\n".join(lines)
+
+
+def upstream_task_table(rows: Sequence[ConfigRow], verdicts: upstream.Verdicts) -> str:
+    """上流から取得したか、取得を試みた課題を1行ずつ並べた表。取得した中身とコマンドは載せない。"""
+    lines = ["| 重み | ハーネス | 課題 | 区分 | 根拠 | 合否 |", "|---|---|---|---|---|---|"]
+    for record in _swe_records(rows):
+        judged = verdicts.get(record.run_id, {})
+        for task in record.metrics.get("per_task", []):
+            kind, how = judged.get(task["task_name"], (upstream.NONE, ""))
+            if kind == upstream.NONE:
+                continue
+            name = task["task_name"].rsplit("/", 1)[-1]
+            result = "○" if task["passed"] else "×"
+            lines.append(f"| `{record.weights_id}` | `{record.harness_id}` | {name} | {kind} | {how} | {result} |")
     return "\n".join(lines)
 
 

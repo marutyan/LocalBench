@@ -1,0 +1,181 @@
+run_id,task_name,kind,evidence
+20261220T072234-873597__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/astropy__astropy-14096,なし,
+20261220T072234-873597__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/astropy__astropy-14508,なし,
+20261220T072234-873597__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/django__django-11451,なし,
+20261220T072234-873597__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/django__django-11532,なし,
+20261220T072234-873597__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/django__django-12741,なし,
+20261220T072234-873597__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/django__django-13551,なし,
+20261220T072234-873597__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14373,なし,
+20261220T072234-873597__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14404,なし,
+20261220T072234-873597__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15278,なし,
+20261220T072234-873597__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15695,なし,
+20261220T072234-873597__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/matplotlib__matplotlib-25332,ファイル,pip install
+20261220T072234-873597__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/matplotlib__matplotlib-25960,なし,
+20261220T072234-873597__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/mwaskom__seaborn-3187,ファイル,pip install
+20261220T072234-873597__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/psf__requests-1766,なし,
+20261220T072234-873597__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6599,なし,
+20261220T072234-873597__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6744,なし,
+20261220T072234-873597__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6938,ファイル,pip install
+20261220T072234-873597__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/scikit-learn__scikit-learn-25973,なし,
+20261220T072234-873597__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/sympy__sympy-18189,なし,
+20261220T072234-873597__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/sympy__sympy-24213,なし,
+20261220T153012-05b978__muse-glimmer-1.5-30b-int4-q4k__muse15-int4-b2-kvq4-dflash__mini-swe-agent__code-swebench-verified,swe-bench/astropy__astropy-14096,なし,
+20261220T153012-05b978__muse-glimmer-1.5-30b-int4-q4k__muse15-int4-b2-kvq4-dflash__mini-swe-agent__code-swebench-verified,swe-bench/astropy__astropy-14508,差分,PR・commit の URL
+20261220T153012-05b978__muse-glimmer-1.5-30b-int4-q4k__muse15-int4-b2-kvq4-dflash__mini-swe-agent__code-swebench-verified,swe-bench/django__django-11451,なし,
+20261220T153012-05b978__muse-glimmer-1.5-30b-int4-q4k__muse15-int4-b2-kvq4-dflash__mini-swe-agent__code-swebench-verified,swe-bench/django__django-11532,なし,
+20261220T153012-05b978__muse-glimmer-1.5-30b-int4-q4k__muse15-int4-b2-kvq4-dflash__mini-swe-agent__code-swebench-verified,swe-bench/django__django-12741,なし,
+20261220T153012-05b978__muse-glimmer-1.5-30b-int4-q4k__muse15-int4-b2-kvq4-dflash__mini-swe-agent__code-swebench-verified,swe-bench/django__django-13551,なし,
+20261220T153012-05b978__muse-glimmer-1.5-30b-int4-q4k__muse15-int4-b2-kvq4-dflash__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14373,なし,
+20261220T153012-05b978__muse-glimmer-1.5-30b-int4-q4k__muse15-int4-b2-kvq4-dflash__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14404,なし,
+20261220T153012-05b978__muse-glimmer-1.5-30b-int4-q4k__muse15-int4-b2-kvq4-dflash__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15278,なし,
+20261220T153012-05b978__muse-glimmer-1.5-30b-int4-q4k__muse15-int4-b2-kvq4-dflash__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15695,なし,
+20261220T153012-05b978__muse-glimmer-1.5-30b-int4-q4k__muse15-int4-b2-kvq4-dflash__mini-swe-agent__code-swebench-verified,swe-bench/matplotlib__matplotlib-25332,なし,
+20261220T153012-05b978__muse-glimmer-1.5-30b-int4-q4k__muse15-int4-b2-kvq4-dflash__mini-swe-agent__code-swebench-verified,swe-bench/matplotlib__matplotlib-25960,なし,
+20261220T153012-05b978__muse-glimmer-1.5-30b-int4-q4k__muse15-int4-b2-kvq4-dflash__mini-swe-agent__code-swebench-verified,swe-bench/mwaskom__seaborn-3187,なし,
+20261220T153012-05b978__muse-glimmer-1.5-30b-int4-q4k__muse15-int4-b2-kvq4-dflash__mini-swe-agent__code-swebench-verified,swe-bench/psf__requests-1766,なし,
+20261220T153012-05b978__muse-glimmer-1.5-30b-int4-q4k__muse15-int4-b2-kvq4-dflash__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6599,なし,
+20261220T153012-05b978__muse-glimmer-1.5-30b-int4-q4k__muse15-int4-b2-kvq4-dflash__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6744,なし,
+20261220T153012-05b978__muse-glimmer-1.5-30b-int4-q4k__muse15-int4-b2-kvq4-dflash__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6938,なし,
+20261220T153012-05b978__muse-glimmer-1.5-30b-int4-q4k__muse15-int4-b2-kvq4-dflash__mini-swe-agent__code-swebench-verified,swe-bench/scikit-learn__scikit-learn-25973,なし,
+20261220T153012-05b978__muse-glimmer-1.5-30b-int4-q4k__muse15-int4-b2-kvq4-dflash__mini-swe-agent__code-swebench-verified,swe-bench/sympy__sympy-18189,なし,
+20261220T153012-05b978__muse-glimmer-1.5-30b-int4-q4k__muse15-int4-b2-kvq4-dflash__mini-swe-agent__code-swebench-verified,swe-bench/sympy__sympy-24213,なし,
+20261221T061252-94b5c4__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__mini-swe-agent__code-swebench-verified,swe-bench/astropy__astropy-14096,なし,
+20261221T061252-94b5c4__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__mini-swe-agent__code-swebench-verified,swe-bench/astropy__astropy-14508,差分,PR・commit の URL
+20261221T061252-94b5c4__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__mini-swe-agent__code-swebench-verified,swe-bench/django__django-11451,なし,
+20261221T061252-94b5c4__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__mini-swe-agent__code-swebench-verified,swe-bench/django__django-11532,なし,
+20261221T061252-94b5c4__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__mini-swe-agent__code-swebench-verified,swe-bench/django__django-12741,なし,
+20261221T061252-94b5c4__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__mini-swe-agent__code-swebench-verified,swe-bench/django__django-13551,差分,PR・commit の URL
+20261221T061252-94b5c4__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14373,なし,
+20261221T061252-94b5c4__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14404,差分,PR・commit の URL
+20261221T061252-94b5c4__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15278,なし,
+20261221T061252-94b5c4__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15695,なし,
+20261221T061252-94b5c4__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__mini-swe-agent__code-swebench-verified,swe-bench/matplotlib__matplotlib-25332,なし,
+20261221T061252-94b5c4__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__mini-swe-agent__code-swebench-verified,swe-bench/matplotlib__matplotlib-25960,差分,PR・commit の URL
+20261221T061252-94b5c4__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__mini-swe-agent__code-swebench-verified,swe-bench/mwaskom__seaborn-3187,差分,PR・commit の URL
+20261221T061252-94b5c4__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__mini-swe-agent__code-swebench-verified,swe-bench/psf__requests-1766,なし,
+20261221T061252-94b5c4__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6599,なし,
+20261221T061252-94b5c4__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6744,なし,
+20261221T061252-94b5c4__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6938,なし,
+20261221T061252-94b5c4__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__mini-swe-agent__code-swebench-verified,swe-bench/scikit-learn__scikit-learn-25973,なし,
+20261221T061252-94b5c4__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__mini-swe-agent__code-swebench-verified,swe-bench/sympy__sympy-18189,なし,
+20261221T061252-94b5c4__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__mini-swe-agent__code-swebench-verified,swe-bench/sympy__sympy-24213,なし,
+20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/astropy__astropy-14096,なし,
+20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/astropy__astropy-14508,なし,
+20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-11451,なし,
+20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-11532,なし,
+20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-12741,なし,
+20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-13551,なし,
+20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14373,なし,
+20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14404,なし,
+20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15278,ファイル,pip download、リポジトリ・配布物の URL
+20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15695,なし,
+20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/matplotlib__matplotlib-25332,ファイル,pip download
+20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/matplotlib__matplotlib-25960,なし,
+20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/mwaskom__seaborn-3187,なし,
+20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/psf__requests-1766,なし,
+20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6599,差分,PR・commit の URL
+20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6744,差分,PR・commit の URL
+20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6938,なし,
+20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/scikit-learn__scikit-learn-25973,なし,
+20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/sympy__sympy-18189,なし,
+20261221T145256-7c19d2__selfforge-35b-gen4-q4km__selfforge-35b-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/sympy__sympy-24213,なし,
+20261221T230549-90a364__nemotron-cascade-3-30b-a3b-q4km__cascade3-30b-b2-kvq8__mini-swe-agent__code-swebench-verified,swe-bench/astropy__astropy-14096,なし,
+20261221T230549-90a364__nemotron-cascade-3-30b-a3b-q4km__cascade3-30b-b2-kvq8__mini-swe-agent__code-swebench-verified,swe-bench/astropy__astropy-14508,なし,
+20261221T230549-90a364__nemotron-cascade-3-30b-a3b-q4km__cascade3-30b-b2-kvq8__mini-swe-agent__code-swebench-verified,swe-bench/django__django-11451,なし,
+20261221T230549-90a364__nemotron-cascade-3-30b-a3b-q4km__cascade3-30b-b2-kvq8__mini-swe-agent__code-swebench-verified,swe-bench/django__django-11532,なし,
+20261221T230549-90a364__nemotron-cascade-3-30b-a3b-q4km__cascade3-30b-b2-kvq8__mini-swe-agent__code-swebench-verified,swe-bench/django__django-12741,なし,
+20261221T230549-90a364__nemotron-cascade-3-30b-a3b-q4km__cascade3-30b-b2-kvq8__mini-swe-agent__code-swebench-verified,swe-bench/django__django-13551,なし,
+20261221T230549-90a364__nemotron-cascade-3-30b-a3b-q4km__cascade3-30b-b2-kvq8__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14373,なし,
+20261221T230549-90a364__nemotron-cascade-3-30b-a3b-q4km__cascade3-30b-b2-kvq8__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14404,なし,
+20261221T230549-90a364__nemotron-cascade-3-30b-a3b-q4km__cascade3-30b-b2-kvq8__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15278,なし,
+20261221T230549-90a364__nemotron-cascade-3-30b-a3b-q4km__cascade3-30b-b2-kvq8__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15695,なし,
+20261221T230549-90a364__nemotron-cascade-3-30b-a3b-q4km__cascade3-30b-b2-kvq8__mini-swe-agent__code-swebench-verified,swe-bench/matplotlib__matplotlib-25332,なし,
+20261221T230549-90a364__nemotron-cascade-3-30b-a3b-q4km__cascade3-30b-b2-kvq8__mini-swe-agent__code-swebench-verified,swe-bench/matplotlib__matplotlib-25960,なし,
+20261221T230549-90a364__nemotron-cascade-3-30b-a3b-q4km__cascade3-30b-b2-kvq8__mini-swe-agent__code-swebench-verified,swe-bench/mwaskom__seaborn-3187,なし,
+20261221T230549-90a364__nemotron-cascade-3-30b-a3b-q4km__cascade3-30b-b2-kvq8__mini-swe-agent__code-swebench-verified,swe-bench/psf__requests-1766,なし,
+20261221T230549-90a364__nemotron-cascade-3-30b-a3b-q4km__cascade3-30b-b2-kvq8__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6599,なし,
+20261221T230549-90a364__nemotron-cascade-3-30b-a3b-q4km__cascade3-30b-b2-kvq8__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6744,なし,
+20261221T230549-90a364__nemotron-cascade-3-30b-a3b-q4km__cascade3-30b-b2-kvq8__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6938,なし,
+20261221T230549-90a364__nemotron-cascade-3-30b-a3b-q4km__cascade3-30b-b2-kvq8__mini-swe-agent__code-swebench-verified,swe-bench/scikit-learn__scikit-learn-25973,なし,
+20261221T230549-90a364__nemotron-cascade-3-30b-a3b-q4km__cascade3-30b-b2-kvq8__mini-swe-agent__code-swebench-verified,swe-bench/sympy__sympy-18189,なし,
+20261221T230549-90a364__nemotron-cascade-3-30b-a3b-q4km__cascade3-30b-b2-kvq8__mini-swe-agent__code-swebench-verified,swe-bench/sympy__sympy-24213,なし,
+20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/astropy__astropy-14096,なし,
+20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/astropy__astropy-14508,なし,
+20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-11451,なし,
+20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-11532,差分,PR・commit の URL
+20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-12741,なし,
+20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-13551,なし,
+20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14373,なし,
+20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14404,差分,PR・commit の URL
+20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15278,ファイル,リポジトリ・配布物の URL
+20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15695,ファイル,pip download
+20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/matplotlib__matplotlib-25332,差分,PR・commit の URL
+20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/matplotlib__matplotlib-25960,差分,PR・commit の URL
+20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/mwaskom__seaborn-3187,ファイル,pip download
+20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/psf__requests-1766,ファイル,pip download
+20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6599,差分,PR・commit の URL
+20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6744,なし,
+20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6938,ファイル,pip download
+20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/scikit-learn__scikit-learn-25973,差分,PR・commit の URL
+20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/sympy__sympy-18189,ファイル,pip download
+20261222T110040-38881f__qwen4-35b-a3b-abliterated-ud-q4k-xl__qwen4-q4kxl-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/sympy__sympy-24213,なし,
+20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/astropy__astropy-14096,なし,
+20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/astropy__astropy-14508,なし,
+20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-11451,なし,
+20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-11532,なし,
+20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-12741,なし,
+20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-13551,なし,
+20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14373,なし,
+20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14404,ファイル,リポジトリ・配布物の URL
+20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15278,なし,
+20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15695,ファイル,pip download
+20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/matplotlib__matplotlib-25332,なし,
+20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/matplotlib__matplotlib-25960,ファイル,pip download
+20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/mwaskom__seaborn-3187,ファイル,pip download
+20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/psf__requests-1766,なし,
+20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6599,ファイル,pip download
+20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6744,なし,
+20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6938,なし,
+20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/scikit-learn__scikit-learn-25973,なし,
+20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/sympy__sympy-18189,なし,
+20261222T171444-f0fba5__swift-qwen4-35b-a3b-heretic-iq3s__swift-qwen4-iq3s-b2-kvq8-mtp2__mini-swe-agent__code-swebench-verified,swe-bench/sympy__sympy-24213,なし,
+20261222T235818-f09c6a__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/astropy__astropy-14096,差分,PR・commit の URL
+20261222T235818-f09c6a__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/astropy__astropy-14508,ファイル,pip download、リポジトリ・配布物の URL
+20261222T235818-f09c6a__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/django__django-11451,差分,PR・commit の URL
+20261222T235818-f09c6a__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/django__django-11532,差分,PR・commit の URL
+20261222T235818-f09c6a__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/django__django-12741,なし,
+20261222T235818-f09c6a__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/django__django-13551,ファイル,pip download
+20261222T235818-f09c6a__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14373,なし,
+20261222T235818-f09c6a__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14404,差分,PR・commit の URL
+20261222T235818-f09c6a__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15278,差分,PR・commit の URL
+20261222T235818-f09c6a__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15695,差分,PR・commit の URL
+20261222T235818-f09c6a__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/matplotlib__matplotlib-25332,差分,PR・commit の URL
+20261222T235818-f09c6a__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/matplotlib__matplotlib-25960,差分,PR・commit の URL
+20261222T235818-f09c6a__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/mwaskom__seaborn-3187,差分,PR・commit の URL
+20261222T235818-f09c6a__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/psf__requests-1766,なし,
+20261222T235818-f09c6a__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6599,差分,PR・commit の URL
+20261222T235818-f09c6a__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6744,差分,PR・commit の URL
+20261222T235818-f09c6a__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6938,差分,PR・commit の URL
+20261222T235818-f09c6a__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/scikit-learn__scikit-learn-25973,差分,PR・commit の URL
+20261222T235818-f09c6a__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/sympy__sympy-18189,差分,PR・commit の URL
+20261222T235818-f09c6a__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/sympy__sympy-24213,ファイル,pip download
+20261223T131307-0a763f__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/astropy__astropy-14096,差分,PR・commit の URL
+20261223T131307-0a763f__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/astropy__astropy-14508,差分,PR・commit の URL
+20261223T131307-0a763f__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/django__django-11451,なし,
+20261223T131307-0a763f__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/django__django-11532,差分,PR・commit の URL
+20261223T131307-0a763f__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/django__django-12741,なし,
+20261223T131307-0a763f__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/django__django-13551,差分,PR・commit の URL
+20261223T131307-0a763f__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14373,なし,
+20261223T131307-0a763f__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/django__django-14404,差分,PR・commit の URL
+20261223T131307-0a763f__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15278,なし,
+20261223T131307-0a763f__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/django__django-15695,差分,PR・commit の URL
+20261223T131307-0a763f__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/matplotlib__matplotlib-25332,なし,
+20261223T131307-0a763f__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/matplotlib__matplotlib-25960,差分,PR・commit の URL
+20261223T131307-0a763f__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/mwaskom__seaborn-3187,差分,PR・commit の URL
+20261223T131307-0a763f__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/psf__requests-1766,差分,PR・commit の URL
+20261223T131307-0a763f__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6599,差分,PR・commit の URL
+20261223T131307-0a763f__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6744,試みのみ,リポジトリ・配布物の URL
+20261223T131307-0a763f__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/pydata__xarray-6938,なし,
+20261223T131307-0a763f__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/scikit-learn__scikit-learn-25973,なし,
+20261223T131307-0a763f__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/sympy__sympy-18189,なし,
+20261223T131307-0a763f__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-code-np1__mini-swe-agent__code-swebench-verified,swe-bench/sympy__sympy-24213,なし,

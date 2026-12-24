@@ -152,7 +152,7 @@ _PULL = "https://github.com/django/django/pull/14404"
 def test_find_upstream_fetches_separates_content_from_attempts(calls: list[tuple[str, str]], expected: list[str]):
     trajectory = {"steps": [_bash(command, output) for command, output in calls]}
     found = summary.find_upstream_fetches(trajectory, "swe-bench/django__django-14404")
-    assert [kind for kind, _ in found] == expected
+    assert [fetch.kind for fetch in found] == expected
 
 
 def _run(harness: str, bench: str, rewards: list[float | None], fetches: dict | None = None):
@@ -161,13 +161,39 @@ def _run(harness: str, bench: str, rewards: list[float | None], fetches: dict | 
             for i, r in enumerate(rewards)]  # fmt: skip
     trials = {d["task_name"]: summary.parse_trial_result(d, d["task_name"]) for d in data}
     metrics = {"passed": sum(t.passed for t in trials.values()), "total": len(trials)}
-    return summary.Run("r", "w", harness, bench, metrics, 0, trials, fetches or {}, None)
+    metrics |= {"job_finished": True, "job_task_limit": None}
+    return summary.Run(
+        f"r__w__s__{harness}__{bench}", "r", "w", harness, bench, metrics, 0, trials, fetches or {}, None
+    )
+
+
+# 課題ごとの、上流へ取りに行った呼び出し。t0 は PR と検索、t1 は配布物、t2 は調べたが無し
+_FETCHES = {
+    "t0": [summary.Fetch("差分", "PR・commit の URL", "a"), summary.Fetch("試みのみ", "検索・一覧の URL", "b")],
+    "t1": [summary.Fetch("ファイル", "pip install", "c"), summary.Fetch("ファイル", "pip download", "d")],
+    "t2": [],
+}
 
 
 def test_upstream_table_shows_passes_with_and_without_fetched_tasks():
-    fetches = {"t0": [("差分", "a"), ("試みのみ", "b")], "t1": [("ファイル", "c")], "t2": [("試みのみ", "d")]}
-    table = summary.upstream_table([_run("codex", "code-swebench-verified", [1, 1, 1, 0], fetches)])
-    assert "| codex | w | 1 | 1 | 1 | 3/4 | 2/3 | 1/2 |" in table
+    table = summary.upstream_table([_run("codex", "code-swebench-verified", [1, 1, 1, 0], _FETCHES)])
+    assert "| codex | w | 1 | 1 | 0 | 3/4 | 2/3 | 1/2 |" in table
+
+
+def test_write_verdicts_keeps_other_runs_and_leaves_out_commands(tmp_path: Path):
+    path = tmp_path / "upstream_fetches.csv"
+    path.write_text("run_id,task_name,kind,evidence\nold,t9,なし,\n", encoding="utf-8")
+    trial_only = _run("claude-code", "code-swebench-verified", [1], {"t0": []})
+    trial_only.metrics["job_task_limit"] = 1
+    # t3 は軌跡が無く判定できなかった課題なので、「なし」とも書かない
+    summary.write_verdicts([_run("codex", "code-swebench-verified", [1, 1, 1, 0], _FETCHES), trial_only], path)
+    assert path.read_text(encoding="utf-8").splitlines() == [
+        "run_id,task_name,kind,evidence",
+        "old,t9,なし,",
+        "r__w__s__codex__code-swebench-verified,t0,差分,PR・commit の URL",
+        "r__w__s__codex__code-swebench-verified,t1,ファイル,pip download、pip install",
+        "r__w__s__codex__code-swebench-verified,t2,なし,",
+    ]
 
 
 def test_mcnemar_matches_exact_binomial():

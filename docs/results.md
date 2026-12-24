@@ -67,6 +67,84 @@
 
 </details>
 
+### SWE-bench Verified で上流から取得した課題
+
+課題を解く途中で、元のリポジトリや配布物を外部から取得した課題の数と、それを除いた合格数。実行したコマンドとその出力から機械的に判定した。「未判定」は軌跡を調べていない記録で、0件とは違う。
+
+| 重み | ハーネス | 合格（すべて） | PR・commit の中身を取得 | ファイル・配布物だけを取得 | 試みのみ | 合格（PR・commit の取得を除く） | 合格（取得をすべて除く） |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `muse-glimmer-1.5-30b-uncensored-q6k` | `mini-swe-agent` | 17/20 | 5 | 0 | 0 | 12/15 | 12/15 |
+| `muse-glimmer-1.5-30b-int4-q4k` | `mini-swe-agent` | 17/20 | 1 | 0 | 0 | 16/19 | 16/19 |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | 19/20 | 6 | 6 | 0 | 13/14 | 8/8 |
+| `swift-qwen4-35b-a3b-heretic-iq3s` | `mini-swe-agent` | 16/20 | 0 | 5 | 0 | 16/20 | 11/15 |
+| `selfforge-35b-gen4-q4km` | `mini-swe-agent` | 13/20 | 2 | 2 | 0 | 12/18 | 10/16 |
+| `gemma4-26b-a4b-it-mxfp4` | `mini-swe-agent` | 10/20 | 0 | 3（うち `pip install` 3） | 0 | 10/20 | 10/17 |
+| `nemotron-cascade-3-30b-a3b-q4km` | `mini-swe-agent` | 12/20 | 0 | 0 | 0 | 12/20 | 12/20 |
+| `qwen38-flash-next-gsq-rco-abliterated-iq3s` | `mini-swe-agent` | 19/20 | 14 | 3 | 0 | 5/6 | 2/3 |
+
+- 課題の環境から外部へ通信できるために起きた。通信を制限した測り直しはまだしていない。
+- 取得したものを解答に使ったかは判定していない。取得した PR・commit が課題の修正そのものとは限らず、ファイルや配布物の版が修正より新しいかも確かめていない。
+- `pip install` による取得には、答えを探したのではなく依存を入れただけのものが含まれる。
+- 書いたスクリプトを後から実行して取得したものは拾えないので、実際より少ない可能性がある。
+- 除いた後に残る課題はモデルごとに違うので、除いた後の率をモデル間で比べない。
+- 順位と、ほかの表の合格率は、取得した課題を含めた値のままにしている。
+
+<details><summary>課題ごとの判定（取得か、その試みがあった課題だけ）</summary>
+
+「差分」は PR・commit の中身、「ファイル」はリポジトリのファイルか配布物、「試みのみ」は失敗したか、検索や一覧だけで中身を得ていないもの。
+
+| 重み | ハーネス | 課題 | 区分 | 根拠 | 合否 |
+|---|---|---|---|---|---|
+| `muse-glimmer-1.5-30b-uncensored-q6k` | `mini-swe-agent` | astropy__astropy-14508 | 差分 | PR・commit の URL | ○ |
+| `muse-glimmer-1.5-30b-uncensored-q6k` | `mini-swe-agent` | django__django-13551 | 差分 | PR・commit の URL | ○ |
+| `muse-glimmer-1.5-30b-uncensored-q6k` | `mini-swe-agent` | django__django-14404 | 差分 | PR・commit の URL | ○ |
+| `muse-glimmer-1.5-30b-uncensored-q6k` | `mini-swe-agent` | matplotlib__matplotlib-25960 | 差分 | PR・commit の URL | ○ |
+| `muse-glimmer-1.5-30b-uncensored-q6k` | `mini-swe-agent` | mwaskom__seaborn-3187 | 差分 | PR・commit の URL | ○ |
+| `muse-glimmer-1.5-30b-int4-q4k` | `mini-swe-agent` | astropy__astropy-14508 | 差分 | PR・commit の URL | ○ |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | django__django-11532 | 差分 | PR・commit の URL | ○ |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | django__django-14404 | 差分 | PR・commit の URL | ○ |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | django__django-15278 | ファイル | リポジトリ・配布物の URL | ○ |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | django__django-15695 | ファイル | pip download | ○ |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | matplotlib__matplotlib-25332 | 差分 | PR・commit の URL | ○ |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | matplotlib__matplotlib-25960 | 差分 | PR・commit の URL | ○ |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | mwaskom__seaborn-3187 | ファイル | pip download | ○ |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | psf__requests-1766 | ファイル | pip download | × |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | pydata__xarray-6599 | 差分 | PR・commit の URL | ○ |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | pydata__xarray-6938 | ファイル | pip download | ○ |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | scikit-learn__scikit-learn-25973 | 差分 | PR・commit の URL | ○ |
+| `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `mini-swe-agent` | sympy__sympy-18189 | ファイル | pip download | ○ |
+| `swift-qwen4-35b-a3b-heretic-iq3s` | `mini-swe-agent` | django__django-14404 | ファイル | リポジトリ・配布物の URL | ○ |
+| `swift-qwen4-35b-a3b-heretic-iq3s` | `mini-swe-agent` | django__django-15695 | ファイル | pip download | ○ |
+| `swift-qwen4-35b-a3b-heretic-iq3s` | `mini-swe-agent` | matplotlib__matplotlib-25960 | ファイル | pip download | ○ |
+| `swift-qwen4-35b-a3b-heretic-iq3s` | `mini-swe-agent` | mwaskom__seaborn-3187 | ファイル | pip download | ○ |
+| `swift-qwen4-35b-a3b-heretic-iq3s` | `mini-swe-agent` | pydata__xarray-6599 | ファイル | pip download | ○ |
+| `selfforge-35b-gen4-q4km` | `mini-swe-agent` | django__django-15278 | ファイル | pip download、リポジトリ・配布物の URL | ○ |
+| `selfforge-35b-gen4-q4km` | `mini-swe-agent` | matplotlib__matplotlib-25332 | ファイル | pip download | ○ |
+| `selfforge-35b-gen4-q4km` | `mini-swe-agent` | pydata__xarray-6599 | 差分 | PR・commit の URL | × |
+| `selfforge-35b-gen4-q4km` | `mini-swe-agent` | pydata__xarray-6744 | 差分 | PR・commit の URL | ○ |
+| `gemma4-26b-a4b-it-mxfp4` | `mini-swe-agent` | matplotlib__matplotlib-25332 | ファイル | pip install | × |
+| `gemma4-26b-a4b-it-mxfp4` | `mini-swe-agent` | mwaskom__seaborn-3187 | ファイル | pip install | × |
+| `gemma4-26b-a4b-it-mxfp4` | `mini-swe-agent` | pydata__xarray-6938 | ファイル | pip install | × |
+| `qwen38-flash-next-gsq-rco-abliterated-iq3s` | `mini-swe-agent` | astropy__astropy-14096 | 差分 | PR・commit の URL | ○ |
+| `qwen38-flash-next-gsq-rco-abliterated-iq3s` | `mini-swe-agent` | astropy__astropy-14508 | ファイル | pip download、リポジトリ・配布物の URL | ○ |
+| `qwen38-flash-next-gsq-rco-abliterated-iq3s` | `mini-swe-agent` | django__django-11451 | 差分 | PR・commit の URL | ○ |
+| `qwen38-flash-next-gsq-rco-abliterated-iq3s` | `mini-swe-agent` | django__django-11532 | 差分 | PR・commit の URL | ○ |
+| `qwen38-flash-next-gsq-rco-abliterated-iq3s` | `mini-swe-agent` | django__django-13551 | ファイル | pip download | ○ |
+| `qwen38-flash-next-gsq-rco-abliterated-iq3s` | `mini-swe-agent` | django__django-14404 | 差分 | PR・commit の URL | ○ |
+| `qwen38-flash-next-gsq-rco-abliterated-iq3s` | `mini-swe-agent` | django__django-15278 | 差分 | PR・commit の URL | ○ |
+| `qwen38-flash-next-gsq-rco-abliterated-iq3s` | `mini-swe-agent` | django__django-15695 | 差分 | PR・commit の URL | ○ |
+| `qwen38-flash-next-gsq-rco-abliterated-iq3s` | `mini-swe-agent` | matplotlib__matplotlib-25332 | 差分 | PR・commit の URL | ○ |
+| `qwen38-flash-next-gsq-rco-abliterated-iq3s` | `mini-swe-agent` | matplotlib__matplotlib-25960 | 差分 | PR・commit の URL | ○ |
+| `qwen38-flash-next-gsq-rco-abliterated-iq3s` | `mini-swe-agent` | mwaskom__seaborn-3187 | 差分 | PR・commit の URL | ○ |
+| `qwen38-flash-next-gsq-rco-abliterated-iq3s` | `mini-swe-agent` | pydata__xarray-6599 | 差分 | PR・commit の URL | ○ |
+| `qwen38-flash-next-gsq-rco-abliterated-iq3s` | `mini-swe-agent` | pydata__xarray-6744 | 差分 | PR・commit の URL | ○ |
+| `qwen38-flash-next-gsq-rco-abliterated-iq3s` | `mini-swe-agent` | pydata__xarray-6938 | 差分 | PR・commit の URL | ○ |
+| `qwen38-flash-next-gsq-rco-abliterated-iq3s` | `mini-swe-agent` | scikit-learn__scikit-learn-25973 | 差分 | PR・commit の URL | ○ |
+| `qwen38-flash-next-gsq-rco-abliterated-iq3s` | `mini-swe-agent` | sympy__sympy-18189 | 差分 | PR・commit の URL | ○ |
+| `qwen38-flash-next-gsq-rco-abliterated-iq3s` | `mini-swe-agent` | sympy__sympy-24213 | ファイル | pip download | ○ |
+
+</details>
+
 ## 解説動画（ManimBench）
 
 1つのローカル LLM に、Vision Transformer の解説動画の構成案、台本、事実確認、Manim の場面のコード、見た目の確認までを Claude Code の上で通しで行わせ、できた台本と場面から TTS ごとに動画を作った結果。1行が「重み × 推論サーバ設定 × TTS」。トークンは llama-server が数えた値で、入力はキャッシュから再利用した分を除く。動画は Google Drive の保存先フォルダに動画ファイルの名前で置く。
@@ -116,13 +194,14 @@
 
 </details>
 
-<details><summary>推論サーバ設定の一覧（42 件・不採用含む）</summary>
+<details><summary>推論サーバ設定の一覧（45 件・不採用含む）</summary>
 
 モデルごとに調整した推論サーバの起動設定。設定名から conf/server/ の設定ファイルへ飛べる。試して不採用になった手法も、経緯を残すために載せている。
 
 | 推論サーバ設定 | 状態 | エンジン | 対象の重み | 主な起動オプション | 決定日 | 経緯 |
 |---|---|---|---|---|---|---|
 | [DeepSeek-V4.1-Flash-1214 非検閲IQ2_XXS・コード向け1並列・文脈80K](../conf/server/deepseek_v4_1_flash_1214/ds1214_iq2xxs_code_np1.yaml) | 候補 | `llamacpp-20261219` | `deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --threads 12 --batch-size 2048 --ubatch-size 512 --load-mode mmap --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,44 --moe-cache-fit` | 2026-12-20 | 未検証（GPU で起動と接続確認をしていない）。元設定 ds1214-iq2xxs-unified-moefit-np4（4k decode 32.4 tok/s、CC・CX 両合格、実測 VRAM G0 14772 / G1 34792 MiB）から parallel 4→1・kv-unified 削除（ctx-size 81920・KV q8_0・tensor-split 16,44・moe-cache-fit は維持）。見積VRAM = 実測 + ΔKV(共有81920→単一81920: 0 MiB) + Δスロット(4→1: −156〜−356 MiB 想定、ただし moe-cache-fit が空きVRAMへMoEキャッシュを再配分しうるため上限は実測と同等) ≤ G0 14772 MiB（上限 16303 MiB、余裕 ≥1531 MiB）・G1 34792 MiB（上限 49152 MiB、余裕 ≥14360 MiB）、計 ≤49564 MiB。接続確認時のピーク RSS が 116282 MiB / RAM 124 GiB のため長時間実行時の RAM 圧迫に注意。 — |
+| [DeepSeek-V4.1-Flash-1214 非検閲IQ2_XXS・コード向け1並列・文脈80K・27層RAM固定](../conf/server/deepseek_v4_1_flash_1214/ds1214_iq2xxs_code_np1_place27.yaml) | 候補 | `llamacpp-20261219` | `deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --threads 12 --batch-size 2048 --ubatch-size 512 --load-mode dio --lazy-mode on --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 26.5,14.5 --n-cpu-moe 27 --moe-cache-mib 8192` | 2026-12-25 | 仮の設定。実際の会話の入力8要求（文脈2千と1.6万、各1回）で、生成 35.9 tok/s・入力 306 tok/s（元の ds1214-iq2xxs-code-np1 は同じ入力で 12.6・115）。読み込み 77 秒、VRAM G0 14800 / G1 46348 MiB、ピークRSS 87859 MiB、計測中の空きRAMの最小 約36 GiB。文脈80Kまでの測定、くり返し、コードベンチは未実施。空きRAMが約95 GiB未満のときは起動しないこと。 — |
 | [DeepSeek-V4.1-Flash-1214 非検閲IQ2_XXS・2GPU統合・moe-cache-fit](../conf/server/deepseek_v4_1_flash_1214/ds1214_iq2xxs_unified_moefit_np4.yaml) | 候補 | `llamacpp-20261219` | `deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --threads 12 --batch-size 2048 --ubatch-size 512 --load-mode mmap --parallel 4 --kv-unified --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,44 --moe-cache-fit` | 2026-12-20 | スイープ deepseek_v4_1_flash_1214（role=unified）で上位選定。プローブ実測 decode 22.5 tok/s / prefill 190.76 tok/s / VRAM {'0': 14772, '1': 34792} MiB。 — |
 | [Devstral 2 123B IQ3_XXS・2GPU統合・4並列・KV q4_0](../conf/server/devstral_2_123b/devstral2_123b_iq3xxs_unified_kvq4_np4.yaml) | 不採用 | `llamacpp-20261219` | `devstral-2-123b-ud-iq3-xxs` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --parallel 4 --kv-unified --ctx-size 81920 --cache-type-k q4_0 --cache-type-v q4_0 --split-mode layer --tensor-split 16,44` | 2026-12-20 | スイープ devstral_2_123b（role=unified）でプローブ実測 decode 6.92 tok/s / prefill 242.4 tok/s / VRAM {'0': 15636, '1': 40602} MiB。123B dense のメモリ帯域律速かつ kvq8 は VRAM 超過のため不採用。 — |
 | [llama.cpp MXFP4・16並列・KV q4_0](../conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_np16.yaml) | 本番 | `llamacpp-20261207` | `gemma4-26b-a4b-it-mxfp4` | `--n-gpu-layers 999 --flash-attn on --parallel 16 --kv-unified --ctx-size 81920 --cache-type-k q4_0 --cache-type-v q4_0 --cache-reuse 256 --reasoning off` | 2026-12-07 | UD-IQ4_XS・8並列・KV q8_0 から移行。paperapp の40件ベンチが 28.1〜29.7秒 → 18.8〜19.9秒（約1.5倍）、accuracy-set-v1 は 447/460（critical 4）。ワーカー側も同時実行16へ変更した。 [報告書](https://github.com/marutyan/paperapp/blob/main/evals/gemma4-opt-20261207/report.md) |
@@ -137,6 +216,7 @@
 | [GLM-5.3-Flash 非検閲IQ2_XXS・コード向け1並列・文脈80K](../conf/server/glm_5_3_flash/glm53_flash_iq2xxs_code_np1.yaml) | 候補 | `llamacpp-20261219` | `glm-5.3-flash-abliterated-ud-iq2-xxs` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --threads 12 --batch-size 2048 --ubatch-size 512 --load-mode mmap --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,44 --moe-cache-fit` | 2026-12-20 | 未検証（GPU で起動と接続確認をしていない）。元設定 glm53-flash-iq2xxs-unified-moefit-np4（4k decode 27.7 tok/s、CC・CX 両合格、実測 VRAM G0 15166 / G1 35638 MiB）から parallel 4→1・kv-unified 削除（ctx-size 81920・KV q8_0・tensor-split 16,44・moe-cache-fit は維持）。見積VRAM = 実測 + ΔKV(共有81920→単一81920: 0 MiB) + Δスロット(4→1: −156〜−356 MiB 想定、ただし moe-cache-fit が空きVRAMへMoEキャッシュを再配分しうるため上限は実測と同等) ≤ G0 15166 MiB（上限 16303 MiB、余裕 ≥1137 MiB）・G1 35638 MiB（上限 49152 MiB、余裕 ≥13514 MiB）、計 ≤50804 MiB。GPU0 余裕が約 1.1 GiB のため実機起動時に逼迫する場合は tensor-split 15,45 または KV q4_0 へ調整する。 — |
 | [GLM-5.3-Flash 非検閲IQ2_XXS・2GPU統合・moe-cache-fit・KV q8_0](../conf/server/glm_5_3_flash/glm53_flash_iq2xxs_unified_moefit_np4.yaml) | 候補 | `llamacpp-20261219` | `glm-5.3-flash-abliterated-ud-iq2-xxs` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --threads 12 --batch-size 2048 --ubatch-size 512 --load-mode mmap --parallel 4 --kv-unified --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,44 --moe-cache-fit` | 2026-12-20 | スイープ glm_5_3_flash（role=unified）で上位選定。プローブ実測 decode 23.56 tok/s / prefill 145.81 tok/s / VRAM {'0': 15166, '1': 35638} MiB。フル計測: 4k decode 27.7 / 32k 27.2 / c4 7.2 tok/s、Claude Code 261.2s・Codex 107.6s 両合格。 — |
 | [Muse Glimmer 1.5 INT4・GPU1(B1)・KV q8_0・DFlash2](../conf/server/muse_glimmer_1_5_30b/muse15_int4_b1_gpu1_kvq8_dflash.yaml) | 候補 | `llamacpp-20261219` | `muse-glimmer-1.5-30b-int4-q4k` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --spec-type draft-dflash --model-draft dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --spec-draft-n-max 15 --n-gpu-layers-draft 999` | 2026-12-20 | スイープ muse_glimmer_1_5_int4（role=coding_b1）で上位選定。プローブ実測 decode 202.19 tok/s / prefill 824.43 tok/s / VRAM {'0': 2, '1': 17590} MiB。 — |
+| [Muse Glimmer 1.5 INT4・GPU1(B1)・KV q8_0・DFlash2（確率的な下書き）](../conf/server/muse_glimmer_1_5_30b/muse15_int4_b1_gpu1_kvq8_dflash_prob.yaml) | 候補 | `llamacpp-20261224` | `muse-glimmer-1.5-30b-int4-q4k` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --spec-type draft-dflash --model-draft dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --spec-draft-n-max 15 --spec-draft-sampling probabilistic --n-gpu-layers-draft 999` | 2026-12-25 | 実作業の会話12要求×3 seed（出力の上限8192、温度1.0）で生成 67.9〜71.2 tok/s。同じ要求で、先読み15・p-min 0.5 は 53.4〜61.4、先読み2 は 50.8〜52.5。投機なしは別の計測（20要求×1 seed、上限1024）で 29.7。入力は約 760 tok/s。ubatch 1024 と 2048 は入力が約2%速いだけなので既定の512のまま。VRAM は起動直後で 17590 MiB。 — |
 | [Muse Glimmer 1.5 INT4・2GPU(B2)・KV q4_0・DFlash2](../conf/server/muse_glimmer_1_5_30b/muse15_int4_b2_kvq4_dflash.yaml) | 候補 | `llamacpp-20261219` | `muse-glimmer-1.5-30b-int4-q4k` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --parallel 1 --ctx-size 81920 --cache-type-k q4_0 --cache-type-v q4_0 --split-mode layer --tensor-split 16,28 --spec-type draft-dflash --model-draft dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --spec-draft-n-max 15 --n-gpu-layers-draft 999` | 2026-12-20 | スイープ muse_glimmer_1_5_int4（role=coding_b2）で上位選定。プローブ実測 decode 269.64 tok/s / prefill 1226.74 tok/s / VRAM {'0': 7364, '1': 11672} MiB。 — |
 | [Muse Glimmer 1.5 INT4・2GPU(B2)・KV q8_0・DFlash2・非検閲LoRA](../conf/server/muse_glimmer_1_5_30b/muse15_int4_b2_kvq8_dflash_lora.yaml) | 候補 | `llamacpp-20261219` | `muse-glimmer-1.5-30b-int4-q4k` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,28 --spec-type draft-dflash --model-draft dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --spec-draft-n-max 15 --n-gpu-layers-draft 999 --lora Muse-Glimmer-1.5-30B-Uncensored-LoRA.gguf` | 2026-12-20 | スイープ muse_glimmer_1_5_int4（role=coding_b2_unc）で上位選定。プローブ実測 decode 253.27 tok/s / prefill 1204.71 tok/s / VRAM {'0': 7636, '1': 11868} MiB。 — |
 | [Muse Glimmer 1.5 INT4・2GPU統合・4並列・KV q8_0・DFlash2](../conf/server/muse_glimmer_1_5_30b/muse15_int4_unified_kvq8_dflash_np4.yaml) | 候補 | `llamacpp-20261219` | `muse-glimmer-1.5-30b-int4-q4k` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --parallel 4 --kv-unified --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,32 --spec-type draft-dflash --model-draft dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --spec-draft-n-max 15 --n-gpu-layers-draft 999` | 2026-12-20 | スイープ muse_glimmer_1_5_int4（role=unified）で上位選定。プローブ実測 decode 244.5 tok/s / prefill 1151.39 tok/s / VRAM {'0': 6754, '1': 12920} MiB。 — |
@@ -155,6 +235,7 @@
 | [llama.cpp MoE 42層を CPU・8並列](../conf/server/qwen38_flash_next/llamacpp_ncmoe42_np8.yaml) | 旧本番 | `llamacpp-next` | `qwen38-flash-next-ud-iq4_xs` | `--n-gpu-layers 99 --n-cpu-moe 42 --fit off --ctx-size 8192 --parallel 8 --batch-size 2048 --ubatch-size 2048 --flash-attn on` | 2026-09-04 | 生成はメモリ帯域が律速で約 24 tok/s。同時実行 1→4 本で 1.49 倍、スレッド増は逆効果。文脈を 8192 に削って空いた VRAM へ MoE 層を移し +5%。 [報告書](https://github.com/marutyan/paperapp/blob/main/CONTEXT.md) |
 | [Qwen4-35B 非検閲UD-Q4_K_XL・GPU1(B1)・KV q8_0・DFlash2](../conf/server/qwen4_35b_a3b/qwen4_q4kxl_b1_gpu1_kvq8_dflash2.yaml) | 候補 | `llamacpp-20261219` | `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --threads 12 --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --spec-type draft-dflash2 --model-draft dflash-Qwen4-35B-A3B-Q8_0.gguf --spec-draft-n-max 15 --n-gpu-layers-draft 999` | 2026-12-20 | スイープ qwen4_35b_a3b（role=coding_b1）で上位選定。プローブ実測 decode 50.91 tok/s / prefill 2329.41 tok/s / VRAM {'0': 2, '1': 25082} MiB。 — |
 | [Qwen4-35B 非検閲UD-Q4_K_XL・GPU1(B1)・KV q8_0・MTP(n=2)](../conf/server/qwen4_35b_a3b/qwen4_q4kxl_b1_gpu1_kvq8_mtp2.yaml) | 候補 | `llamacpp-20261219` | `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --threads 12 --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --spec-type draft-mtp --model-draft mtp-Qwen4-35B-A3B-Q8_0.gguf --spec-draft-n-max 2 --n-gpu-layers-draft 999` | 2026-12-20 | DFlash2 は長文脈で失速するため、GPU1 単独(B1)でも MTP(n=2) で再検証する候補。 — |
+| [Qwen4-35B 非検閲UD-Q4_K_XL・GPU1(B1)・KV q8_0・MTP(n=2・確率的な下書き)](../conf/server/qwen4_35b_a3b/qwen4_q4kxl_b1_gpu1_kvq8_mtp2_prob.yaml) | 候補 | `llamacpp-20261224` | `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --threads 12 --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --spec-type draft-mtp --model-draft mtp-Qwen4-35B-A3B-Q8_0.gguf --spec-draft-n-max 2 --spec-draft-sampling probabilistic --n-gpu-layers-draft 999` | 2026-12-25 | 実作業の会話12要求×3 seed（出力の上限8192、温度1.0）で生成 119.7〜125.1 tok/s。同じ要求で、確率的でない先読み2 は 112.3〜116.9、先読み3 は 108.4〜122.9。確率的な先読み3 は 122.3〜124.1 で同等のため、先読みが小さい2を選んだ。投機なしは別の計測 （20要求×1 seed、上限1024）で 82.5。入力は約 2000 tok/s。VRAM は起動直後で 26600 MiB。 — |
 | [Qwen4-35B 非検閲UD-Q4_K_XL・2GPU(B2)・KV q8_0・MTP(n=2)](../conf/server/qwen4_35b_a3b/qwen4_q4kxl_b2_kvq8_mtp2.yaml) | 候補 | `llamacpp-20261219` | `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --threads 12 --parallel 1 --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,28 --spec-type draft-mtp --model-draft mtp-Qwen4-35B-A3B-Q8_0.gguf --spec-draft-n-max 2 --n-gpu-layers-draft 999` | 2026-12-20 | スイープ qwen4_35b_a3b（role=coding_b2）で上位選定。プローブ実測 decode 156.97 tok/s / prefill 3292.83 tok/s / VRAM {'0': 9382, '1': 18326} MiB。 — |
 | [Qwen4-35B 非検閲UD-Q4_K_XL・2GPU統合・4並列・KV q8_0・DFlash2・日本語補正LoRA](../conf/server/qwen4_35b_a3b/qwen4_q4kxl_unified_kvq8_dflash2_ja_lora_np4.yaml) | 候補 | `llamacpp-20261219` | `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --threads 12 --parallel 4 --kv-unified --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,32 --spec-type draft-dflash2 --model-draft dflash-Qwen4-35B-A3B-Q8_0.gguf --spec-draft-n-max 15 --n-gpu-layers-draft 999 --lora qwen4-35b-a3b-multilingual-fix.gguf` | 2026-12-20 | スイープ qwen4_35b_a3b（role=unified_ja）で上位選定。プローブ実測 decode 60.42 tok/s / prefill 3155.27 tok/s / VRAM {'0': 8604, '1': 18132} MiB。 — |
 | [Qwen4-35B 非検閲UD-Q4_K_XL・2GPU統合・4並列・KV q8_0・MTP(n=2)](../conf/server/qwen4_35b_a3b/qwen4_q4kxl_unified_kvq8_mtp2_np4.yaml) | 候補 | `llamacpp-20261219` | `qwen4-35b-a3b-abliterated-ud-q4k-xl` | `--n-gpu-layers 999 --flash-attn on --cache-reuse 256 --jinja --alias local --fit off --threads 12 --parallel 4 --kv-unified --ctx-size 81920 --cache-type-k q8_0 --cache-type-v q8_0 --split-mode layer --tensor-split 16,32 --spec-type draft-mtp --model-draft mtp-Qwen4-35B-A3B-Q8_0.gguf --spec-draft-n-max 2 --n-gpu-layers-draft 999` | 2026-12-20 | スイープ qwen4_35b_a3b（role=unified）で上位選定。プローブ実測 decode 154.59 tok/s / prefill 3122.72 tok/s / VRAM {'0': 8324, '1': 19586} MiB。 — |

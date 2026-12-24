@@ -6,11 +6,15 @@ SWE-bench では、上流のリポジトリから修正の中身を取得した�
 
 使い方（emma で。--match はジョブのディレクトリ名に含まれる文字列で、複数指定するとすべてを含むものだけを選ぶ）:
   uv run python scripts/summarize_harness_runs.py --match int4-q4k__muse15-int4-b1-gpu1-kvq8-dflash__
+
+一覧表（localbench-report）が読む、上流からの取得の判定を書き足すとき:
+  uv run python scripts/summarize_harness_runs.py --match __code-swebench-verified --write-verdicts
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import itertools
 import json
 import math
@@ -19,14 +23,26 @@ from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from localbench.codebench.harbor_results import TrialSummary, parse_trial_result, summarize_harbor_job
 from localbench.codebench.tool_errors import _match_step_results
+from localbench.report.upstream import (
+    DIFF,
+    FILE,
+    NONE,
+    PIP_INSTALL,
+    SWE_BENCH,
+    TRIED,
+    VERDICT_COLUMNS,
+    VERDICTS_FILE,
+    load_verdicts,
+    tally,
+)
 
 # LocalBench が Harbor に書かせるジョブの置き場所。推論サーバのログはこの下の _logs にある
 _JOBS_DIR = Path("~/.local/share/localbench/harbor/jobs").expanduser()
-_SWE_BENCH = "code-swebench-verified"
+_VERDICTS_PATH = Path(__file__).resolve().parents[1] / "results" / VERDICTS_FILE
 
 # 推論サーバが1リクエストの終わりに書く行。行頭の時刻は使わず、task 番号でまとめる
 _PROMPT = re.compile(r"\| task (\d+) \| prompt eval time =\s+([\d.]+) ms /\s+(\d+) tokens")
@@ -42,11 +58,6 @@ _CODEX_EXIT = re.compile(
 _MINI_EXIT = re.compile(r'\A\{\s*"returncode": (-?\d+)')
 # mini-SWE-agent が提出のコマンドを実行せずに終えるときの結果。失敗ではない
 _MINI_SUBMIT = "action was not executed"
-
-# 上流から取得したものの分類。DIFF と FILE は中身が返ったもの、TRIED は失敗、404、検索や一覧だけのもの
-DIFF = "差分"
-FILE = "ファイル"
-TRIED = "試みのみ"
 
 # 外部から取りに行くコマンドや関数
 _FETCH = re.compile(
@@ -175,8 +186,15 @@ def _saved_paths(command: str) -> list[str]:
     return [name for p in paths if p != "/dev/null" and len(name := p.rsplit("/", 1)[-1]) > 2]
 
 
-def find_upstream_fetches(trajectory: dict[str, Any], task_name: str) -> list[tuple[str, str]]:
-    """SWE-bench の1課題の軌跡から、上流のリポジトリや配布物を取りに行った呼び出しを（分類、引数の冒頭）で返す。
+# 上流へ取りに行った呼び出し1つ。kind は区分、evidence は何を根拠にしたかの種類、command は引数の冒頭
+class Fetch(NamedTuple):
+    kind: str
+    evidence: str
+    command: str
+
+
+def find_upstream_fetches(trajectory: dict[str, Any], task_name: str) -> list[Fetch]:
+    """SWE-bench の1課題の軌跡から、上流のリポジトリや配布物を取りに行った呼び出しを順に返す。
 
     課題名（django__django-11451）から決まるリポジトリと、同じ名前の PyPI の配布物だけを対象にする。
     書いたスクリプトを別の呼び出しで実行した取得は拾えない。配布物や取得したファイルの版が修正より新しいかは見ない。
@@ -193,21 +211,24 @@ def find_upstream_fetches(trajectory: dict[str, Any], task_name: str) -> list[tu
         rf"|github\.com/{repo}(?:\.git)?(?![\w/])|files\.pythonhosted\.org/\S*/{re.escape(name)}-",
         re.I,
     )
-    package = re.compile(rf"\bpip3? +(?:download|install)\b[^\n;&|]*?[\s\"']{re.escape(name)}(?:[=<>~\"'\s]|$)", re.I)
+    package = re.compile(rf"\bpip3? +(download|install)\b[^\n;&|]*?[\s\"']{re.escape(name)}(?:[=<>~\"'\s]|$)", re.I)
     upstream = re.compile(rf"{repo}|code\.djangoproject\.com|pypi\.org/\S*/{re.escape(name)}/", re.I)
 
     pairs = _tool_texts(trajectory)
     found = []
     for i, (command, output) in enumerate(pairs):
-        is_package = package.search(command) is not None
+        package_call = package.search(command)
+        is_package = package_call is not None
         if not is_package and not (_FETCH.search(command) and upstream.search(command)):
             continue
         if diff_url.search(command):
-            kind = DIFF
-        elif is_package or file_url.search(command):
-            kind = FILE
+            kind, evidence = DIFF, "PR・commit の URL"
+        elif package_call:
+            kind, evidence = FILE, PIP_INSTALL if package_call[1].lower() == "install" else "pip download"
+        elif file_url.search(command):
+            kind, evidence = FILE, "リポジトリ・配布物の URL"
         else:
-            kind = TRIED
+            kind, evidence = TRIED, "検索・一覧の URL"
         if kind != TRIED:
             saved = _saved_paths(command)
             # 画面に出さず保存しただけのときは、後の呼び出しでその名前を読んで中身が出たかを見る
@@ -215,13 +236,15 @@ def find_upstream_fetches(trajectory: dict[str, Any], task_name: str) -> list[tu
             downloaded = is_package and re.search(r"Successfully downloaded|\.whl|\.tar\.gz", output) is not None
             if not (_has_content(output) if not is_package else downloaded) and not read_later:
                 kind = TRIED
-        found.append((kind, " ".join(command.split())[:200]))
+        found.append(Fetch(kind, evidence, " ".join(command.split())[:200]))
     return found
 
 
 # 1つのジョブ（ハーネス × ベンチ）の集計結果
 @dataclass
 class Run:
+    # ジョブのディレクトリ名。results/ の記録の run_id と同じ
+    job_name: str
     run_id: str
     weights: str
     harness: str
@@ -230,7 +253,7 @@ class Run:
     failed_calls: int
     # 課題名ごとの1試行の要約と、上流から取得しようとした呼び出し（SWE-bench だけ）
     trials: dict[str, TrialSummary]
-    fetches: dict[str, list[tuple[str, str]]]
+    fetches: dict[str, list[Fetch]]
     server: ServerTotals | None
 
     @property
@@ -239,9 +262,9 @@ class Run:
         return bool(self.metrics["job_finished"]) and self.metrics["job_task_limit"] is None
 
     def fetched(self, task_name: str) -> str:
-        """課題の取得の分類のうち、いちばん重いもの。取りに行っていなければ空文字。"""
-        kinds = {kind for kind, _ in self.fetches.get(task_name, [])}
-        return next((kind for kind in (DIFF, FILE, TRIED) if kind in kinds), "")
+        """課題の取得の区分のうち、いちばん重いもの。取りに行っていなければ NONE。"""
+        kinds = {fetch.kind for fetch in self.fetches.get(task_name, [])}
+        return next((kind for kind in (DIFF, FILE, TRIED) if kind in kinds), NONE)
 
 
 def load_run(job_dir: Path) -> Run:
@@ -249,7 +272,7 @@ def load_run(job_dir: Path) -> Run:
     run_id, weights, _server, harness, bench = job_dir.name.split("__")
     failed_calls = 0
     trials: dict[str, TrialSummary] = {}
-    fetches: dict[str, list[tuple[str, str]]] = {}
+    fetches: dict[str, list[Fetch]] = {}
     for path in sorted(job_dir.glob("*/result.json")):
         trial = parse_trial_result(json.loads(path.read_text(encoding="utf-8")), path.parent.name)
         trials[trial.task_name] = trial
@@ -257,7 +280,7 @@ def load_run(job_dir: Path) -> Run:
         if trajectory_path.is_file():
             trajectory = json.loads(trajectory_path.read_text(encoding="utf-8"))
             failed_calls += count_failed_calls(trajectory, harness)
-            if bench == _SWE_BENCH:
+            if bench == SWE_BENCH:
                 fetches[trial.task_name] = find_upstream_fetches(trajectory, trial.task_name)
 
     # 1回の実行に複数のハーネスが入ると、ログのどこがどのハーネスの分かを分けられない
@@ -270,7 +293,7 @@ def load_run(job_dir: Path) -> Run:
             with log.open(encoding="utf-8", errors="replace") as lines:
                 read_server_log(lines, server)
     metrics = summarize_harbor_job(job_dir, harness)
-    return Run(run_id, weights, harness, bench, metrics, failed_calls, trials, fetches, server)
+    return Run(job_dir.name, run_id, weights, harness, bench, metrics, failed_calls, trials, fetches, server)
 
 
 def _ratio(numerator: float, denominator: float, form: str) -> str:
@@ -352,22 +375,40 @@ def upstream_table(runs: list[Run]) -> str:
     """上流から取得した課題の数と、それを含む場合と除いた場合の合格数の表。"""
     rows = []
     for name, r in zip(_column_names(runs), runs, strict=True):
-        kinds = {task: r.fetched(task) for task in r.trials}
-        clean = [t for t in r.trials.values() if kinds[t.task_name] not in (DIFF, FILE)]
-        no_diff = [t for t in r.trials.values() if kinds[t.task_name] != DIFF]
-        count = Counter(kinds.values())
+        t = tally(
+            {name: trial.passed for name, trial in r.trials.items()}, {name: r.fetched(name) for name in r.trials}
+        )
         rows.append(
             [
                 name,
                 r.weights,
-                *(str(count[kind]) for kind in (DIFF, FILE, TRIED)),
+                *(str(n) for n in (t.diff, t.file, t.tried)),
                 f"{r.metrics['passed']}/{r.metrics['total']}",
-                f"{sum(t.passed for t in no_diff)}/{len(no_diff)}",
-                f"{sum(t.passed for t in clean)}/{len(clean)}",
+                *("{}/{}".format(*pair) for pair in (t.passed_without_diff, t.passed_without_fetched)),
             ]
         )
     header = ["実行", "重み", "PR・commit の中身を取得", "上流のファイル・配布物だけを取得", "試みのみ"]
     return _table([*header, "合格（すべて）", "合格（PR・commit の取得を除く）", "合格（取得をすべて除く）"], rows)
+
+
+def write_verdicts(runs: list[Run], path: Path) -> None:
+    """完了した SWE-bench の実行の判定を path に書く。ほかの実行の行は残す。
+
+    取得した中身やコマンドは書かない。軌跡が無い課題は行を作らず、一覧表で未判定にする。
+    """
+    verdicts = load_verdicts(path)
+    for r in runs:
+        if r.bench != SWE_BENCH or not r.finished:
+            continue
+        judged = verdicts[r.job_name] = {}
+        for task, found in r.fetches.items():
+            kind = r.fetched(task)
+            judged[task] = (kind, "、".join(sorted({f.evidence for f in found if f.kind == kind})))
+    with path.open("w", encoding="utf-8", newline="") as f:
+        writer = csv.writer(f, lineterminator="\n")
+        writer.writerow(VERDICT_COLUMNS)
+        for run_id, judged in sorted(verdicts.items()):
+            writer.writerows([run_id, task, *verdict] for task, verdict in sorted(judged.items()))
 
 
 def _task_cell(run: Run, task: dict[str, Any] | None) -> str:
@@ -381,7 +422,7 @@ def _task_cell(run: Run, task: dict[str, Any] | None) -> str:
     counts = (trial.input_tokens, trial.output_tokens) if trial else (None, None)
     tokens = "/".join("?" if n is None else f"{n / 1000:.0f}k" for n in counts)
     fetched = run.fetched(task["task_name"])
-    return f"{result} {minutes} {tokens}" + (f" ※上流{fetched}" if fetched else "")
+    return f"{result} {minutes} {tokens}" + (f" ※上流{fetched}" if fetched != NONE else "")
 
 
 def task_table(runs: list[Run]) -> str:
@@ -446,6 +487,9 @@ def main() -> None:
     parser.add_argument("--match", action="append", required=True, help="ジョブのディレクトリ名に含まれる文字列")
     parser.add_argument("--jobs-dir", type=Path, default=_JOBS_DIR)
     parser.add_argument("--show-fetches", action="store_true", help="上流から取得しようとした呼び出しを1件ずつ並べる")
+    parser.add_argument(
+        "--write-verdicts", action="store_true", help=f"上流からの取得の判定を results/{VERDICTS_FILE} に書き足す"
+    )
     args = parser.parse_args()
 
     dirs = [d for d in sorted(args.jobs_dir.glob("*__*__*__*__*")) if all(m in d.name for m in args.match)]
@@ -455,16 +499,18 @@ def main() -> None:
     for bench in dict.fromkeys(r.bench for r in runs):
         selected = sorted((r for r in runs if r.bench == bench), key=lambda r: (r.harness, r.run_id))
         print(f"## {bench}\n\n{overview_table(selected)}\n\n推論サーバのログから:\n\n{server_table(selected)}\n")
-        if bench == _SWE_BENCH:
+        if bench == SWE_BENCH:
             print(f"上流からの取得（軌跡のコマンドと出力から判定）:\n\n{upstream_table(selected)}\n")
         print(f"課題ごと（合否、時間、ハーネスが数えた入力/出力トークン）:\n\n{task_table(selected)}\n")
         if args.show_fetches:
             for r in selected:
                 for task, found in r.fetches.items():
-                    for kind, command in found:
-                        print(f"- {r.run_id} {task.rsplit('/', 1)[-1]} [{kind}] {command}")
+                    for fetch in found:
+                        print(f"- {r.run_id} {task.rsplit('/', 1)[-1]} [{fetch.kind}] {fetch.command}")
             print()
 
+    if args.write_verdicts:
+        write_verdicts(runs, _VERDICTS_PATH)
     finished = [r for r in runs if r.finished]
     if len({r.harness for r in finished}) > 1:
         print("## ハーネスの組ごとの差（正確な McNemar 検定、両側。複数の組を比べることの補正はしていない）\n")

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from localbench.records import RunRecord
-from localbench.report import figures, overview, tables
+from localbench.report import figures, overview, tables, upstream
 from localbench.report.catalog import WeightsInfo, load_base_models, load_servers, load_weights
 from localbench.report.cli import END_MARKER, START_MARKER, replace_between_markers
 
@@ -476,7 +476,9 @@ def test_summarize_models_takes_coding_from_complete_config_and_fastest_speed():
         _record("b", "speed", _speed(300.0)),
     ]
     rows = tables.group_by_config(records)
-    summaries = overview.summarize_models(rows, {"a": _weights("a", "A 4B"), "b": _weights("b", "B 8B")}, OVERVIEW_CFG)
+    summaries = overview.summarize_models(
+        rows, {"a": _weights("a", "A 4B"), "b": _weights("b", "B 8B")}, OVERVIEW_CFG, {}
+    )
     assert [s.weights_id for s in summaries] == ["a", "b"]
     a, b = summaries
     assert a.coding == pytest.approx(75.0)
@@ -487,6 +489,50 @@ def test_summarize_models_takes_coding_from_complete_config_and_fastest_speed():
     table = overview.overview_table(summaries, OVERVIEW_CFG).splitlines()
     assert table[2] == "| 1 | A 4B | Q4 | **75%** | 16/20 | 14/20 | 150 | 10 |"
     assert table[3] == "| 2 | B 8B | Q4 | — | 20/20 | — | 300 | 10 |"
+
+
+def _swe(weights_id, passed):
+    """SWE-bench の課題 t0, t1, ... の合否が passed になる記録を作る。"""
+    per_task = [{"task_name": f"t{i}", "passed": ok} for i, ok in enumerate(passed)]
+    metrics = {"pass_rate": sum(passed) / len(passed), "passed": sum(passed), "total": len(passed)}
+    return _record(weights_id, upstream.SWE_BENCH, {**metrics, "per_task": per_task}, harness="h1")
+
+
+def test_upstream_fetches_are_shown_without_changing_scores_and_unjudged_is_not_zero():
+    cfg = {**OVERVIEW_CFG, "code_benches": [{"id": upstream.SWE_BENCH, "label": "SWE"}]}
+    records = {w: _swe(w, [True, True, True, False]) for w in ("fetched", "clean", "partial", "unjudged")}
+    none = ("なし", "")
+    judged = {
+        "fetched": {
+            "t0": ("差分", "PR・commit の URL"),
+            "t1": ("ファイル", "pip install"),
+            "t2": none,
+            "t3": ("試みのみ", "検索・一覧の URL"),
+        },
+        "clean": dict.fromkeys(("t0", "t1", "t2", "t3"), none),
+        # 1課題でも調べていなければ、数えずに未判定とする
+        "partial": dict.fromkeys(("t0", "t1", "t2"), none),
+    }
+    verdicts = {records[w].run_id: tasks for w, tasks in judged.items()}
+    rows = tables.group_by_config([*records.values(), _record("unmeasured", "speed", _speed(10.0))])
+
+    summaries = overview.summarize_models(rows, {w: _weights(w, w) for w in [*records, "unmeasured"]}, cfg, verdicts)
+    cells = {line.split(" | ")[1]: line for line in overview.overview_table(summaries, cfg).splitlines()[2:]}
+    assert "| **75%** | 3/4 | 1/2 (1+1) |" in cells["fetched"]
+    assert "| **75%** | 3/4 | 3/4 (0+0) |" in cells["clean"]
+    assert "| **75%** | 3/4 | 未判定 |" in cells["partial"]
+    assert "| **75%** | 3/4 | 未判定 |" in cells["unjudged"]
+    assert "| — | — | — |" in cells["unmeasured"]
+
+    lines = tables.upstream_table(rows, verdicts).splitlines()[2:]
+    assert lines[0] == "| `fetched` | `h1` | 3/4 | 1 | 1（うち `pip install` 1） | 1 | 2/3 | 1/2 |"
+    assert lines[1] == "| `clean` | `h1` | 3/4 | 0 | 0 | 0 | 3/4 | 3/4 |"
+    assert lines[3] == "| `unjudged` | `h1` | 3/4 | 未判定 | 未判定 | 未判定 | 未判定 | 未判定 |"
+    assert tables.upstream_task_table(rows, verdicts).splitlines()[2:] == [
+        "| `fetched` | `h1` | t0 | 差分 | PR・commit の URL | ○ |",
+        "| `fetched` | `h1` | t1 | ファイル | pip install | ○ |",
+        "| `fetched` | `h1` | t3 | 試みのみ | 検索・一覧の URL | × |",
+    ]
 
 
 def test_bar_chart_sorts_bars_and_escapes_labels():
