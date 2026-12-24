@@ -13,6 +13,9 @@ class InferenceServer(Protocol):
     def start(self) -> None:
         """サーバを起動し、リクエストを受け付けられる状態まで待つ。"""
 
+    def is_running(self) -> bool:
+        """start の後、サーバのプロセスがまだ動いているかを返す。長い計測の途中で落ちたことに気づくために使う。"""
+
     def stop(self) -> None:
         """サーバを止める。何度呼んでもよい。"""
 

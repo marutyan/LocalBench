@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import signal
 import subprocess
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -117,7 +118,7 @@ def test_harbor_configs_match_design_constants():
                 "ak": [
                     "version=2.1.353",
                     "reasoning_effort=xhigh",
-                    "disallowed_tools=WebSearch",
+                    "disallowed_tools=WebSearch,WebFetch",
                     r"""config={"hooks":{"PreToolUse":[{"matcher":"Read","hooks":[{"type":"command","command":"""
                     r""""grep -qiE '\"file_path\": *\"[^\"]*[.](png|jpe?g|gif|webp|bmp)\"' || exit 0; """
                     r"""echo 'This model does not support image input. Inspect the image with command-line tools """
@@ -484,6 +485,9 @@ class _FakeServer:
         engine = self.server_cfg["engine"]
         self.events.append(f"server_start:{engine['host']}:{engine['port']}")
 
+    def is_running(self) -> bool:
+        return True
+
     def stop(self) -> None:
         self.events.append("server_stop")
 
@@ -668,6 +672,72 @@ def test_run_codebench_restores_production_and_stops_server_on_failure(tmp_path:
         )
 
     assert events == ["pause_enter", "server_start:172.17.0.1:18181", "harbor_boom", "server_stop", "pause_exit"]
+
+
+class _DyingServer(_FakeServer):
+    """最初のハーネスの harbor run の間に落ちる推論サーバの偽物。"""
+
+    def is_running(self) -> bool:
+        return "harbor" not in self.events
+
+
+@pytest.mark.parametrize(
+    ("server_class", "statuses", "errors"),
+    [
+        # 同じ20問の不合格でも、サーバが動いていれば正式な結果になる
+        (_FakeServer, ["ok", "ok"], [None, None]),
+        (
+            _DyingServer,
+            ["incomplete", None],
+            [runner.SERVER_DIED, f"{runner.SERVER_DIED}ため実行していない"],
+        ),
+    ],
+)
+def test_server_death_makes_record_incomplete_and_stops_following_harnesses(
+    tmp_path: Path, monkeypatch, server_class: type[_FakeServer], statuses: list, errors: list
+):
+    events: list[str] = []
+    task_ids = _load_yaml("bench/code_swebench_verified.yaml")["task_ids"]
+    monkeypatch.setattr(code_cli, "_REPO_ROOT", tmp_path)
+
+    def fake_harbor(cmd: list[str], *, env: dict[str, str], stdin: Any) -> subprocess.CompletedProcess:
+        """サーバが落ちた後も harbor は正常終了し、予定した20問すべての不合格を書き終えた状態を作る。"""
+        events.append("harbor")
+        job = tmp_path / "harbor/jobs" / _flag_value(cmd, "--job-name")
+        for name in task_ids:
+            trial = job / name.split("/")[-1]
+            trial.mkdir(parents=True)
+            result = {"task_name": name, "trial_name": trial.name, "verifier_result": {"rewards": {"reward": 0.0}}}
+            (trial / "result.json").write_text(json.dumps(result))
+        (job / "result.json").write_text(json.dumps({"n_total_trials": 20, "finished_at": "2026-12-25T00:00:00"}))
+        return subprocess.CompletedProcess(cmd, 0)
+
+    _, outcomes = runner.run_codebench(
+        ["claude-code", "codex"],
+        [*_prepare_host(tmp_path), "pause_production=false"],
+        on_job_complete=code_cli.import_job_into_results,
+        run_cmd=fake_harbor,
+        server_factory=lambda cfg, model, log: server_class(events, cfg),
+        gpu_check=lambda _: None,
+        commit_reader=_fake_commit,
+        run_id=FIXED_RUN_ID,
+    )
+    assert [o.record_status for o in outcomes] == statuses
+    assert [o.error for o in outcomes] == errors
+    # 落ちた後は次のハーネスを実行しない
+    assert events.count("harbor") == sum(status is not None for status in statuses)
+    record = tmp_path / "results/code-swebench-verified" / f"{outcomes[0].plan.job_name}.json"
+    assert json.loads(record.read_text())["error"] == errors[0]
+
+
+def test_run_while_server_alive_stops_command_when_server_dies(monkeypatch):
+    monkeypatch.setattr(runner, "SERVER_CHECK_INTERVAL_S", 0.05)
+    alive = _FakeServer([], {"engine": {"host": "h", "port": 1}})
+    args = {"env": {}, "stdin": subprocess.DEVNULL}
+    # サーバが動いている間は、確認の間隔より長いコマンドも最後まで待つ
+    assert runner.run_while_server_alive(["/bin/sleep", "0.2"], **args, server=alive).returncode == 0
+    dead = _DyingServer(["harbor"], {"engine": {"host": "h", "port": 1}})
+    assert runner.run_while_server_alive(["/bin/sleep", "60"], **args, server=dead).returncode == -signal.SIGTERM
 
 
 def test_run_ids_differ_within_the_same_second():

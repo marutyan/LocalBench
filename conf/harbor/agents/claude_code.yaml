@@ -11,8 +11,9 @@ kwargs:
   version: "2.1.353"
   # 既定は high。Codex と mini-SWE-agent は effort を送らず、Muse Glimmer 1.5 のテンプレートでは xhigh になるので合わせる（2026-12-24 決定）
   reasoning_effort: xhigh
-  # WebSearch は Anthropic 側で動くツールで、ローカルでは推論サーバの作文が検索結果として返る。WebFetch は動くので残す
-  disallowed_tools: WebSearch
+  # WebSearch は Anthropic 側で動くツールで、ローカルでは推論サーバの作文が検索結果として返る。
+  # WebFetch は動くが、Codex と mini-SWE-agent に相当するツールが無いので外し、3つとも Web 用のツール無しにそろえる
+  disallowed_tools: WebSearch,WebFetch
   # Claude Code の settings.json に入れる内容
   config:
     hooks:

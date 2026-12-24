@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import copy
 import fnmatch
+import functools
 import json
 import logging
 import secrets
@@ -51,6 +52,14 @@ _DISALLOWED_BIND_HOSTS = frozenset({"0.0.0.0", "::", ""})
 # subprocess.run と同じ呼び出しの型。テストで差し替えるために受け取る
 CommandRunner = Callable[..., subprocess.CompletedProcess]
 
+# harbor run の間、推論サーバのプロセスが動いているかを確かめる間隔（秒）。ハーネスが接続の再試行をあきらめて
+# 次の課題へ進む前に止められるよう、短くする
+SERVER_CHECK_INTERVAL_S = 1.0
+# 推論サーバが落ちて harbor run を止めるとき、課題コンテナの片付けが終わるのを待つ上限（秒）
+HARBOR_STOP_TIMEOUT_S = 120.0
+# 推論サーバが途中で落ちた実行の記録とエラー表示に残す理由
+SERVER_DIED = "推論サーバが途中で落ちた"
+
 
 # 1ジョブの結果を取り込むときに渡す、実行条件と照合に必要な情報。
 # 自動取り込みの記録に、手動取り込みと同じ ID と、実際の停止状態・解決済み設定・実行環境を残すために使う
@@ -75,6 +84,8 @@ class HarborJobContext:
     # ベンチ設定の task_ids と n_tasks。実際の試行の集合と照合する
     expected_task_ids: tuple[str, ...] | None
     expected_n_tasks: int | None
+    # 課題集合や終了コードからは分からないが、正式な結果にできない理由（推論サーバが落ちたなど）
+    incomplete_reason: str | None
     # Hydra で解決した設定の全体（秘密は含まない）
     config: dict[str, Any]
     # エンジンと LocalBench の commit、Harbor の版、データセットの参照、試走か、実行日時
@@ -444,6 +455,31 @@ def build_run_environment(
     }
 
 
+def run_while_server_alive(
+    command: Sequence[str], *, env: Mapping[str, str], stdin: int, server: InferenceServer
+) -> subprocess.CompletedProcess:
+    """command を実行し、途中で推論サーバが落ちたら SIGTERM で止める。
+
+    推論サーバが無いまま残りの課題を解かせると、すべてが不合格として記録されるため。
+    """
+    process = subprocess.Popen(command, env=env, stdin=stdin)
+    try:
+        while True:
+            try:
+                return subprocess.CompletedProcess(command, process.wait(timeout=SERVER_CHECK_INTERVAL_S))
+            except subprocess.TimeoutExpired:
+                if server.is_running():
+                    continue
+            log.error("%s。harbor run を止める", SERVER_DIED)
+            process.terminate()
+            return subprocess.CompletedProcess(command, process.wait(timeout=HARBOR_STOP_TIMEOUT_S))
+    except BaseException:
+        # subprocess.run と同じく、割り込みや待ち時間切れでは子プロセスを残さず終わらせる
+        process.kill()
+        process.wait()
+        raise
+
+
 def server_log_path(logs_dir: Path, run_id: str) -> Path:
     """この実行の推論サーバのログの置き場所を返す。
 
@@ -481,7 +517,7 @@ def run_codebench(
     dry_run: bool = False,
     resume_run_id: str | None = None,
     on_job_complete: ResultImporter = noop_importer,
-    run_cmd: CommandRunner = subprocess.run,
+    run_cmd: CommandRunner | None = None,
     server_factory: Callable[[Mapping[str, Any], str, Path], InferenceServer] = build_server,
     pause_factory: Callable[[Sequence[str]], contextlib.AbstractContextManager[Any]] = ProductionPause,
     gpu_check: Callable[[str], None] = bench_cli._check_gpus_free,
@@ -494,6 +530,7 @@ def run_codebench(
 
     ジョブ名には実行ごとに一意な ID を入れ、同名のジョブディレクトリがあれば resume_run_id で
     明示的に再開を指定しない限り失敗させる（Harbor は既存ジョブの完了済み試行を再利用するため）。
+    run_cmd はテストでコマンドの実行を差し替えるために渡す。省略時は、harbor run を推論サーバの生死を見ながら実行する。
     """
     cfg = harness_check.load_config(list(overrides))
     bench_cli._check_server_fits_weights(cfg)
@@ -592,7 +629,7 @@ def run_codebench(
         datasets_root=datasets_root,
         harbor_bin=harbor_bin,
         env=env,
-        run_cmd=run_cmd,
+        run_cmd=run_cmd or subprocess.run,
         run_id=resolved_run_id,
     )
 
@@ -614,15 +651,23 @@ def run_codebench(
     expected_task_ids = tuple(str(tid) for tid in raw_task_ids) if raw_task_ids else None
 
     pause = pause_factory(cfg.host.production_services) if production_paused else contextlib.nullcontext()
+    run_harbor = run_cmd or functools.partial(run_while_server_alive, server=server)
     outcomes: list[HarborJobOutcome] = []
     with lock.exclusive(cfg.host.lock_file), pause:
         gpu_check(str(cfg.server.cuda_visible_devices))
         try:
             server.start()
             for plan in plans:
+                if not server.is_running():
+                    error = f"{SERVER_DIED}ため実行していない"
+                    outcomes.append(HarborJobOutcome(plan=plan, returncode=None, error=error))
+                    continue
                 log.info("コードベンチ実行: harness=%s job=%s", plan.harness_id, plan.job_name)
-                result = run_cmd(plan.command, env=plan.env, stdin=subprocess.DEVNULL)
-                error = None if result.returncode == 0 else f"harbor run が終了コード {result.returncode} で終了した"
+                result = run_harbor(plan.command, env=plan.env, stdin=subprocess.DEVNULL)
+                incomplete_reason = None if server.is_running() else SERVER_DIED
+                error = incomplete_reason
+                if error is None and result.returncode != 0:
+                    error = f"harbor run が終了コード {result.returncode} で終了した"
                 if error:
                     log.error("コードベンチ失敗: %s (%s)", plan.job_name, error)
                 context = HarborJobContext(
@@ -640,6 +685,7 @@ def run_codebench(
                     limit=limit,
                     expected_task_ids=expected_task_ids,
                     expected_n_tasks=bench_dict.get("n_tasks"),
+                    incomplete_reason=incomplete_reason,
                     config=resolved_config,
                     environment=dict(environment),
                 )
