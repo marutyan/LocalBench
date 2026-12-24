@@ -22,6 +22,7 @@ SANDBOX_HOME = "_home"
 # LocalBench 専用の実行環境（Node.js など）を置くディレクトリ名（harness_root の直下）
 RUNTIMES = "_runtimes"
 
+# subprocess.run と同じ呼び方をする関数。テストで差し替えるために受け取る
 CommandRunner = Callable[..., subprocess.CompletedProcess]
 
 

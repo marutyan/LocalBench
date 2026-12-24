@@ -245,7 +245,10 @@ def render_overview(inputs: ReportInputs) -> tuple[str, dict[str, str]]:
         )
 
     def img(name: str, alt: str, width: str) -> str:
-        # 高さの違う図を横に並べても上端がそろうよう align="top" を付ける（GitHub は style を消すが align は残す）
+        """作った図だけを <img> にする。無い図は空文字にして README に壊れた画像を出さない。
+
+        高さの違う図を横に並べても上端がそろうよう align="top" を付ける（GitHub は style を消すが align は残す）。
+        """
         return f'<img src="{FIGURE_DIR}/{name}" alt="{alt}" width="{width}" align="top">' if name in svgs else ""
 
     lines = [
@@ -285,6 +288,7 @@ def details_page(inputs: ReportInputs) -> str:
 
 
 def main() -> None:
+    """localbench-report の入口。README の自動生成の範囲、図、docs/results.md を作り直す。"""
     inputs = load_inputs(REPO_ROOT)
     readme = REPO_ROOT / "README.md"
     body, svgs = render_overview(inputs)

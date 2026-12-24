@@ -7,6 +7,7 @@ from pathlib import Path
 
 
 def _nvidia_smi(query: str, *extra: str) -> list[list[str]]:
+    """nvidia-smi の問い合わせ結果を、行ごとの値のリストにして返す。"""
     out = subprocess.run(
         ["nvidia-smi", f"--query-{query}", "--format=csv,noheader,nounits", *extra],
         capture_output=True,

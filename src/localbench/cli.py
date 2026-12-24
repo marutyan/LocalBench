@@ -28,11 +28,13 @@ log = logging.getLogger(__name__)
 
 
 def _run_id(cfg: DictConfig, now: datetime) -> str:
+    """日時、重み、推論サーバ設定から記録の ID を作る。結果のファイル名にも使う。"""
     parts = [now.strftime("%Y%m%dT%H%M%S"), cfg.weights.id, cfg.server.id]
     return "__".join(parts)
 
 
 def run(cfg: DictConfig) -> RunRecord:
+    """1回の計測を行い、記録を results/ へ保存して返す。計測中の例外は failed の記録として残す。"""
     now = datetime.now().astimezone()
     output_dir = Path(HydraConfig.get().runtime.output_dir)
     record = RunRecord(
@@ -83,6 +85,7 @@ def run(cfg: DictConfig) -> RunRecord:
 
 @hydra.main(config_path=str(REPO_ROOT / "conf"), config_name="config", version_base=None)
 def main(cfg: DictConfig) -> None:
+    """localbench の入口。設定を確かめてから計測し、失敗したら終了コード 1 で止める。"""
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, preflight.raise_on_signal)
     # 設定の誤りは本番サービスを止める前に、失敗の記録を残さずに止める

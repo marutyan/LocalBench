@@ -22,12 +22,14 @@ _BLOCKED_MODULES = ("paperbot.slack_post", "paperbot.state", "paperbot.main")
 # _BLOCKED_MODULES の import を拒む。どこから import されても、投稿の経路がベンチの中で開かないようにする。
 class _BlockPostingModules(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
+        """投稿につながる module なら ImportError で止め、それ以外は通常の探し方に任せる。"""
         if fullname in _BLOCKED_MODULES:
             raise ImportError(f"{fullname} はベンチでは使わない（Slack への投稿と投稿履歴の経路を断つ）")
         return None
 
 
 def _parse_args() -> argparse.Namespace:
+    """写した paperbot、固定の論文、出力先の場所を引数から読む。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, required=True, help="一時ディレクトリへ写した paperbot")
     parser.add_argument("--fixture", type=Path, required=True)
@@ -36,6 +38,7 @@ def _parse_args() -> argparse.Namespace:
 
 
 def main() -> int:
+    """固定の論文で記事を生成し、Slack の block まで組み立てられたかを1本ずつ調べて JSON に書き出す。"""
     args = _parse_args()
     repo = args.repo.resolve()
     sys.meta_path.insert(0, _BlockPostingModules())

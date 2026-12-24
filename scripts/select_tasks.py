@@ -38,6 +38,7 @@ def select(names: list[str], excluded: set[str], n: int, seed: int) -> list[str]
 
 
 def main() -> None:
+    """引数を読み、選んだ課題名を conf/bench の task_ids へ貼り付けられる YAML の形で標準出力へ出す。"""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("dataset_dir", type=Path)
     parser.add_argument("--seed", type=int, required=True)

@@ -15,6 +15,7 @@ from localbench import REPO_ROOT, preflight
 from localbench.codebench.runner import load_harbor_agents
 from localbench.manimbench.runner import load_tts_configs
 
+# 計画の項目が指す重み・推論サーバ・ベンチの設定を探す場所
 _CONF_DIR = REPO_ROOT / "conf"
 
 # 計画ファイルで指定できる計測の種類。種類ごとに呼ぶ既存コマンドと既定のベンチが決まる

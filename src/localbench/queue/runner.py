@@ -31,6 +31,7 @@ STATUS_TRIAL = "trial"
 STATUS_INTERRUPTED = "interrupted"
 STATUS_NOT_RUN = "not_run"
 
+# 結果の表とログに出す、内部状態の表示名
 _OUTCOME_LABEL: dict[str, str] = {
     STATUS_DONE: "済み",
     STATUS_SKIPPED: "飛ばした",
@@ -53,6 +54,7 @@ class RunningProcess(Protocol):
     def wait(self) -> int: ...
 
 
+# 子プロセスを起動する関数の型。テストで偽の子プロセスへ差し替えるために受け取る
 PopenFactory = Callable[..., RunningProcess]
 
 
@@ -402,6 +404,7 @@ def run_queue(
     state = _SignalState()
 
     def _forward_to_active(signum: int) -> None:
+        """稼働中の子プロセスへ、後始末を始めさせるシグナルを1回だけ送る。"""
         proc = state.active_proc
         if state.forwarded or proc is None or proc.poll() is not None:
             return
@@ -421,7 +424,10 @@ def run_queue(
             os.write(2, msg.encode("utf-8"))
 
     def _handle_signal(signum: int, _frame: object) -> None:
-        # シグナルハンドラ内は Python の logging やバッファ付き I/O を避け、再入安全な操作だけを行う
+        """最初に受けたシグナルを控えて子へ転送し、2回目以降は無視する。
+
+        シグナルハンドラ内は Python の logging やバッファ付き I/O を避け、再入安全な操作だけを行う。
+        """
         if state.signal is not None:
             return
         state.signal = signum
@@ -436,6 +442,7 @@ def run_queue(
         with log_path.open("w", encoding="utf-8") as log_file:
 
             def _write_log(line: str) -> None:
+                """途中で止まっても残るよう、1行ごとに書き出す。"""
                 log_file.write(line + "\n")
                 log_file.flush()
 

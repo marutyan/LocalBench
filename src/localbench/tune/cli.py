@@ -11,6 +11,7 @@ from localbench.tune import fetch, sweep
 
 
 def main() -> None:
+    """localbench-tune の入口。fetch（重みの取得）と sweep（設定の探索）を振り分ける。"""
     logging.basicConfig(level=logging.INFO, format="[%(asctime)s][%(name)s][%(levelname)s] - %(message)s")
     parser = argparse.ArgumentParser(prog="localbench-tune", description="モデルの取得と推論サーバ設定の自動探索")
     sub = parser.add_subparsers(dest="command", required=True)

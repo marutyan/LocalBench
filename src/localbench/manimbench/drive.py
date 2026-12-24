@@ -15,6 +15,7 @@ from typing import Any
 
 from localbench.store.rclone import copyto_command, parse_hashsum
 
+# subprocess.run と同じ呼び方をする関数。テストで差し替えるために受け取る
 CommandRunner = Callable[..., subprocess.CompletedProcess]
 
 

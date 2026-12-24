@@ -82,6 +82,7 @@ def rank_results(results: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     """成功かつ VRAM 予算内の候補を decode_tps 降順・prefill_tps 降順で並べる。"""
 
     def sort_key(item: Mapping[str, Any]) -> tuple[int, int, float, float]:
+        """成功、VRAM 予算内、decode の速さ、prefill の速さの順に優先する並べ替えのキー。"""
         ok = 0 if item.get("status") == "ok" else 1
         in_budget = 0 if item.get("vram_ok", False) else 1
         decode = float(item.get("decode_tps") or 0.0)
@@ -159,12 +160,17 @@ def render_server_yaml(
 
 
 def _load_spec(spec_path: Path) -> dict[str, Any]:
+    """探索定義の YAML を、補間を解決した dict で読む。"""
     return OmegaConf.to_container(OmegaConf.load(spec_path), resolve=True)
 
 
 def _resolve_weights_and_engine(
     repo_root: Path, spec: Mapping[str, Any], host_name: str
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], str]:
+    """ホスト、重み、エンジンの設定を読み、重みのパスと元モデルの設定名を決めて返す。
+
+    計測の Hydra 合成を通さないので、配置規則に沿ったパスをここで組み立てる。
+    """
     conf = repo_root / "conf"
     hcfg = OmegaConf.to_container(OmegaConf.load(conf / "host" / f"{host_name}.yaml"), resolve=True)
     wcfg = OmegaConf.to_container(OmegaConf.load(conf / "weights" / f"{spec['weights']}.yaml"), resolve=True)
@@ -198,6 +204,7 @@ def build_harness_check_command(harness_ids: Sequence[str], weights_name: str, s
 
 
 def _candidate_server_rel_stem(candidate: Mapping[str, Any]) -> str:
+    """昇格先の conf/server のファイル名（拡張子なし）を返す。探索定義に指定が無ければ候補 ID から作る。"""
     if candidate.get("server_file"):
         return str(candidate["server_file"])
     return candidate["id"].replace("-", "_")

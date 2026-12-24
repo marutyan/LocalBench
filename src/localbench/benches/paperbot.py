@@ -26,7 +26,10 @@ _DRIVER = Path(__file__).with_name("paperbot_driver.py")
 
 
 def _git(repo: Path, *args: str) -> bytes:
-    # 読むだけのリポジトリの index を書き換えないよう、任意のロックを取らない
+    """repo で git の読み取りコマンドを実行し、標準出力を返す。
+
+    読むだけのリポジトリの index を書き換えないよう、任意のロックを取らない。
+    """
     return subprocess.run(
         ["git", "--no-optional-locks", "-C", str(repo), *args], capture_output=True, check=True
     ).stdout
@@ -79,6 +82,7 @@ class PaperbotDryRunBench:
         self._repo = Path(bench_cfg["paperbot_dir"])
 
     def run(self, base_url: str) -> dict[str, Any]:
+        """指定した commit の paperbot を一時ディレクトリへ写して記事を生成させ、投稿できる割合を metrics の形で返す。"""
         commit = _git(self._repo, "rev-parse", str(self._cfg["ref"])).decode().strip()
         output = self._work_dir / "paperbot-eval.json"
         with tempfile.TemporaryDirectory(prefix="localbench-paperbot-") as tmp:

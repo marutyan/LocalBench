@@ -88,8 +88,10 @@ def weights_status(weights: WeightsFiles, models_root: Path, remote: RemoteStore
 
 
 def _place(destination: Path, write_partial: Callable[[Path], None], expected_sha256: str | None) -> None:
-    # 途中のファイルを .partial に書き、期待値があれば照合してから本来の名前へ変える。
-    # 不一致なら .partial を残して止める（原因を調べられるよう、消さない）
+    """途中のファイルを .partial に書き、期待値があれば照合してから本来の名前へ変える。
+
+    不一致なら .partial を残して止める（原因を調べられるよう、消さない）。
+    """
     partial = destination.with_name(destination.name + PARTIAL_SUFFIX)
     write_partial(partial)
     if expected_sha256 is not None:
@@ -103,7 +105,10 @@ def _place(destination: Path, write_partial: Callable[[Path], None], expected_sh
 
 
 def _expected_for(weights: WeightsFiles, index: int) -> str | None:
-    # weights の sha256 は先頭ファイルの値なので、2つ目以降の分割ファイルは照合しない
+    """index 番目のファイルの照合に使う sha256 を返す。
+
+    weights の sha256 は先頭ファイルの値なので、2つ目以降の分割ファイルは照合しない。
+    """
     return weights.sha256 if index == 0 else None
 
 

@@ -35,7 +35,10 @@ class Invocation:
 
 
 def _claude_code(ctx: RunContext) -> Invocation:
-    # 接続先は環境変数で渡す。設定の置き場（CLAUDE_CONFIG_DIR）は一時ホームの中にし、普段の ~/.claude を読ませない
+    """Claude Code の起動方法を作る。
+
+    接続先は環境変数で渡す。設定の置き場（CLAUDE_CONFIG_DIR）は一時ホームの中にし、普段の ~/.claude を読ませない。
+    """
     env = {
         "CLAUDE_CONFIG_DIR": str(ctx.run_home / ".claude"),
         "ANTHROPIC_BASE_URL": ctx.base_url,
@@ -63,7 +66,10 @@ def _claude_code(ctx: RunContext) -> Invocation:
 
 
 def _codex(ctx: RunContext) -> Invocation:
-    # 設定の置き場（CODEX_HOME）を一時ホームの中にし、普段の ~/.codex/config.toml を読ませない
+    """Codex CLI の起動方法を作る。
+
+    設定の置き場（CODEX_HOME）を一時ホームの中にし、普段の ~/.codex/config.toml を読ませない。
+    """
     codex_home = ctx.run_home / ".codex"
     codex_home.mkdir(parents=True, exist_ok=True)
     (codex_home / "config.toml").write_text(
@@ -98,7 +104,10 @@ def _codex(ctx: RunContext) -> Invocation:
 
 
 def _opencode(ctx: RunContext) -> Invocation:
-    # 1.19.6 は V1 形式の設定を XDG_CONFIG_HOME/opencode/opencode.json から読む（Web の資料は新しい V2 形式で合わない）
+    """opencode の起動方法を作る。
+
+    1.19.6 は V1 形式の設定を XDG_CONFIG_HOME/opencode/opencode.json から読む（Web の資料は新しい V2 形式で合わない）。
+    """
     config_dir = ctx.run_home / ".config/opencode"
     config_dir.mkdir(parents=True, exist_ok=True)
     config = {
@@ -137,7 +146,10 @@ def _opencode(ctx: RunContext) -> Invocation:
 
 
 def _pi(ctx: RunContext) -> Invocation:
-    # 接続先は <agent-dir>/models.json に書く。agent-dir は PI_CODING_AGENT_DIR で一時ホームの中へ向ける
+    """pi の起動方法を作る。
+
+    接続先は <agent-dir>/models.json に書く。agent-dir は PI_CODING_AGENT_DIR で一時ホームの中へ向ける。
+    """
     agent_dir = ctx.run_home / ".pi/agent"
     agent_dir.mkdir(parents=True, exist_ok=True)
     models = {
@@ -159,7 +171,10 @@ def _pi(ctx: RunContext) -> Invocation:
 
 
 def _deepseek_harness(ctx: RunContext) -> Invocation:
-    # headless プロファイルに、接続先と既定モデルを上書きするパッチを重ねる（プロファイル自体は書き換えない）
+    """DeepSeek Harness の起動方法を作る。
+
+    headless プロファイルに、接続先と既定モデルを上書きするパッチを重ねる（プロファイル自体は書き換えない）。
+    """
     patch = ctx.run_home / "dsh-local.yml"
     patch.write_text(
         "- id: llm-pi-ai\n"
@@ -188,7 +203,7 @@ def _deepseek_harness(ctx: RunContext) -> Invocation:
 
 
 def _mini_swe_agent(ctx: RunContext) -> Invocation:
-    # 既定の mini.yaml に、接続先と作業ディレクトリを決める設定を重ねる
+    """mini-SWE-agent の起動方法を作る。既定の mini.yaml に、接続先と作業ディレクトリを決める設定を重ねる。"""
     local = ctx.run_home / "mini-local.yaml"
     local.write_text(
         "model:\n"
@@ -216,7 +231,10 @@ def _mini_swe_agent(ctx: RunContext) -> Invocation:
 
 
 def _hermes_agent(ctx: RunContext) -> Invocation:
-    # 接続先は HERMES_HOME/config.yaml に書く。文脈が 64,000 未満のモデルは起動時に拒否される
+    """Hermes Agent の起動方法を作る。
+
+    接続先は HERMES_HOME/config.yaml に書く。文脈が 64,000 未満のモデルは起動時に拒否される。
+    """
     hermes_home = ctx.run_home / ".hermes"
     hermes_home.mkdir(parents=True, exist_ok=True)
     (hermes_home / "config.yaml").write_text(
@@ -260,6 +278,10 @@ sys.exit(asyncio.run(main(*sys.argv[1:6])))
 
 
 def _antigravity_sdk(ctx: RunContext) -> Invocation:
+    """Antigravity SDK の起動方法を作る。
+
+    1課題を解かせるスクリプトを一時ホームへ書き、導入先の venv の Python で動かす。
+    """
     script = ctx.run_home / "run_antigravity.py"
     script.write_text(_ANTIGRAVITY_SCRIPT)
     python = ctx.prefix / "bin/python"

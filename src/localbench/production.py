@@ -49,6 +49,7 @@ class ProductionPause:
         self.stopped: list[str] = []
 
     def _systemctl(self, *args: str) -> subprocess.CompletedProcess:
+        """ユーザーの systemd に対して systemctl を実行し、結果を返す。"""
         return self._run(["systemctl", "--user", *args], capture_output=True, text=True)
 
     def __enter__(self) -> ProductionPause:
@@ -63,6 +64,7 @@ class ProductionPause:
         return self
 
     def _stop_all(self) -> None:
+        """動いている対象サービスを順に止める。1つでも止められなければ例外を送出する。"""
         for service in self._services:
             if self._systemctl("is-active", "--quiet", service).returncode != 0:
                 continue
@@ -76,11 +78,13 @@ class ProductionPause:
             log.info("本番サービスを停止: %s", service)
 
     def _restart_logged(self) -> None:
+        """止めた分を戻し、戻せなかったサービスはログに残す。元の例外を隠さないため、例外は送出しない。"""
         failed = self._restart()
         if failed:
             log.error("本番サービスを再開できなかった: %s", ", ".join(failed))
 
     def _restart(self) -> list[str]:
+        """止めたサービスを逆順で起動し直し、起動できなかったサービスの名前を返す。"""
         failed = []
         # 再開の途中で割り込まれて一部が止まったまま残らないよう、シグナルを保留して最後まで流す
         with _signals_deferred():
