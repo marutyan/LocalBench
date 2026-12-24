@@ -1,0 +1,39 @@
+# コーディングエージェント向けの1並列・文脈80K設定（仮。第2段の測定で更新する）。
+# GPU1はPCIe 3.0 x4でつながり転送が遅いので、後半13層の専門家をGPU1に全部載せて転送を無くす。
+# 前半27層の専門家（約81GiB）はRAMの固定メモリに置き、GPU0（PCIe x16）が8GBのキャッシュを使って計算する。
+defaults:
+  - /engine@engine: llamacpp_20261219
+
+id: ds1214-iq2xxs-code-np1-place27
+name: DeepSeek-V4.1-Flash-1214 非検閲IQ2_XXS・コード向け1並列・文脈80K・27層RAM固定
+status: candidate
+for_weights:
+  - deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs
+cuda_visible_devices: "0,1"
+args:
+  n-gpu-layers: 999
+  flash-attn: "on"
+  cache-reuse: 256
+  jinja: true
+  alias: local
+  fit: "off"
+  threads: 12
+  batch-size: 2048
+  ubatch-size: 512
+  # dio と lazy-mode: 専門家は固定メモリへ読み、Engramの表（約79GiB）は必要な行だけSSDから読む
+  load-mode: dio
+  lazy-mode: "on"
+  parallel: 1
+  ctx-size: 81920
+  cache-type-k: q8_0
+  cache-type-v: q8_0
+  split-mode: layer
+  # 層0〜26をGPU0、27〜39と出力層をGPU1に置く。端数は境界の丸めを避けるため
+  tensor-split: "26.5,14.5"
+  n-cpu-moe: 27
+  # moe-cache-fit はGPU1の残りに合わせてキャッシュを小さくするので使わない
+  moe-cache-mib: 8192
+provenance:
+  decided_on: "2026-12-25"
+  report: null
+  summary: "仮の設定。実際の会話の入力8要求（文脈2千と1.6万、各1回）で、生成 35.9 tok/s・入力 306 tok/s（元の ds1214-iq2xxs-code-np1 は同じ入力で 12.6・115）。読み込み 77 秒、VRAM G0 14800 / G1 46348 MiB、ピークRSS 87859 MiB、計測中の空きRAMの最小 約36 GiB。文脈80Kまでの測定、くり返し、コードベンチは未実施。空きRAMが約95 GiB未満のときは起動しないこと。"
