@@ -1,6 +1,6 @@
 # Glimmer 1.5 INT4（通常版）を同じ推論サーバ設定で動かし、ハーネスだけを替えて、3種のコードベンチ（各20問）を測る計画。
 #
-# 推論サーバ設定を差し替える場所は、下の defaults.server の1行だけ（GPU1 単独の設定を使う）。
+# 推論サーバ設定を決める場所は、下の defaults.server の1行だけ（GPU1 単独の設定を使う）。
 #
 # 条件（2026-12-24 決定、12-25 に Web 用のツールを追記）
 # - effort は3つとも xhigh にそろえる。Claude Code の既定は high なので、conf/harbor/agents/claude_code.yaml で xhigh を明示した。
@@ -26,8 +26,8 @@ description: Glimmer 1.5 INT4 × ハーネス3つ（Codex、Claude Code、mini-S
 
 defaults:
   weights: muse_glimmer_1_5_30b_int4_q4k
-  # 仮の設定。最良の設定が決まったら、この1行だけを差し替える
-  server: muse_glimmer_1_5_30b/muse15_int4_b1_gpu1_kvq8_dflash
+  # GPU1 単独の設定のうち、実作業の会話を送り直した計測で最も速かったもの（2026-12-25 決定）
+  server: muse_glimmer_1_5_30b/muse15_int4_b1_gpu1_kvq8_dflash_prob
 
 items:
   - {kind: code, bench: code_terminal_bench, harness: codex}
