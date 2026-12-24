@@ -4,7 +4,7 @@
 mini-SWE-agent の試行記録から会話を取り出し、同じ入力セットを同じ順で送って設定を比べる。
 入力セットと生成結果は非公開リポジトリの内容を含むので、`outputs/` に置き commit しない。
 
-emma で実行する（本番サービスは止めない。使う GPU に他のプロセスがあれば測らない）:
+emma で実行する（本番サービスは止めない。ほかの計測が終わるのを待ち、使う GPU に他のプロセスがあれば測らない）:
   uv run python scripts/measure_real_speed.py extract --out outputs/speed-real/inputs.json
   uv run python scripts/measure_real_speed.py run --inputs outputs/speed-real/inputs.json \\
     --out outputs/speed-real --label glimmer-n3 --set spec-draft-n-max=3 \\
@@ -17,6 +17,7 @@ import argparse
 import json
 import logging
 import os
+import signal
 import statistics
 import time
 from pathlib import Path
@@ -27,7 +28,8 @@ import yaml
 from hydra import compose, initialize_config_dir
 from omegaconf import OmegaConf
 
-from localbench import hostinfo
+from localbench import hostinfo, lock
+from localbench.cli import _raise_on_signal
 from localbench.engines import build_server
 
 log = logging.getLogger(__name__)
@@ -238,13 +240,17 @@ def main() -> None:
         return
     requests = [r for r in json.loads(args.inputs.read_text()) if not args.targets or r["target"] in args.targets]
     cfg = _load_config(args.overrides, _parse_pairs(args.set))
+    # 途中で止められても finally を通し、起動したサーバを残さない
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, _raise_on_signal)
     for seed in range(args.first_seed, args.first_seed + args.repeats):
         # ラベルに小数点（p0.5 など）が入るので、with_suffix は使わず拡張子を足す
         result_path = args.out / f"{args.label}__seed{seed}.json"
         if result_path.exists():
             raise SystemExit(f"結果が既にある: {result_path}")
         params = {"seed": seed, **_parse_pairs(args.request)}
-        record = measure(cfg, requests, params, args.out / f"{args.label}__seed{seed}.log")
+        with lock.exclusive(cfg["host"]["lock_file"]):
+            record = measure(cfg, requests, params, args.out / f"{args.label}__seed{seed}.log")
         condition = {"label": args.label, "seed": seed, "server": cfg["server"], "weights_id": cfg["weights"]["id"]}
         result_path.write_text(json.dumps(condition | record, ensure_ascii=False, indent=1))
         print(args.label, f"seed={seed}", json.dumps(record["summary"], ensure_ascii=False), flush=True)
