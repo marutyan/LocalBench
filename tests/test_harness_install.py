@@ -28,6 +28,21 @@ def test_every_harness_pins_a_version_and_installs_under_its_own_prefix():
             assert "-g" not in command and "--global" not in command
 
 
+def test_harbor_agents_use_the_same_versions_as_harness_installs():
+    # 接続確認（conf/harness）とコードベンチ（conf/harbor/agents）で、別の版のハーネスを測らないようにする
+    installed = {
+        data["id"]: str(data["install"]["version"])
+        for data in (OmegaConf.load(p) for p in (CONF / "harness").glob("*.yaml"))
+    }
+    in_containers = {
+        data["id"]: str(data["kwargs"]["version"])
+        for data in (OmegaConf.load(p) for p in (CONF / "harbor" / "agents").glob("*.yaml"))
+    }
+    # Hermes Agent だけは Harbor が git tag で導入する。PyPI の 0.19.0 に当たる tag が v2026.7.20（agents の注記を参照）
+    assert (installed.pop("hermes-agent"), in_containers.pop("hermes-agent")) == ("0.19.0", "v2026.7.20")
+    assert in_containers == installed
+
+
 def test_npm_install_uses_prefix_and_exact_version():
     commands = inst.install_commands(ROOT, _harness("codex"), "uv")
     assert commands == [
