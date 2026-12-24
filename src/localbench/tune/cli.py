@@ -6,12 +6,12 @@ import argparse
 import logging
 from pathlib import Path
 
+from localbench import REPO_ROOT
 from localbench.tune import fetch, sweep
-
-_REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def main() -> None:
+    """localbench-tune の入口。fetch（重みの取得）と sweep（設定の探索）を振り分ける。"""
     logging.basicConfig(level=logging.INFO, format="[%(asctime)s][%(name)s][%(levelname)s] - %(message)s")
     parser = argparse.ArgumentParser(prog="localbench-tune", description="モデルの取得と推論サーバ設定の自動探索")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -34,13 +34,13 @@ def main() -> None:
     args = parser.parse_args()
     if args.command == "fetch":
         dest = fetch.fetch_weights(
-            _REPO_ROOT, args.weights, aux_specs=args.aux, host_name=args.host, verify_sha256=not args.no_verify
+            REPO_ROOT, args.weights, aux_specs=args.aux, host_name=args.host, verify_sha256=not args.no_verify
         )
         print(f"取得完了: {dest}")
     elif args.command == "sweep":
-        spec_path = args.spec if args.spec.is_absolute() else _REPO_ROOT / args.spec
+        spec_path = args.spec if args.spec.is_absolute() else REPO_ROOT / args.spec
         out_dir = sweep.run_sweep(
-            _REPO_ROOT,
+            REPO_ROOT,
             spec_path,
             host_name=args.host,
             promote=args.promote,

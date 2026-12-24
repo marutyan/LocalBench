@@ -16,6 +16,7 @@ PROMPT = (
     "Fix calc.py so that `python3 test_calc.py` prints OK. Do not modify test_calc.py."
 )
 
+# 課題の初期状態（足し算が引き算になっている）と、合否を決めるテスト
 _CALC = "def add(a, b):\n    return a - b\n"
 _TEST = 'from calc import add\n\nassert add(2, 3) == 5\nassert add(-1, 1) == 0\nprint("OK")\n'
 

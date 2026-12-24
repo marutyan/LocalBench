@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import hashlib
 import shutil
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from localbench.checksum import sha256_file
 from localbench.store.layout import WeightsFiles, local_dir, local_paths
 
 # sha256 の照合結果の表示。期待値が null なら照合を省いて「未確認」とする
@@ -18,7 +18,6 @@ SHA_UNVERIFIED = "未確認"
 SHA_ABSENT = "—"
 # 転送やコピーの途中のファイルに付ける接尾辞。照合が済んでから本来の名前へ変えるので、途中のファイルを計測に使わない
 PARTIAL_SUFFIX = ".partial"
-_HASH_CHUNK_BYTES = 8 * 1024 * 1024
 
 
 # 置き場の操作が前提を満たさず止めたことを表す。メッセージは利用者にそのまま見せる
@@ -58,15 +57,6 @@ class WeightsStatus:
     sha256: str
 
 
-def sha256_file(path: Path) -> str:
-    """ファイルの sha256 を16進の小文字で返す。重みは数十 GB あるので少しずつ読む。"""
-    digest = hashlib.sha256()
-    with path.open("rb") as f:
-        while chunk := f.read(_HASH_CHUNK_BYTES):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def check_first_file(weights: WeightsFiles, path: Path) -> str:
     """先頭ファイルを weights の sha256 と照合し、表示用の結果を返す。"""
     if not path.exists():
@@ -98,8 +88,10 @@ def weights_status(weights: WeightsFiles, models_root: Path, remote: RemoteStore
 
 
 def _place(destination: Path, write_partial: Callable[[Path], None], expected_sha256: str | None) -> None:
-    # 途中のファイルを .partial に書き、期待値があれば照合してから本来の名前へ変える。
-    # 不一致なら .partial を残して止める（原因を調べられるよう、消さない）
+    """途中のファイルを .partial に書き、期待値があれば照合してから本来の名前へ変える。
+
+    不一致なら .partial を残して止める（原因を調べられるよう、消さない）。
+    """
     partial = destination.with_name(destination.name + PARTIAL_SUFFIX)
     write_partial(partial)
     if expected_sha256 is not None:
@@ -113,7 +105,10 @@ def _place(destination: Path, write_partial: Callable[[Path], None], expected_sh
 
 
 def _expected_for(weights: WeightsFiles, index: int) -> str | None:
-    # weights の sha256 は先頭ファイルの値なので、2つ目以降の分割ファイルは照合しない
+    """index 番目のファイルの照合に使う sha256 を返す。
+
+    weights の sha256 は先頭ファイルの値なので、2つ目以降の分割ファイルは照合しない。
+    """
     return weights.sha256 if index == 0 else None
 
 

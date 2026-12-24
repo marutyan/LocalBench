@@ -25,7 +25,7 @@ class WeightsInfo:
 
 
 def _base_model_file(weights_yaml: dict[str, Any]) -> str:
-    # 重みの設定は defaults の "/base_model@base_model: <ファイル名>" で元モデルを指す
+    """重みの設定が defaults の "/base_model@base_model: <ファイル名>" で指す、元モデルのファイル名を返す。"""
     for entry in weights_yaml.get("defaults", []):
         if isinstance(entry, dict) and "/base_model@base_model" in entry:
             return entry["/base_model@base_model"]
@@ -81,7 +81,7 @@ class ServerInfo:
 
 
 def _engine_file(server_yaml: dict[str, Any]) -> str:
-    # 推論サーバ設定は defaults の "/engine@engine: <ファイル名>" でエンジンを指す
+    """推論サーバ設定が defaults の "/engine@engine: <ファイル名>" で指す、エンジンのファイル名を返す。"""
     for entry in server_yaml.get("defaults", []):
         if isinstance(entry, dict) and "/engine@engine" in entry:
             return entry["/engine@engine"]

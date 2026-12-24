@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import shutil
 import subprocess
@@ -11,16 +10,9 @@ from typing import Any
 
 from omegaconf import OmegaConf
 
+from localbench.checksum import sha256_file
+
 log = logging.getLogger(__name__)
-
-
-def sha256_file(path: Path, chunk_size: int = 8 * 1024 * 1024) -> str:
-    """ファイルの sha256 を 16 進文字列で返す。大きい GGUF でもメモリを圧迫しないよう分割読み込みする。"""
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        while chunk := handle.read(chunk_size):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def parse_aux_spec(spec: str) -> tuple[str, str]:

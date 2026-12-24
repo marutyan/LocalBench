@@ -25,10 +25,9 @@ from localbench.queue.runner import (
     format_dry_run,
     format_status_table,
     format_summary_table,
-    load_bench_records,
     run_queue,
 )
-from localbench.records import RunRecord, save_record
+from localbench.records import RunRecord, load_bench_records, save_record
 from localbench.report.catalog import load_servers
 
 REPO_ROOT = Path(__file__).resolve().parents[1]

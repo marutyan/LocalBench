@@ -16,10 +16,12 @@ from typing import Any
 
 from omegaconf import OmegaConf
 
+from localbench import REPO_ROOT
 from localbench.harness import install as inst
+from localbench.preflight import raise_on_signal
 
 # 設定ディレクトリの根。conf/host・conf/harness・conf/tool をここから読む
-_CONF = Path(__file__).resolve().parents[3] / "conf"
+_CONF = REPO_ROOT / "conf"
 
 
 def load_installables(conf_dir: Path = _CONF) -> list[dict[str, Any]]:
@@ -64,15 +66,17 @@ def _probe(bin_path: Path, env: dict[str, str]) -> str:
 
 
 def _run_check(ids: list[str], overrides: list[str], timeout_s: int) -> None:
-    # 計測と同じく、SIGTERM や ssh 切断でも本番サービスの再開とサーバの停止を通す
+    """各ハーネスの接続確認を行い、合否と所要時間を1行ずつ表示する。
+
+    計測と同じく、SIGTERM や ssh 切断でも本番サービスの再開とサーバの停止を通す。
+    """
     import logging
     import signal
 
-    from localbench.cli import _raise_on_signal
     from localbench.harness.check import check
 
     for sig in (signal.SIGTERM, signal.SIGHUP):
-        signal.signal(sig, _raise_on_signal)
+        signal.signal(sig, raise_on_signal)
     logging.basicConfig(level=logging.INFO, format="[%(asctime)s][%(name)s][%(levelname)s] - %(message)s")
     for record in check(ids, overrides, timeout_s):
         m = record.metrics
@@ -81,6 +85,7 @@ def _run_check(ids: list[str], overrides: list[str], timeout_s: int) -> None:
 
 
 def main() -> None:
+    """localbench-harness の入口。導入、版の確認、接続確認を行い、導入に失敗したハーネスがあれば異常終了する。"""
     parser = argparse.ArgumentParser(prog="localbench-harness", description=__doc__.splitlines()[0])
     parser.add_argument("--host", default="emma")
     sub = parser.add_subparsers(dest="command", required=True)

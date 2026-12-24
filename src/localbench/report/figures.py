@@ -20,6 +20,7 @@ _GRID = "#e6e6e6"
 _AXIS = "#bdbdbd"
 _FONT = "-apple-system, 'Hiragino Sans', 'Noto Sans CJK JP', 'Yu Gothic', 'Segoe UI', sans-serif"
 
+# 図の外側の余白と、題名・副題・描画領域の上端の縦位置（px）
 _PAD = 20
 _TITLE_Y = 30
 _SUBTITLE_Y = 52
@@ -51,7 +52,7 @@ def text_width(text: str, size: float) -> float:
 
 
 def _nice_step(span: float, n_ticks: int) -> float:
-    # 目盛りの間隔を、1・2・2.5・5 の10のべき乗倍のきりのよい値にする
+    """目盛りの間隔を、1・2・2.5・5 の10のべき乗倍のきりのよい値にする。"""
     raw_step = span / n_ticks
     magnitude = 10 ** math.floor(math.log10(raw_step))
     return next(m * magnitude for m in (1, 2, 2.5, 5, 10) if m * magnitude >= raw_step)
@@ -80,6 +81,7 @@ def nice_range(
 def _text(
     x: float, y: float, body: str, *, size: int = 13, fill: str = _TEXT, anchor: str = "start", bold: bool = False
 ) -> str:
+    """SVG の文字要素を作る。モデル名などの記号で SVG が壊れないよう、本文はエスケープする。"""
     weight = ' font-weight="600"' if bold else ""
     return (
         f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" fill="{fill}" text-anchor="{anchor}"{weight}>'
@@ -88,6 +90,7 @@ def _text(
 
 
 def _frame(width: float, height: float, title: str, subtitle: str, body: list[str]) -> str:
+    """題名と副題を付けた SVG 全体を組み立てる。棒グラフと散布図で共通の外枠になる。"""
     return "\n".join(
         [
             f'<svg xmlns="http://www.w3.org/2000/svg" width="{width:.0f}" height="{height:.0f}" '
@@ -104,7 +107,7 @@ def _frame(width: float, height: float, title: str, subtitle: str, body: list[st
 
 
 def _bar_path(x0: float, y: float, width: float, height: float, radius: float = 4) -> str:
-    # 棒の先（右端）だけを丸め、基準線の側は角のままにする
+    """横棒1本の図形を作る。棒の先（右端）だけを丸め、基準線の側は角のままにする。"""
     r = min(radius, width, height / 2)
     return (
         f'<path d="M{x0:.1f},{y:.1f} h{width - r:.1f} a{r},{r} 0 0 1 {r},{r} v{height - 2 * r:.1f} '
@@ -153,6 +156,7 @@ def bar_chart(
 
 
 def _overlaps(box: tuple[float, float, float, float], placed: Sequence[tuple[float, float, float, float]]) -> bool:
+    """矩形 (x, y, 幅, 高さ) が、置き済みの矩形のどれかと重なるかを返す。散布図のラベルの配置に使う。"""
     x, y, w, h = box
     return any(x < px + pw and px < x + w and y < py + ph and py < y + h for px, py, pw, ph in placed)
 
@@ -182,9 +186,11 @@ def scatter_chart(
     y_lo, y_hi, y_step = nice_range(min(ys), max(ys), floor=y_bounds[0], ceiling=y_bounds[1])
 
     def px(value: float) -> float:
+        """データの x の値を、図の中の横位置へ変換する。"""
         return left + plot_w * (value - x_lo) / (x_hi - x_lo)
 
     def py(value: float) -> float:
+        """データの y の値を、図の中の縦位置へ変換する。SVG は下向きが正なので上下を反転する。"""
         return _PLOT_TOP + plot_h * (1 - (value - y_lo) / (y_hi - y_lo))
 
     body = []

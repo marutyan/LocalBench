@@ -60,6 +60,7 @@ def plan_points(bench_cfg: Mapping[str, Any], server_args: Mapping[str, Any]) ->
 
 
 def _median(values: list[float]) -> float | None:
+    """繰り返し計測の代表値として中央値を返す。値が無ければ None。"""
     return round(statistics.median(values), 2) if values else None
 
 
@@ -71,6 +72,7 @@ class SpeedBench:
         self._timeout = float(bench_cfg["request_timeout_s"])
 
     def run(self, base_url: str) -> dict[str, Any]:
+        """予熱の後に全条件を順に測り、容量を超える条件は理由を付けて飛ばし、metrics の形で返す。"""
         client = httpx.Client(base_url=base_url, timeout=self._timeout)
         max_input = max(p.input_tokens for p in self._points)
         filler = self._filler_tokens(client, max_input)
@@ -85,6 +87,7 @@ class SpeedBench:
         return {"output_tokens": int(self._cfg["output_tokens"]), "points": results}
 
     def _filler_tokens(self, client: httpx.Client, n_tokens: int) -> list[int]:
+        """合成文を推論サーバの tokenizer で変換し、最長の入力に足りる n_tokens 個以上のトークン列を作る。"""
         tokens: list[int] = []
         text = " ".join(_FILLER_SENTENCES)
         chunk = client.post("/tokenize", json={"content": text}).raise_for_status().json()["tokens"]
@@ -93,12 +96,19 @@ class SpeedBench:
         return tokens
 
     def _prompt(self, client: httpx.Client, filler: list[int], tag: str, n: int) -> list[int]:
-        # 先頭にリクエストごとに異なる札を付け、同じプロンプトの使い回しを防ぐ
+        """ちょうど n トークンの入力を作る。
+
+        先頭にリクエストごとに異なる札（tag）を付け、同じプロンプトの使い回しを防ぐ。
+        """
         head = client.post("/tokenize", json={"content": f"Record {tag}. "}).raise_for_status()
         head_tokens = head.json()["tokens"]
         return (head_tokens + filler)[:n]
 
     def _measure(self, client: httpx.Client, filler: list[int], point: SpeedPoint) -> dict:
+        """1つの条件を repeats 回測り、各速度の中央値と全リクエストの値を返す。
+
+        同時実行のリクエストは Barrier で送信の時点をそろえる。
+        """
         samples = []
         for rep in range(int(self._cfg["repeats"])):
             prompts = [
@@ -133,6 +143,7 @@ class SpeedBench:
     def _request(
         self, client: httpx.Client, prompt: list[int], barrier: threading.Barrier | None = None
     ) -> dict[str, Any]:
+        """1回の生成をストリーミングで行い、サーバが返す速度と、最初のトークンまでの時間を返す。"""
         body = {
             "prompt": prompt,
             "n_predict": int(self._cfg["output_tokens"]),

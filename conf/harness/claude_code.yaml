@@ -11,7 +11,6 @@ install:
   package: "@anthropic-ai/claude-code"
   version: 2.1.353
   bin: claude
-# 対話画面なしで1課題を実行するコマンド。確かめてから書く
 # 対話画面なしで1課題を実行する方法は src/localbench/harness/adapters.py に実装してある
 headless_command: adapters
 # not_installed: emma に未導入 / installed: 導入済み / connected: ローカル接続を確認済み / measured: 計測済み

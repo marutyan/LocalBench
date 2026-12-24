@@ -11,7 +11,9 @@ from localbench.codebench.tool_errors import UNSUPPORTED_RULE
 from localbench.records import RunRecord
 from localbench.report.catalog import HarnessInfo, ServerInfo, WeightsInfo
 
+# 測っていない値のセルに出す記号
 _NA = "—"
+# 重みの置き場の表示名
 _LOCATION_LABEL = {"local": "ローカル", "gdrive": "GDrive"}
 # 推論サーバ設定の状態の表示名
 _STATUS_LABEL = {
@@ -61,6 +63,7 @@ def group_by_config(records: Sequence[RunRecord]) -> list[ConfigRow]:
 
 
 def _fmt(value: Any, digits: int = 1) -> str:
+    """表のセルの文字列にする。小数は桁をそろえ、値が無ければ「—」にする。"""
     if value is None:
         return _NA
     if isinstance(value, float):
@@ -69,13 +72,16 @@ def _fmt(value: Any, digits: int = 1) -> str:
 
 
 def _score(row: ConfigRow, bench: str, key: str = "score") -> float | None:
-    # key は metrics の中の採点の値の名前。paperapp は推論サーバの差が出る llm_score を使う（conf/report.yaml）
+    """構成のベンチの採点を返す。未計測なら None。
+
+    key は metrics の中の採点の値の名前。paperapp は推論サーバの差が出る llm_score を使う（conf/report.yaml）。
+    """
     record = row.latest.get(bench)
     return record.metrics.get(key) if record else None
 
 
 def _harness_pass_rates(row: ConfigRow, harness_id: str, code_bench_ids: Sequence[str]) -> list[float | None]:
-    # 合格率は 0〜1。そのハーネスで未計測のベンチは None
+    """1つのハーネスの合格率（0〜1）をベンチの順に返す。未計測のベンチは None。"""
     records = [row.code.get((harness_id, b)) for b in code_bench_ids]
     return [r.metrics.get("pass_rate") if r else None for r in records]
 
@@ -120,6 +126,7 @@ class ScoreContext:
 
     @classmethod
     def from_report_cfg(cls, report_cfg: Mapping[str, Any]) -> ScoreContext:
+        """conf/report.yaml の内容から、採点に使う項目だけを取り出して作る。"""
         return cls(
             code_bench_ids=tuple(b["id"] for b in report_cfg.get("code_benches", [])),
             score_keys=dict(report_cfg.get("score_keys") or {}),
@@ -128,6 +135,7 @@ class ScoreContext:
 
 
 def _column_score(row: ConfigRow, column: str, ctx: ScoreContext) -> float | None:
+    """主表の1列の点数を返す。code は基準のハーネスの合格率、それ以外はベンチの採点を使う。"""
     if column == "code":
         if ctx.reference_harness is None:
             return None
@@ -156,6 +164,7 @@ def speed_point(row: ConfigRow, input_tokens: int, concurrency: int) -> dict[str
 
 
 def _model_cell(info: WeightsInfo | None, base: Mapping[str, Any] | None, weights_id: str) -> str:
+    """モデル名のセルを作る。配布元へのリンクとタグを付け、配布元が分からない重みはそう書く。"""
     if info is None or base is None:
         return weights_id
     repo = info.hf_repo or base["hf_repo"]
@@ -167,13 +176,14 @@ def _model_cell(info: WeightsInfo | None, base: Mapping[str, Any] | None, weight
 
 
 def _server_cell(server: ServerInfo | None, server_id: str) -> str:
-    # README からその設定ファイルへ飛べるようにリンクにする
+    """推論サーバ設定のセルを作る。README からその設定ファイルへ飛べるようにリンクにする。"""
     if server is None:
         return f"`{server_id}`"
     return f"[{server.name}]({server.rel_path})（{_STATUS_LABEL.get(server.status, server.status)}）"
 
 
 def _best_cell(best: tuple[float, str, int] | None, n_harnesses: int) -> str:
+    """最良のハーネスの値のセルを作る。選択の偏りが分かるよう、全ベンチがそろったハーネスの数も書く。"""
     if best is None:
         return _NA
     score, harness_id, n_complete = best
@@ -319,7 +329,7 @@ def config_details(rows: Sequence[ConfigRow]) -> str:
 
 
 def _args_summary(args: Mapping[str, Any]) -> str:
-    # 長いパスはファイル名だけにして、表の幅を抑える
+    """起動オプションを1行にまとめる。長いパスはファイル名だけにして、表の幅を抑える。"""
     parts = []
     for key, value in args.items():
         if value is None or value is False:
@@ -333,6 +343,7 @@ def _args_summary(args: Mapping[str, Any]) -> str:
 
 
 def _report_link(report: str | None) -> str:
+    """報告書のセルを作る。URL ならリンクにし、それ以外は書かれたまま出す。"""
     if not report:
         return _NA
     return f"[報告書]({report})" if report.startswith("http") else report
@@ -358,6 +369,7 @@ def servers_table(servers: Sequence[ServerInfo], weights: Mapping[str, WeightsIn
 
 
 def _pass_cell(record: RunRecord | None) -> str:
+    """合格率と「合格数/問題数」のセルを作る。未計測なら「—」。"""
     if record is None:
         return _NA
     m = record.metrics
@@ -365,6 +377,7 @@ def _pass_cell(record: RunRecord | None) -> str:
 
 
 def _mean_metric(records: Sequence[RunRecord], key: str) -> float | None:
+    """記録ごとの値の単純平均を返す。値の無い記録は除き、1つも無ければ None。"""
     values = [r.metrics[key] for r in records if r.metrics.get(key) is not None]
     return sum(values) / len(values) if values else None
 
@@ -482,6 +495,7 @@ def split_code_rows(
     bench_ids = {b["id"] for b in report_cfg.get("code_benches", [])}
 
     def passed_total(row: ConfigRow) -> int:
+        """その構成の、全ハーネスと全ベンチで合格した課題の合計。"""
         return sum(int(r.metrics["passed"]) for (_, b), r in row.code.items() if b in bench_ids)
 
     measured = [row for row in rows if any(b in bench_ids for _, b in row.code)]
@@ -490,7 +504,10 @@ def split_code_rows(
 
 
 def _format_vram(row: ConfigRow) -> str:
-    # 速度計測の読み込み直後VRAMを優先し、無ければ同一構成の別記録を使う
+    """モデル読み込み直後の GPU ごとの VRAM を文字列にする。
+
+    速度計測の値を優先し、無ければ同一構成の別記録を使う。
+    """
     record = row.latest.get("speed") or next(iter([*row.latest.values(), *row.code.values()]), None)
     if record is None:
         return _NA
@@ -597,10 +614,12 @@ def latest_manim_entries(
 
 
 def _minutes(seconds: float | None) -> str:
+    """秒を分にして小数1桁で書く。値が無ければ「—」。"""
     return _NA if seconds is None else f"{seconds / 60:.1f}"
 
 
 def _mmss(seconds: float | None) -> str:
+    """秒を「分:秒」で書く。動画の長さの列に使う。"""
     if seconds is None:
         return _NA
     whole = round(float(seconds))
@@ -608,10 +627,12 @@ def _mmss(seconds: float | None) -> str:
 
 
 def _count(value: int | None) -> str:
+    """件数やトークン数を3桁区切りで書く。値が無ければ「—」。"""
     return _NA if value is None else f"{value:,}"
 
 
 def _qa_cell(qa: Mapping[str, Any] | None) -> str:
+    """動画の品質確認の合否を書く。不合格なら落ちた検査の名前を並べる。"""
     if not qa:
         return _NA
     if qa.get("passed"):

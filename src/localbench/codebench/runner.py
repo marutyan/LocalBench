@@ -23,8 +23,7 @@ from typing import Any
 
 from omegaconf import OmegaConf
 
-from localbench import cli as bench_cli
-from localbench import hostinfo, lock
+from localbench import REPO_ROOT, hostinfo, lock, preflight
 from localbench.engines import build_server
 from localbench.engines.base import InferenceServer
 from localbench.harness import check as harness_check
@@ -33,10 +32,9 @@ from localbench.production import ProductionPause
 
 log = logging.getLogger(__name__)
 
-# リポジトリの根と設定・ソースの置き場所（Harbor へ渡す Compose ファイルと PYTHONPATH に使う）
-_REPO_ROOT = Path(__file__).resolve().parents[3]
-_CONF_DIR = _REPO_ROOT / "conf"
-_SRC_DIR = _REPO_ROOT / "src"
+# 設定とソースの置き場所（Harbor へ渡す Compose ファイルと PYTHONPATH に使う）
+_CONF_DIR = REPO_ROOT / "conf"
+_SRC_DIR = REPO_ROOT / "src"
 
 # 課題コンテナから host.docker.internal でホストの llama-server へ届くようにする Compose 上書き
 HOSTGW_COMPOSE_PATH = _CONF_DIR / "harbor" / "hostgw.yaml"
@@ -431,7 +429,7 @@ def build_run_environment(
     bench = cfg.bench
     return {
         "engine_commit": commit_reader(str(cfg.server.engine.source_dir)),
-        "localbench_commit": commit_reader(_REPO_ROOT),
+        "localbench_commit": commit_reader(REPO_ROOT),
         "harbor_version": harbor_version,
         "dataset_ref": str(bench.get("harbor_dataset") or bench.get("harbor_path")),
         "trial": limit is not None,
@@ -440,30 +438,41 @@ def build_run_environment(
     }
 
 
-def run_codebench(
+# コードベンチ1回分の実行計画。dry-run と実実行が、同じ設定・コマンド・ジョブ名を使うためにまとめて渡す
+@dataclass(frozen=True)
+class CodebenchPlan:
+    # Hydra で合成した設定の全体と、そのうちベンチ設定を dict にしたもの
+    cfg: Any
+    bench: dict[str, Any]
+    # 待ち受け先をコードベンチ用に差し替えた推論サーバ設定
+    server_cfg: dict[str, Any]
+    harbor_bin: Path
+    harbor_version: str
+    harbor_home: Path
+    harbor_env: dict[str, str]
+    jobs_dir: Path
+    run_id: str
+    started_at: datetime
+    # ハーネスごとのジョブ。この順に実行する
+    jobs: list[HarborJobPlan]
+
+
+def build_codebench_plan(
     harness_ids: Sequence[str],
     overrides: Sequence[str],
     *,
-    limit: int | None = None,
-    dry_run: bool = False,
-    resume_run_id: str | None = None,
-    on_job_complete: ResultImporter = noop_importer,
-    run_cmd: CommandRunner = subprocess.run,
-    server_factory: Callable[[Mapping[str, Any], str, Path], InferenceServer] = build_server,
-    pause_factory: Callable[[Sequence[str]], contextlib.AbstractContextManager[Any]] = ProductionPause,
-    gpu_check: Callable[[str], None] = bench_cli._check_gpus_free,
-    commit_reader: Callable[[str | Path], str | None] = hostinfo.git_commit,
-    now: datetime | None = None,
-    run_id: str | None = None,
-    conf_dir: Path = _CONF_DIR,
-) -> tuple[list[str], list[HarborJobOutcome]]:
-    """設定を合成してコードベンチの実行計画を作り、dry-run でなければ順に実行して取り込み関数を呼ぶ。
+    limit: int | None,
+    resume_run_id: str | None,
+    run_id: str | None,
+    now: datetime | None,
+    conf_dir: Path,
+) -> CodebenchPlan:
+    """設定を合成し、ハーネスごとの Harbor のコマンドまで決めた実行計画を作る。サーバの起動やファイルの作成はしない。
 
-    ジョブ名には実行ごとに一意な ID を入れ、同名のジョブディレクトリがあれば resume_run_id で
-    明示的に再開を指定しない限り失敗させる（Harbor は既存ジョブの完了済み試行を再利用するため）。
+    同名のジョブディレクトリが既にあれば、resume_run_id で再開を指定しない限り失敗させる。
     """
     cfg = harness_check.load_config(list(overrides))
-    bench_cli._check_server_fits_weights(cfg)
+    preflight.check_server_fits_weights(cfg)
 
     server_dict = OmegaConf.to_container(cfg.server, resolve=True)
     bench_dict = OmegaConf.to_container(cfg.bench, resolve=True)
@@ -481,11 +490,10 @@ def run_codebench(
 
     harbor_home = Path(cfg.host.harbor_home).expanduser()
     jobs_dir = Path(cfg.host.harbor_jobs_dir).expanduser()
-    docker_config = Path(cfg.host.docker_config).expanduser()
     env = build_harbor_env(
         harbor_home=harbor_home,
         harbor_bin_dir=harbor_layout.prefix / "bin",
-        docker_config=docker_config,
+        docker_config=Path(cfg.host.docker_config).expanduser(),
         pythonpath_src=_SRC_DIR,
     )
 
@@ -531,48 +539,97 @@ def run_codebench(
             )
         )
 
+    return CodebenchPlan(
+        cfg=cfg,
+        bench=bench_dict,
+        server_cfg=code_server_cfg,
+        harbor_bin=harbor_bin,
+        harbor_version=str(harbor_tool["install"]["version"]),
+        harbor_home=harbor_home,
+        harbor_env=env,
+        jobs_dir=jobs_dir,
+        run_id=resolved_run_id,
+        started_at=started_at,
+        jobs=plans,
+    )
+
+
+def run_codebench(
+    harness_ids: Sequence[str],
+    overrides: Sequence[str],
+    *,
+    limit: int | None = None,
+    dry_run: bool = False,
+    resume_run_id: str | None = None,
+    on_job_complete: ResultImporter = noop_importer,
+    run_cmd: CommandRunner = subprocess.run,
+    server_factory: Callable[[Mapping[str, Any], str, Path], InferenceServer] = build_server,
+    pause_factory: Callable[[Sequence[str]], contextlib.AbstractContextManager[Any]] = ProductionPause,
+    gpu_check: Callable[[str], None] = preflight.check_gpus_free,
+    commit_reader: Callable[[str | Path], str | None] = hostinfo.git_commit,
+    now: datetime | None = None,
+    run_id: str | None = None,
+    conf_dir: Path = _CONF_DIR,
+) -> tuple[list[str], list[HarborJobOutcome]]:
+    """設定を合成してコードベンチの実行計画を作り、dry-run でなければ順に実行して取り込み関数を呼ぶ。
+
+    ジョブ名には実行ごとに一意な ID を入れ、同名のジョブディレクトリがあれば resume_run_id で
+    明示的に再開を指定しない限り失敗させる（Harbor は既存ジョブの完了済み試行を再利用するため）。
+    """
+    plan = build_codebench_plan(
+        harness_ids,
+        overrides,
+        limit=limit,
+        resume_run_id=resume_run_id,
+        run_id=run_id,
+        now=now,
+        conf_dir=conf_dir,
+    )
+    cfg, bench_cfg = plan.cfg, plan.bench
+
     server = server_factory(
-        code_server_cfg, str(cfg.weights.path), jobs_dir / "_logs" / f"{resolved_run_id}-llama-server.log"
+        plan.server_cfg, str(cfg.weights.path), plan.jobs_dir / "_logs" / f"{plan.run_id}-llama-server.log"
     )
     server_command = server.command()
 
     if dry_run:
-        return server_command, [HarborJobOutcome(plan=plan, returncode=None) for plan in plans]
+        return server_command, [HarborJobOutcome(plan=job, returncode=None) for job in plan.jobs]
 
     # 実実行では、本番サービスを止める前に重み・Harbor 本体・自前課題ディレクトリ・課題名を確かめる
-    bench_cli._require_weights_files(cfg.weights)
-    if not harbor_bin.exists():
+    preflight.require_weights_files(cfg.weights)
+    if not plan.harbor_bin.exists():
         raise SystemExit(
-            f"Harbor が導入されていない: {harbor_bin}\n先に `uv run localbench-harness install harbor` を実行する。"
+            f"Harbor が導入されていない: {plan.harbor_bin}\n"
+            "先に `uv run localbench-harness install harbor` を実行する。"
         )
-    if bench_dict.get("harbor_path"):
-        own_tasks_dir = Path(str(bench_dict["harbor_path"])).expanduser()
+    if bench_cfg.get("harbor_path"):
+        own_tasks_dir = Path(str(bench_cfg["harbor_path"])).expanduser()
         if not own_tasks_dir.is_dir():
             raise SystemExit(f"自前課題のディレクトリが無い: {own_tasks_dir}")
 
-    harbor_home.mkdir(parents=True, exist_ok=True)
-    jobs_dir.mkdir(parents=True, exist_ok=True)
+    plan.harbor_home.mkdir(parents=True, exist_ok=True)
+    plan.jobs_dir.mkdir(parents=True, exist_ok=True)
     datasets_root = Path(cfg.host.harbor_datasets_dir).expanduser()
     datasets_root.mkdir(parents=True, exist_ok=True)
     verify_bench_task_ids(
-        bench_dict,
+        bench_cfg,
         datasets_root=datasets_root,
-        harbor_bin=harbor_bin,
-        env=env,
+        harbor_bin=plan.harbor_bin,
+        env=plan.harbor_env,
         run_cmd=run_cmd,
-        run_id=resolved_run_id,
+        run_id=plan.run_id,
     )
 
     production_paused = bool(cfg.pause_production)
     resolved_config = OmegaConf.to_container(cfg, resolve=True)
     environment = build_run_environment(
         cfg,
-        harbor_version=str(harbor_tool["install"]["version"]),
+        harbor_version=plan.harbor_version,
         limit=limit,
-        started_at=started_at,
+        started_at=plan.started_at,
         commit_reader=commit_reader,
     )
-    raw_task_ids = bench_dict.get("task_ids")
+    raw_task_ids = bench_cfg.get("task_ids")
     expected_task_ids = tuple(str(tid) for tid in raw_task_ids) if raw_task_ids else None
 
     pause = pause_factory(cfg.host.production_services) if production_paused else contextlib.nullcontext()
@@ -581,27 +638,27 @@ def run_codebench(
         gpu_check(str(cfg.server.cuda_visible_devices))
         try:
             server.start()
-            for plan in plans:
-                log.info("コードベンチ実行: harness=%s job=%s", plan.harness_id, plan.job_name)
-                result = run_cmd(plan.command, env=plan.env, stdin=subprocess.DEVNULL)
+            for job in plan.jobs:
+                log.info("コードベンチ実行: harness=%s job=%s", job.harness_id, job.job_name)
+                result = run_cmd(job.command, env=job.env, stdin=subprocess.DEVNULL)
                 error = None if result.returncode == 0 else f"harbor run が終了コード {result.returncode} で終了した"
                 if error:
-                    log.error("コードベンチ失敗: %s (%s)", plan.job_name, error)
+                    log.error("コードベンチ失敗: %s (%s)", job.job_name, error)
                 context = HarborJobContext(
-                    job_dir=plan.job_dir,
-                    job_name=plan.job_name,
+                    job_dir=job.job_dir,
+                    job_name=job.job_name,
                     weights_id=str(cfg.weights.id),
                     base_model_id=str(cfg.weights.base_model.id),
                     engine_id=str(cfg.server.engine.id),
                     server_id=str(cfg.server.id),
                     bench_id=str(cfg.bench.id),
-                    harness_id=plan.harness_id,
+                    harness_id=job.harness_id,
                     host_id=str(cfg.host.id),
                     production_paused=production_paused,
                     harbor_returncode=result.returncode,
                     limit=limit,
                     expected_task_ids=expected_task_ids,
-                    expected_n_tasks=bench_dict.get("n_tasks"),
+                    expected_n_tasks=bench_cfg.get("n_tasks"),
                     config=resolved_config,
                     environment=dict(environment),
                 )
@@ -609,10 +666,10 @@ def run_codebench(
                 try:
                     record_status = on_job_complete(context)
                 except Exception as exc:
-                    log.exception("ジョブ結果の取り込みに失敗した: %s", plan.job_name)
+                    log.exception("ジョブ結果の取り込みに失敗した: %s", job.job_name)
                     error = error or f"結果の取り込みに失敗した: {exc}"
                 outcomes.append(
-                    HarborJobOutcome(plan=plan, returncode=result.returncode, error=error, record_status=record_status)
+                    HarborJobOutcome(plan=job, returncode=result.returncode, error=error, record_status=record_status)
                 )
         finally:
             server.stop()

@@ -38,7 +38,10 @@ def parse_failed_cues(stdout: str) -> tuple[int, int] | None:
 
 
 def _scenes(cues_doc: Mapping[str, Any]) -> list[Mapping[str, Any]]:
-    # 形の崩れた台本でも検査を止めないよう、辞書の場面だけを取り出す（形の判定は script_shape_error が行う）
+    """台本から場面の一覧を取り出す。
+
+    形の崩れた台本でも検査を止めないよう、辞書の場面だけを残す（形の判定は script_shape_error が行う）。
+    """
     scenes = cues_doc.get("scenes") if isinstance(cues_doc, Mapping) else None
     return [scene for scene in scenes if isinstance(scene, Mapping)] if isinstance(scenes, list) else []
 
@@ -68,7 +71,7 @@ def count_cues(cues_doc: Mapping[str, Any]) -> int:
 
 
 def _class_scene_ids(tree: ast.AST) -> list[tuple[str, str]]:
-    # `scene_id = "s01"` を本体に持つクラスの (クラス名, scene_id) を集める（render_scenes.py と同じ読み方）
+    """`scene_id = "s01"` を本体に持つクラスの (クラス名, scene_id) を集める（render_scenes.py と同じ読み方）。"""
     found = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.ClassDef):

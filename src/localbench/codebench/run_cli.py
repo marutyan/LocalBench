@@ -13,14 +13,12 @@ import logging
 import shlex
 import signal
 from collections.abc import Sequence
-from pathlib import Path
 from typing import Any
 
-from localbench.cli import _raise_on_signal
+from localbench import REPO_ROOT
 from localbench.codebench.harbor_results import STATUS_INCOMPLETE, import_harbor_job, load_harbor_job_config
 from localbench.codebench.runner import HarborJobContext, HarborJobOutcome, run_codebench
-
-_REPO_ROOT = Path(__file__).resolve().parents[3]
+from localbench.preflight import raise_on_signal
 
 
 def format_dry_run(server_command: Sequence[str], outcomes: Sequence[HarborJobOutcome]) -> str:
@@ -83,7 +81,7 @@ def import_job_into_results(context: HarborJobContext) -> str:
         config["harbor_config"] = harbor_config
     record, path = import_harbor_job(
         context.job_dir,
-        _REPO_ROOT / "results",
+        REPO_ROOT / "results",
         weights_id=context.weights_id,
         server_id=context.server_id,
         engine_id=context.engine_id,
@@ -112,7 +110,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
     # 計測と同じく、SIGTERM や ssh 切断（SIGHUP）でも finally を通して本番サービスを戻す
     for sig in (signal.SIGTERM, signal.SIGHUP):
-        signal.signal(sig, _raise_on_signal)
+        signal.signal(sig, raise_on_signal)
     logging.basicConfig(level=logging.INFO, format="[%(asctime)s][%(name)s][%(levelname)s] - %(message)s")
 
     try:

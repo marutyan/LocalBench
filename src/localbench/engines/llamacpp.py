@@ -69,6 +69,7 @@ class LlamaCppServer:
         self.base_url = f"http://{self._engine['host']}:{self._port}"
 
     def command(self) -> list[str]:
+        """この設定で起動する llama-server のコマンドを返す。dry-run の表示にも使う。"""
         return build_command(
             self._engine["binary"],
             self._model_path,
@@ -78,6 +79,7 @@ class LlamaCppServer:
         )
 
     def start(self) -> None:
+        """llama-server を起動して受け付けられるまで待ち、読み込み時間と読み込み直後の VRAM を控える。"""
         env = {
             **os.environ,
             **{k: str(v) for k, v in self._engine.get("env", {}).items()},
@@ -97,6 +99,7 @@ class LlamaCppServer:
         self._stats["gpu_memory_used_mib_after_load"] = hostinfo.gpu_memory_used_mib()
 
     def _wait_until_ready(self, started: float, timeout_s: float) -> None:
+        """/health が 200 を返すまで待つ。起動中に終了した場合と時間切れは、ログの場所を示して例外にする。"""
         while time.monotonic() - started < timeout_s:
             assert self._process is not None
             if self._process.poll() is not None:
@@ -113,10 +116,14 @@ class LlamaCppServer:
         raise TimeoutError(f"llama-server が {timeout_s} 秒以内に起動しなかった。ログ: {self._log_path}")
 
     def _log_tail(self, lines: int = 20) -> str:
+        """起動に失敗した原因を例外に載せるため、ログの末尾を返す。"""
         return "\n".join(self._log_path.read_text(errors="replace").splitlines()[-lines:])
 
     def _peak_rss_mib(self) -> int | None:
-        # Linux の VmHWM はプロセス開始からの最大常駐メモリ。CPU側へ逃がした重みの量の目安になる
+        """これまでの最大常駐メモリ（MiB）を返す。読めない環境では None。
+
+        Linux の VmHWM はプロセス開始からの最大値で、CPU 側へ逃がした重みの量の目安になる。
+        """
         assert self._process is not None
         status = Path(f"/proc/{self._process.pid}/status")
         if not status.exists():
@@ -127,6 +134,7 @@ class LlamaCppServer:
         return None
 
     def stop(self) -> None:
+        """ピーク RSS を控えてから止める。60秒で終わらなければ強制終了する。"""
         if self._process is None or self._process.poll() is not None:
             return
         self._stats["peak_rss_mib"] = self._peak_rss_mib()
@@ -138,4 +146,5 @@ class LlamaCppServer:
             self._process.wait()
 
     def stats(self) -> dict[str, Any]:
+        """起動コマンド、読み込み時間、VRAM、ピーク RSS のうち、これまでに控えた値の写しを返す。"""
         return dict(self._stats)
