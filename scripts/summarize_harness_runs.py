@@ -31,6 +31,7 @@ from localbench.codebench.harbor_results import TrialSummary, parse_trial_result
 from localbench.codebench.harness_log import (
     END_CONTEXT,
     END_CUT,
+    END_DOWN,
     END_EMPTY,
     END_ERROR,
     END_LENGTH,
@@ -383,15 +384,17 @@ class Run:
             return _UNKNOWN
         return TRIED if TRIED in kinds else NONE
 
-    def outcome(self, task_name: str) -> bool | None:
+    def outcome(self, task_name: str, *, keep_down: bool = False) -> bool | None:
         """課題の合否。採点が無いか、推論サーバの故障で止まった課題は、どちらとも言えないので None。
+
+        keep_down を付けると、故障で止まった課題も採点どおりに決める。
 
         サーバーのエラーを1回でも受けると、OpenCode は立て直しても終了コード1で終わり、Pi は止まっても0で終わる。
         共通の判定（harbor_results）は例外があれば不合格とするので、この2つでは終了コードの例外を見ずに採点で決める。
         """
         trial = self.trials[task_name]
         log = self.harness_logs.get(task_name)
-        if log and log.end == END_ERROR:
+        if log and log.end == END_DOWN and not keep_down:
             return None
         if log and trial.reward is not None and not trial.is_timeout and trial.exception_type in _EXIT_CODE_ERRORS:
             return trial.reward >= 1
@@ -494,14 +497,14 @@ def ends_table(runs: list[Run]) -> str:
 
     終わり方は合否と関係なく、最後の応答だけで分ける。
     """
-    ends = (END_NORMAL, END_EMPTY, END_LENGTH, END_CONTEXT, END_ERROR, END_CUT)
+    ends = (END_NORMAL, END_EMPTY, END_LENGTH, END_CONTEXT, END_DOWN, END_ERROR, END_CUT)
     rows, errors = [], []
     for name, r in zip(_column_names(runs), runs, strict=True):
         count = Counter(log.end for log in r.harness_logs.values())
         errors += [
             f"- {name} {task.rsplit('/', 1)[-1]} [{log.end}] {' '.join(log.error.split())[:200]}"
             for task, log in r.harness_logs.items()
-            if log.end in (END_CONTEXT, END_ERROR)
+            if log.end in (END_CONTEXT, END_DOWN, END_ERROR)
         ]
         calls = (
             sum(log.malformed for log in r.harness_logs.values()),
@@ -518,7 +521,8 @@ def ends_table(runs: list[Run]) -> str:
         "空の応答",
         "出力上限で停止",
         "文脈長の超過で停止",
-        "サーバーのエラーで停止",
+        "推論サーバの故障で停止",
+        "その他のエラーで停止",
         "途中で打ち切り（時間切れなど）",
         "記録なし",
     ]
@@ -638,19 +642,30 @@ def mcnemar_p(only_first: int, only_second: int) -> float:
 def paired_test_table(runs: Sequence[Run]) -> str:
     """完了した実行を、ハーネスの組ごとに同じ課題で比べた表。ベンチごとと、全ベンチの合算を出す。"""
     results: dict[str, dict[tuple[str, str], bool | None]] = {}
+    # 推論サーバの故障で止まった課題と、それも採点どおりに数えた合否
+    down: dict[tuple[str, str], list[str]] = {}
+    graded: dict[str, dict[tuple[str, str], bool | None]] = {}
     for r in runs:
         trials = results.setdefault(r.harness, {})
         for name in r.trials:
             if (r.bench, name) in trials:
                 return "同じハーネスとベンチの完了した実行が複数あるので、検定しない。--match で1つに絞る。"
             trials[(r.bench, name)] = r.outcome(name)
+            graded.setdefault(r.harness, {})[(r.bench, name)] = r.outcome(name, keep_down=True)
+            if (log := r.harness_logs.get(name)) and log.end == END_DOWN:
+                down.setdefault((r.bench, name), []).append(r.harness)
     # ハーネスごとの、上流から中身を取得した課題
     fetched: dict[str, set[tuple[str, str]]] = {h: set() for h in results}
     for r in runs:
         fetched[r.harness] |= {(r.bench, name) for name in r.trials if r.fetched(name) in (DIFF, FILE)}
 
     def row(
-        label: str, first: str, second: str, benches: set[str], leave_out: Set[tuple[str, str]] = frozenset()
+        label: str,
+        first: str,
+        second: str,
+        benches: set[str],
+        leave_out: Set[tuple[str, str]] = frozenset(),
+        results: dict[str, dict[tuple[str, str], bool | None]] = results,
     ) -> list[str]:
         """1組の比較。合否を言えない課題は両方から外す。leave_out の課題は無かったものとする。"""
         a, b = (
@@ -675,14 +690,11 @@ def paired_test_table(runs: Sequence[Run]) -> str:
             rows.append(row(f"合算（{len(both)}ベンチ）", first, second, set(both)))
         if either := {key for key in fetched[first] | fetched[second] if key[0] in both}:
             rows.append(row("上流から取得した課題を両方から除く", first, second, set(both), either))
+        if any(key[0] in both and {first, second} & set(harnesses) for key, harnesses in down.items()):
+            rows.append(row("故障で外した課題も採点どおりに数える", first, second, set(both), results=graded))
     header = ["ベンチ", "組", "比べた課題", "外した課題（採点なし）", "合格数", "前だけ合格", "後だけ合格", "p 値"]
-    down = [
-        f"{r.harness}: {name.rsplit('/', 1)[-1]}"
-        for r in runs
-        for name, log in r.harness_logs.items()
-        if log.end == END_ERROR
-    ]
-    note = f"\n\n推論サーバの故障で組から外した課題: {len(down)}件（{'、'.join(down)}）" if down else ""
+    names = "、".join(f"{'と'.join(harnesses)}: {key[1].rsplit('/', 1)[-1]}" for key, harnesses in down.items())
+    note = f"\n\n推論サーバの故障で組から外した課題: {len(down)}件（{names}）" if down else ""
     return _table(header, rows) + note
 
 

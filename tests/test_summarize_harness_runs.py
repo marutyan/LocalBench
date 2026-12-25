@@ -307,12 +307,12 @@ _SETTLED = {"type": "agent_settled", "aborted": False}
         ("pi", [_pi_reply("toolUse"), _pi_reply("stop", "done"), _SETTLED], "通常"),
         ("pi", [_pi_reply("toolUse", "note"), _pi_reply("stop"), _SETTLED], "空の応答"),
         ("pi", [_pi_reply("length", "part"), _SETTLED], "出力上限"),
-        ("pi", [_pi_reply("error"), _SETTLED], "サーバーのエラー"),
+        ("pi", [_pi_reply("error"), _SETTLED], "その他のエラー"),
         ("pi", [_pi_reply("stop", "done")], "打ち切り"),
         ("opencode", [*_oc_step("tool-calls"), *_oc_step("stop", {"text": "done"})], "通常"),
         ("opencode", [*_oc_step("tool-calls", {"text": "note"}), *_oc_step("stop")], "空の応答"),
         ("opencode", _oc_step("length"), "出力上限"),
-        ("opencode", [*_oc_step("tool-calls"), {"type": "error", "error": {}}], "サーバーのエラー"),
+        ("opencode", [*_oc_step("tool-calls"), {"type": "error", "error": {}}], "その他のエラー"),
         ("opencode", [*_oc_step("stop", {"text": "x"}), *_oc_step(None)], "打ち切り"),
     ],
 )
@@ -358,7 +358,7 @@ def test_ends_table_counts_endings_and_marks_missing_logs():
         "t1": HarnessLog("空の応答"),
         "t2": HarnessLog("打ち切り", 0, 3, cut_replies=2, subagents=1),
     }
-    assert "| pi | 1 | 1 | 0 | 0 | 0 | 1 | 1 | 2 | 4 | 2 | 1 |" in summary.ends_table([run])
+    assert "| pi | 1 | 1 | 0 | 0 | 0 | 0 | 1 | 1 | 2 | 4 | 2 | 1 |" in summary.ends_table([run])
 
 
 def test_load_run_judges_fetches_and_endings_of_the_ten_task_bench(tmp_path: Path):
@@ -390,14 +390,25 @@ def test_paired_test_table_adds_row_without_tasks_fetched_by_either_harness():
 
 
 _OVERFLOW = "request (87122 tokens) exceeds the available context size (81920 tokens), try increasing it"
+_MISMATCH = "The model produced output that does not match the expected peg-native format"
 
 
-def _error_events(harness: str, message: str) -> list[dict]:
-    """同じサーバーのエラーで課題が終わったときに、それぞれのハーネスが書く行を作る。"""
+def _error_events(harness: str, message: str, status: int | str | None = None) -> list[dict]:
+    """同じエラーで課題が終わったときに、それぞれのハーネスが書く行を作る。
+
+    形は、Pi 1.10.0 と OpenCode 1.19.6 を模擬サーバーにつないで記録したもの。status が無いのは接続の失敗。
+    status が "途中" は、応答の途中で届いた 500 で、Pi では状態コードが消え、OpenCode では JSON のまま文に入る。
+    """
+    if status == "途中":
+        status = None
+        if harness == "opencode":
+            message = json.dumps({"message": message, "type": "server_error", "code": 500})
     if harness == "opencode":
-        return [*_oc_step("tool-calls"), {"type": "error", "error": {"name": "APIError", "data": {"message": message}}}]
+        data = {"message": message} | ({"statusCode": status} if status else {})
+        return [*_oc_step("tool-calls"), {"type": "error", "error": {"name": "APIError", "data": data}}]
     reply = _pi_reply("error")
-    reply["message"]["errorMessage"] = f"500: {message}"
+    body = json.dumps({"code": status, "message": message, "type": "server_error"})
+    reply["message"]["errorMessage"] = f"{status}: {body}" if status else message
     return [_pi_reply("toolUse"), reply, _SETTLED]
 
 
@@ -415,6 +426,18 @@ def _trial_run(root: Path, harness: str, events: list[dict], reward: float | Non
     return summary.load_run(trial.parent)
 
 
+# 接続の失敗、途中で切れた通信、応答なしのときに記録された文（OpenCode、Pi）
+_BROKEN_CONNECTIONS = [
+    (
+        "Cannot connect to API: ECONNREFUSED: Unable to connect. Is the computer able to access the url?",
+        "Connection error.: connect ECONNREFUSED 127.0.0.1:18711",
+    ),
+    ("Connection reset by server", "terminated: other side closed (UND_ERR_SOCKET)"),
+    ("Provider response headers timed out after 300000ms", "Request timed out.: This operation was aborted (20)"),
+    ("SSE read timed out", "terminated: Body Timeout Error (UND_ERR_BODY_TIMEOUT)"),
+]
+
+
 # OpenCode はエラーを1回でも出すと終了コード1になり、Harbor が出力の文字から例外の種類を決める。Pi は常に0で例外が無い
 @pytest.mark.parametrize("exception", ["NonZeroAgentExitCodeError", "NetworkConnectionError"])
 @pytest.mark.parametrize("reward", [1.0, 0.0])
@@ -429,9 +452,17 @@ def test_same_server_error_and_reward_are_judged_alike_for_both_harnesses(
 
     names = ("opencode", "pi")
     # 推論サーバの故障: 採点が何でも、どちらも比べない
-    assert judge("down", {h: _error_events(h, "Connection error") for h in names}) == [None, None]
-    # 文脈長の超過で終わった: どちらも採点で決める
-    assert judge("overflow", {h: _error_events(h, _OVERFLOW) for h in names}) == [reward == 1] * 2
+    for i, (message, status) in enumerate([("boom", 500), ("Loading model", 503), ("Compute error.", "途中")]):
+        assert judge(f"down{i}", {h: _error_events(h, message, status) for h in names}) == [None, None], message
+    # 接続の失敗、途中で切れた通信、応答なしは、ハーネスごとに文が違う
+    for i, (opencode, pi) in enumerate(_BROKEN_CONNECTIONS):
+        events = {"opencode": _error_events("opencode", opencode), "pi": _error_events("pi", pi)}
+        assert judge(f"broken{i}", events) == [None, None], pi
+    # 壊れた要求、文脈長の超過、モデルの出力が原因のエラー、原因を読み取れないエラー: どちらも採点で決める
+    graded = [("tool_call_id missing", 400), (_OVERFLOW, 400), (_OVERFLOW, None), (_MISMATCH, 500), (_MISMATCH, "途中")]
+    for i, (message, status) in enumerate([*graded, ("something odd", "途中"), ("odd 500", None)]):
+        events = {h: _error_events(h, message, status) for h in names}
+        assert judge(f"graded{i}", events) == [reward == 1] * 2, message
     # 途中のエラーから立て直して普通に終わった: どちらも採点で決める
     recovered = {
         "opencode": [*_error_events("opencode", _OVERFLOW), *_oc_step("stop", {"text": "done"})],
@@ -449,14 +480,28 @@ def test_outcome_keeps_timeouts_failed_and_ungraded_tasks_out(tmp_path: Path):
 
 def test_server_failure_is_dropped_from_the_pair_and_named_with_its_message(tmp_path: Path):
     runs = [
-        _trial_run(tmp_path, "opencode", _error_events("opencode", "boom\n| x"), 1.0, "NonZeroAgentExitCodeError"),
-        _trial_run(tmp_path, "pi", [_pi_reply("stop", "done"), _SETTLED], 1.0, None),
+        _trial_run(tmp_path, "opencode", _error_events("opencode", "boom\n| x", 500), 1.0, "NonZeroAgentExitCodeError"),
+        _trial_run(tmp_path, "pi", [_pi_reply("stop", "done"), _SETTLED], 0.0, None),
     ]
     table = summary.paired_test_table(runs)
     assert "| b | opencode 対 pi | 0 | 1 | 0 対 0 | 0 | 0 | 1.000 |" in table
+    # 外さずに採点どおり数えた値も並べる
+    assert "| 故障で外した課題も採点どおりに数える | opencode 対 pi | 1 | 0 | 1 対 0 | 1 | 0 | 1.000 |" in table
     assert "推論サーバの故障で組から外した課題: 1件（opencode: t1）" in table
-    assert "- opencode t1 [サーバーのエラー] boom | x" in summary.ends_table(runs)
-    assert "| 0/1 |" in summary.overview_table(runs[:1]) and "| 1/1 |" in summary.overview_table(runs[1:])
+    assert "- opencode t1 [推論サーバの故障] 500: boom | x" in summary.ends_table(runs)
+    assert "| 0/1 | 0 | 1 |" in summary.overview_table(runs[:1])
+
+
+def test_error_other_than_server_failure_stays_in_the_pair_with_its_message(tmp_path: Path):
+    runs = [
+        _trial_run(tmp_path, "opencode", _error_events("opencode", "odd"), 1.0, "NonZeroAgentExitCodeError"),
+        _trial_run(tmp_path, "pi", _error_events("pi", "bad request", 400), 0.0, None),
+    ]
+    table = summary.paired_test_table(runs)
+    assert "| b | opencode 対 pi | 1 | 0 | 1 対 0 | 1 | 0 | 1.000 |" in table
+    assert "故障" not in table
+    ends = summary.ends_table(runs)
+    assert "- opencode t1 [その他のエラー] odd" in ends and "- pi t1 [その他のエラー] 400: " in ends
 
 
 def test_read_harness_log_counts_every_reply_cut_by_the_output_limit(tmp_path: Path):

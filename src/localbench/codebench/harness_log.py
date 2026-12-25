@@ -8,6 +8,7 @@ Harbor の結果ではふつうの不合格と区別できないので、ハー�
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,11 +19,24 @@ END_NORMAL = "通常"
 END_EMPTY = "空の応答"
 END_LENGTH = "出力上限"
 END_CONTEXT = "文脈長の超過"
-END_ERROR = "サーバーのエラー"
+END_DOWN = "推論サーバの故障"
+END_ERROR = "その他のエラー"
 END_CUT = "打ち切り"
 
 # 会話が文脈長を超えた要求に、llama-server が返す文の一部。会話を縮められなかったハーネスの側の停止なので、故障と分ける
 _CONTEXT_EXCEEDED = "exceeds the available context size"
+# モデルの出力をツール呼び出しとして読めないときに、llama-server が 500 で返す文の一部。故障ではなくモデルが原因
+_OUTPUT_MISMATCH = "does not match the expected"
+# 状態コードが無いエラーのうち、推論サーバの故障と分かる文。応答の途中で届いたエラーは、Pi の記録に
+# 状態コードが残らないので、どちらのハーネスも文で見分ける
+_DOWN_WITHOUT_STATUS = re.compile(
+    # 接続の失敗、途中で切れた通信、応答なしのときに、ハーネスが書く文
+    r"connection.?(error|refused|reset|closed)|(cannot|unable to) connect|other side closed|socket hang up"
+    r"|fetch failed|ECONN(REFUSED|RESET|ABORTED)|EPIPE|\bterminated|timed? ?out|stream ended without"
+    # 応答の途中で、llama-server が 500 として送る文
+    r"|^Compute error\.|^Invalid input batch\.|^Context size has been exceeded\.|^got exception: ",
+    re.IGNORECASE,
+)
 # Pi が、要約の応答が出力上限で切れたときに書く文の一部
 _PI_SUMMARY_CUT = "hit the token cap"
 
@@ -44,7 +58,7 @@ class HarnessLog:
     cut_replies: int = 0
     # OpenCode が補助Agentを呼んだ数。その中のツール呼び出しは標準出力にも軌跡にも残らず、ほかの数に入らない
     subagents: int = 0
-    # サーバーのエラーか文脈長の超過で終わったときの、エラーの文
+    # エラーで終わったときの文。状態コードが分かれば「500: 」のように先頭に付く
     error: str = ""
 
 
@@ -60,9 +74,24 @@ def _events(path: Path) -> Iterator[dict[str, Any]]:
                 yield event
 
 
-def _error_end(message: str) -> str:
-    """エラーの文から、文脈長の超過か、それ以外のサーバーのエラーかを分ける。"""
-    return END_CONTEXT if _CONTEXT_EXCEEDED in message else END_ERROR
+def _error_end(error: str) -> str:
+    """エラーの文から、文脈長の超過、推論サーバの故障、その他（壊れた要求、モデルの出力、原因の分からないもの）を分ける。"""
+    if _CONTEXT_EXCEEDED in error:
+        return END_CONTEXT
+    if _OUTPUT_MISMATCH in error:
+        return END_ERROR
+    if status := re.match(r"\d{3}\b", error):
+        return END_DOWN if status[0] >= "500" else END_ERROR
+    return END_DOWN if _DOWN_WITHOUT_STATUS.search(error) else END_ERROR
+
+
+def _reply_error(message: str) -> str:
+    """OpenCode が JSON のまま残した、応答の途中で届いたエラーから文だけを取り出し、Pi の記録とそろえる。"""
+    try:
+        body = json.loads(message)
+    except ValueError:
+        return message
+    return str(body.get("message") or message) if isinstance(body, dict) else message
 
 
 def _read_pi(events: Iterator[dict[str, Any]]) -> HarnessLog:
@@ -111,7 +140,10 @@ def _read_opencode(events: Iterator[dict[str, Any]]) -> HarnessLog:
                 log.cut_replies += part.get("reason") == "length"
             case "error":
                 error = event.get("error") or {}
-                log.error = str((error.get("data") or {}).get("message") or error.get("name") or "")
+                data = error.get("data") or {}
+                log.error = _reply_error(str(data.get("message") or error.get("name") or ""))
+                if status := data.get("statusCode"):
+                    log.error = f"{status}: {log.error}"
                 log.end = _error_end(log.error)
             case "tool_use":
                 state = part.get("state") or {}
