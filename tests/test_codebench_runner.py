@@ -162,10 +162,15 @@ def test_harbor_configs_match_design_constants():
                 "api_key_name": None,
                 "ak": [
                     "version=1.19.6",
-                    'opencode_config={"provider":{"llama":{"models":{"local":'
+                    "disable_web_search=true",
+                    'opencode_config={"agent":{"title":{"disable":true}},"provider":{"llama":{"models":{"local":'
                     '{"tool_call":true,"limit":{"context":81920,"output":8192}}}}}}',
                 ],
-                "ae": ["OPENAI_API_KEY=sk-local", "OPENCODE_DISABLE_AUTOUPDATE=1"],
+                "ae": [
+                    "OPENAI_API_KEY=sk-local",
+                    "OPENCODE_DISABLE_AUTOUPDATE=1",
+                    "OPENCODE_DISABLE_MODELS_FETCH=1",
+                ],
             },
         ),
         (

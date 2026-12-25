@@ -8,8 +8,14 @@ api_format: openai_chat_completions
 api_key_name: null
 kwargs:
   version: "1.19.6"
+  # Web ページを取得する専用ツールを外す（ほかのハーネスと条件をそろえる。端末のコマンドによる通信は止まらない）
+  disable_web_search: true
   # opencode.json のモデル定義へ文脈長と出力上限を重ねる
   opencode_config:
+    agent:
+      # 画面に出す題名を作るだけの要求を止める。1スロットの推論サーバでは、本題の最初の要求がこの生成を待つ
+      title:
+        disable: true
     provider:
       llama:
         models:
@@ -22,3 +28,5 @@ env:
   OPENAI_API_KEY: sk-local
   # 自動更新の確認を止める
   OPENCODE_DISABLE_AUTOUPDATE: "1"
+  # 起動のたびに外部からモデル一覧を取得する処理を止める。一覧に無いローカルのモデルを使うので動作は変わらない
+  OPENCODE_DISABLE_MODELS_FETCH: "1"
