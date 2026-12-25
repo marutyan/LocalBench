@@ -14,6 +14,7 @@ import pytest
 from hydra import compose, initialize_config_dir
 from omegaconf import OmegaConf
 
+from localbench.codebench.runner import build_harbor_command, load_harbor_agents
 from localbench.queue import cli as queue_cli
 from localbench.queue.plan import QueuePlan, load_plan
 from localbench.queue.runner import (
@@ -1117,3 +1118,28 @@ def test_pi_opencode_plan_uses_the_first_ten_tasks_by_name_hash() -> None:
             )
             first_ten = sorted(base["task_ids"], key=lambda task: hashlib.sha256(task.encode()).hexdigest())[:10]
             assert h10 == {**base, "id": f"{base['id']}-h10", "n_tasks": 10, "task_ids": first_ten}
+
+
+def test_pi_opencode_plan_passes_one_output_limit_to_both_harnesses(tmp_path: Path) -> None:
+    """計画の1か所の値を変えると、4項目すべてで Pi と OpenCode の両方へ同じ出力上限が渡ることを確かめる。"""
+    text = (CONF / "queue" / "glimmer_pi_opencode_20261225.yaml").read_text(encoding="utf-8")
+    assert text.count("bench.max_output_tokens=8192") == 1
+    agents = load_harbor_agents(CONF)
+    for limit in (8192, 16384):
+        path = tmp_path / f"{limit}.yaml"
+        path.write_text(text.replace("max_output_tokens=8192", f"max_output_tokens={limit}"), encoding="utf-8")
+        for item in load_plan(path, conf_dir=CONF).items:
+            with initialize_config_dir(config_dir=str(CONF.resolve()), version_base=None):
+                bench = OmegaConf.to_container(compose("config", overrides=list(item.overrides)).bench)
+            command = build_harbor_command(
+                harbor_bin="harbor",
+                agent_cfg=agents[item.harnesses[0]],
+                bench_cfg=bench,
+                host_gateway_compose="x",
+                jobs_dir="j",
+                job_name="n",
+                server_port=1,
+                context_window=81920,
+            )
+            expected = {"pi": f"max_output_tokens={limit}", "opencode": f'"output":{limit}}}'}[item.harnesses[0]]
+            assert sum(expected in word for word in command) == 1

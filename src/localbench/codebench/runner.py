@@ -220,7 +220,6 @@ def build_harbor_command(
     job_name: str,
     server_port: int,
     context_window: int,
-    max_output: int = DEFAULT_MAX_OUTPUT_TOKENS,
     limit: int | None = None,
 ) -> list[str]:
     """1ハーネス・1ベンチ分の `harbor run` コマンド列を組み立てる純粋関数。
@@ -252,6 +251,9 @@ def build_harbor_command(
     multiplier = bench_cfg.get("agent_timeout_multiplier", 1.0)
     if multiplier is not None and float(multiplier) <= 0:
         raise ValueError(f"agent_timeout_multiplier は正の数にする必要がある: {multiplier}")
+
+    # 計画が bench.max_output_tokens を足したときだけ、全ハーネス共通の出力上限をその値に替える
+    max_output = int(bench_cfg.get("max_output_tokens") or DEFAULT_MAX_OUTPUT_TOKENS)
 
     command = [
         str(harbor_bin),
