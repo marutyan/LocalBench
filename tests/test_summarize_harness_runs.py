@@ -356,9 +356,9 @@ def test_ends_table_counts_endings_and_marks_missing_logs():
     run.harness_logs = {
         "t0": HarnessLog("通常", 2, 1),
         "t1": HarnessLog("空の応答"),
-        "t2": HarnessLog("打ち切り", 0, 3),
+        "t2": HarnessLog("打ち切り", 0, 3, cut_replies=2, subagents=1),
     }
-    assert "| pi | 1 | 1 | 0 | 0 | 1 | 1 | 2 | 4 |" in summary.ends_table([run])
+    assert "| pi | 1 | 1 | 0 | 0 | 0 | 1 | 1 | 2 | 4 | 2 | 1 |" in summary.ends_table([run])
 
 
 def test_load_run_judges_fetches_and_endings_of_the_ten_task_bench(tmp_path: Path):
@@ -387,3 +387,94 @@ def test_paired_test_table_adds_row_without_tasks_fetched_by_either_harness():
     table = summary.paired_test_table(runs)
     assert "| b1 | opencode 対 pi | 3 | 0 | 2 対 1 | 2 | 1 | 1.000 |" in table
     assert "| 上流から取得した課題を両方から除く | opencode 対 pi | 2 | 0 | 1 対 1 | 1 | 1 | 1.000 |" in table
+
+
+_OVERFLOW = "request (87122 tokens) exceeds the available context size (81920 tokens), try increasing it"
+
+
+def _error_events(harness: str, message: str) -> list[dict]:
+    """同じサーバーのエラーで課題が終わったときに、それぞれのハーネスが書く行を作る。"""
+    if harness == "opencode":
+        return [*_oc_step("tool-calls"), {"type": "error", "error": {"name": "APIError", "data": {"message": message}}}]
+    reply = _pi_reply("error")
+    reply["message"]["errorMessage"] = f"500: {message}"
+    return [_pi_reply("toolUse"), reply, _SETTLED]
+
+
+def _trial_run(root: Path, harness: str, events: list[dict], reward: float | None, exception: str | None):
+    """1課題だけの実行を Harbor の書き方で置き、集計に読ませる。exception は OpenCode の終了コード1で付く例外の名前。"""
+    trial = root / f"r{harness}__w__s__{harness}__b" / "t1"
+    (trial / "agent").mkdir(parents=True)
+    result = {"task_name": "org/t1", "trial_name": "t1"}
+    result["verifier_result"] = None if reward is None else {"rewards": {"reward": reward}}
+    if exception:
+        valid = exception in ("NonZeroAgentExitCodeError", "AgentTimeoutError")
+        result["exception_info"] = {"exception_type": exception, "policy": {"has_valid_reward": valid}}
+    (trial / "result.json").write_text(json.dumps(result), encoding="utf-8")
+    (trial / "agent" / f"{harness}.txt").write_text("\n".join(map(json.dumps, events)), encoding="utf-8")
+    return summary.load_run(trial.parent)
+
+
+# OpenCode はエラーを1回でも出すと終了コード1になり、Harbor が出力の文字から例外の種類を決める。Pi は常に0で例外が無い
+@pytest.mark.parametrize("exception", ["NonZeroAgentExitCodeError", "NetworkConnectionError"])
+@pytest.mark.parametrize("reward", [1.0, 0.0])
+def test_same_server_error_and_reward_are_judged_alike_for_both_harnesses(
+    tmp_path: Path, reward: float, exception: str
+):
+    def judge(name: str, events: dict[str, list[dict]]) -> list[bool | None]:
+        runs = [
+            _trial_run(tmp_path / name, h, events[h], reward, exception if h == "opencode" else None) for h in events
+        ]
+        return [run.outcome("org/t1") for run in runs]
+
+    names = ("opencode", "pi")
+    # 推論サーバの故障: 採点が何でも、どちらも比べない
+    assert judge("down", {h: _error_events(h, "Connection error") for h in names}) == [None, None]
+    # 文脈長の超過で終わった: どちらも採点で決める
+    assert judge("overflow", {h: _error_events(h, _OVERFLOW) for h in names}) == [reward == 1] * 2
+    # 途中のエラーから立て直して普通に終わった: どちらも採点で決める
+    recovered = {
+        "opencode": [*_error_events("opencode", _OVERFLOW), *_oc_step("stop", {"text": "done"})],
+        "pi": [*_error_events("pi", _OVERFLOW)[:-1], _pi_reply("stop", "done"), _SETTLED],
+    }
+    assert judge("recovered", recovered) == [reward == 1] * 2
+
+
+def test_outcome_keeps_timeouts_failed_and_ungraded_tasks_out(tmp_path: Path):
+    for harness, events in (("pi", [_pi_reply("toolUse")]), ("opencode", _oc_step(None))):
+        assert _trial_run(tmp_path / "late", harness, events, 1.0, "AgentTimeoutError").outcome("org/t1") is False
+        run = _trial_run(tmp_path / "none", harness, events, None, "NonZeroAgentExitCodeError")
+        assert run.outcome("org/t1") is None
+
+
+def test_server_failure_is_dropped_from_the_pair_and_named_with_its_message(tmp_path: Path):
+    runs = [
+        _trial_run(tmp_path, "opencode", _error_events("opencode", "boom\n| x"), 1.0, "NonZeroAgentExitCodeError"),
+        _trial_run(tmp_path, "pi", [_pi_reply("stop", "done"), _SETTLED], 1.0, None),
+    ]
+    table = summary.paired_test_table(runs)
+    assert "| b | opencode 対 pi | 0 | 1 | 0 対 0 | 0 | 0 | 1.000 |" in table
+    assert "推論サーバの故障で組から外した課題: 1件（opencode: t1）" in table
+    assert "- opencode t1 [サーバーのエラー] boom | x" in summary.ends_table(runs)
+    assert "| 0/1 |" in summary.overview_table(runs[:1]) and "| 1/1 |" in summary.overview_table(runs[1:])
+
+
+def test_read_harness_log_counts_every_reply_cut_by_the_output_limit(tmp_path: Path):
+    """途中で切れた応答と、上限で切れた要約も数える。終わり方だけでは、立て直した分を数え落とす。"""
+    capped = "Auto-compaction failed: Turn prefix summarization failed: generation hit the token cap and the summary"
+    pi = [_pi_reply("length"), {"type": "compaction_end", "errorMessage": capped}, _pi_reply("stop", "done"), _SETTLED]
+    opencode = [*_oc_step("length"), *_oc_step("length"), *_oc_step("stop", {"text": "done"})]
+    for name, events in (("pi", pi), ("opencode", opencode)):
+        (tmp_path / f"{name}.txt").write_text("\n".join(map(json.dumps, events)), encoding="utf-8")
+        log = read_harness_log(tmp_path, name)
+        assert (log.end, log.cut_replies) == ("通常", 2)
+
+
+def test_fetches_cannot_be_judged_without_trajectory_or_inside_subagents(tmp_path: Path):
+    bench = "code-swebench-verified-h10"
+    run = _run("opencode", bench, [1, 1, 1], {"t1": [], "t2": []})
+    run.harness_logs = {"t1": HarnessLog("通常"), "t2": HarnessLog("通常", subagents=1)}
+    assert [run.fetched(t) for t in ("t0", "t1", "t2")] == ["判定できない", "なし", "判定できない"]
+    assert "| opencode | w | 0 | 0 | 0 | 3/3 | 3/3 | 3/3 | 2 |" in summary.upstream_table([run])
+    # 取得を調べないベンチでは、何も付けない
+    assert _run("pi", "code-terminal-bench-h10", [1]).fetched("t0") == "なし"

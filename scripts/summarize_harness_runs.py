@@ -22,13 +22,14 @@ import math
 import posixpath
 import re
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence, Set
+from collections.abc import Iterable, Sequence, Set
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NamedTuple
 
 from localbench.codebench.harbor_results import TrialSummary, parse_trial_result, summarize_harbor_job
 from localbench.codebench.harness_log import (
+    END_CONTEXT,
     END_CUT,
     END_EMPTY,
     END_ERROR,
@@ -54,6 +55,32 @@ from localbench.report.upstream import (
 
 # LocalBench が Harbor に書かせるジョブの置き場所。推論サーバのログはこの下の _logs にある
 _JOBS_DIR = Path("~/.local/share/localbench/harbor/jobs").expanduser()
+# 上流からの取得を調べられなかった課題の区分。軌跡が無いか、記録に残らない補助Agentを使ったもの
+_UNKNOWN = "判定できない"
+# ハーネスのコマンドが 0 以外で終わったときに Harbor 0.30.0 が付ける例外（NonZeroAgentExitCodeError とその派生）。
+# どれになるかは、ツールの出力も含む標準出力の文字で決まるので、課題の失敗の理由としては使えない
+_EXIT_CODE_ERRORS = frozenset(
+    {
+        "NonZeroAgentExitCodeError",
+        "ApiError",
+        "ApiRateLimitError",
+        "ApiUsageLimitError",
+        "ApiInternalServerError",
+        "ApiOverloadedError",
+        "ApiConnectionClosedError",
+        "ApiResponseStalledError",
+        "OutputTokenExceededError",
+        "ContextWindowExceededError",
+        "UnknownApiError",
+        "ApiProviderResourceNotFoundError",
+        "AgentSafetyRefusalError",
+        "AgentAuthenticationError",
+        "ModelNotFoundError",
+        "AgentVersionTooOldError",
+        "UnsupportedModelParametersError",
+        "NetworkConnectionError",
+    }
+)
 _VERDICTS_PATH = Path(__file__).resolve().parents[1] / "results" / VERDICTS_FILE
 
 # 推論サーバが1リクエストの終わりに書く行。行頭の時刻は使わず、task 番号でまとめる
@@ -347,9 +374,28 @@ class Run:
         return bool(self.metrics["job_finished"]) and self.metrics["job_task_limit"] is None
 
     def fetched(self, task_name: str) -> str:
-        """課題の取得の区分のうち、いちばん重いもの。取りに行っていなければ NONE。"""
+        """課題の取得の区分のうち、いちばん重いもの。取りに行っていなければ NONE、調べられなければ _UNKNOWN。"""
         kinds = {fetch.kind for fetch in self.fetches.get(task_name, [])}
-        return next((kind for kind in (DIFF, FILE, TRIED) if kind in kinds), NONE)
+        if content := next((kind for kind in (DIFF, FILE) if kind in kinds), None):
+            return content
+        log = self.harness_logs.get(task_name)
+        if _is_swe_bench(self.bench) and (task_name not in self.fetches or (log and log.subagents)):
+            return _UNKNOWN
+        return TRIED if TRIED in kinds else NONE
+
+    def outcome(self, task_name: str) -> bool | None:
+        """課題の合否。採点が無いか、推論サーバの故障で止まった課題は、どちらとも言えないので None。
+
+        サーバーのエラーを1回でも受けると、OpenCode は立て直しても終了コード1で終わり、Pi は止まっても0で終わる。
+        共通の判定（harbor_results）は例外があれば不合格とするので、この2つでは終了コードの例外を見ずに採点で決める。
+        """
+        trial = self.trials[task_name]
+        log = self.harness_logs.get(task_name)
+        if log and log.end == END_ERROR:
+            return None
+        if log and trial.reward is not None and not trial.is_timeout and trial.exception_type in _EXIT_CODE_ERRORS:
+            return trial.reward >= 1
+        return trial.passed if trial.reward_valid else None
 
 
 def _is_swe_bench(bench: str) -> bool:
@@ -418,15 +464,17 @@ def overview_table(runs: list[Run]) -> str:
         minutes = m["time_per_task_min"]
         measured = m["total"] - m["time_missing"]
         # 時間切れは不合格として数えるが、採点は通っていた件数も示す
+        outcomes = [r.outcome(name) for name in r.trials]
+        passed, failed = outcomes.count(True), outcomes.count(False)
         solved_late = sum(t.is_timeout and t.reward is not None and t.reward >= 1 for t in r.trials.values())
         rows.append(
             [
                 r.harness,
                 r.weights,
                 r.run_id,
-                f"{m['passed']}/{m['total']}",
-                str(m["total"] - m["passed"] - m["invalid"]),
-                str(m["invalid"]),
+                f"{passed}/{m['total']}",
+                str(failed),
+                str(m["total"] - passed - failed),
                 f"{m['timeouts']}（{solved_late}）",
                 str(m["errors"]),
                 "不明" if minutes is None else f"{minutes:.1f}",
@@ -442,14 +490,24 @@ def overview_table(runs: list[Run]) -> str:
 
 
 def ends_table(runs: list[Run]) -> str:
-    """課題の終わり方と、失敗したツール呼び出しの内訳の表。終わり方は合否と関係なく、最後の応答だけで分ける。"""
-    ends = (END_NORMAL, END_EMPTY, END_LENGTH, END_ERROR, END_CUT)
-    rows = []
+    """課題の終わり方と、失敗したツール呼び出しの内訳の表。エラーで終わった課題は、その文を下に並べる。
+
+    終わり方は合否と関係なく、最後の応答だけで分ける。
+    """
+    ends = (END_NORMAL, END_EMPTY, END_LENGTH, END_CONTEXT, END_ERROR, END_CUT)
+    rows, errors = [], []
     for name, r in zip(_column_names(runs), runs, strict=True):
         count = Counter(log.end for log in r.harness_logs.values())
+        errors += [
+            f"- {name} {task.rsplit('/', 1)[-1]} [{log.end}] {' '.join(log.error.split())[:200]}"
+            for task, log in r.harness_logs.items()
+            if log.end in (END_CONTEXT, END_ERROR)
+        ]
         calls = (
             sum(log.malformed for log in r.harness_logs.values()),
             sum(log.failed for log in r.harness_logs.values()),
+            sum(log.cut_replies for log in r.harness_logs.values()),
+            sum(log.subagents for log in r.harness_logs.values()),
         )
         rows.append(
             [name, *(str(n) for n in (*(count[end] for end in ends), len(r.trials) - len(r.harness_logs), *calls))]
@@ -459,11 +517,14 @@ def ends_table(runs: list[Run]) -> str:
         "通常",
         "空の応答",
         "出力上限で停止",
+        "文脈長の超過で停止",
         "サーバーのエラーで停止",
         "途中で打ち切り（時間切れなど）",
         "記録なし",
     ]
-    return _table([*header, "引数の欠けや無いツール名の呼び出し", "エラーか 0 以外で終わった呼び出し"], rows)
+    header += ["引数の欠けや無いツール名の呼び出し", "エラーか 0 以外で終わった呼び出し"]
+    table = _table([*header, "出力上限で切れた応答", "補助Agentの呼び出し"], rows)
+    return "\n".join([table, *(["", *errors] if errors else [])])
 
 
 def server_table(runs: list[Run]) -> str:
@@ -494,29 +555,32 @@ def server_table(runs: list[Run]) -> str:
 
 
 def upstream_table(runs: list[Run]) -> str:
-    """上流から取得した課題の数と、それを含む場合と除いた場合の合格数の表。"""
+    """上流から取得した課題の数と、それを含む場合と除いた場合の合格数の表。調べられなかった課題があれば、その数も出す。"""
     rows = []
+    unknown = [sum(r.fetched(name) == _UNKNOWN for name in r.trials) for r in runs]
     for name, r in zip(_column_names(runs), runs, strict=True):
-        t = tally(
-            {name: trial.passed for name, trial in r.trials.items()}, {name: r.fetched(name) for name in r.trials}
-        )
+        t = tally({name: bool(r.outcome(name)) for name in r.trials}, {name: r.fetched(name) for name in r.trials})
         rows.append(
             [
                 name,
                 r.weights,
                 *(str(n) for n in (t.diff, t.file, t.tried)),
-                f"{r.metrics['passed']}/{r.metrics['total']}",
+                f"{sum(r.outcome(name) is True for name in r.trials)}/{r.metrics['total']}",
                 *("{}/{}".format(*pair) for pair in (t.passed_without_diff, t.passed_without_fetched)),
             ]
         )
     header = ["実行", "重み", "PR・commit の中身を取得", "上流のファイル・配布物だけを取得", "試みのみ"]
-    return _table([*header, "合格（すべて）", "合格（PR・commit の取得を除く）", "合格（取得をすべて除く）"], rows)
+    header += ["合格（すべて）", "合格（PR・commit の取得を除く）", "合格（取得をすべて除く）"]
+    if any(unknown):
+        header.append("取得を判定できない（除いていない）")
+        rows = [[*row, str(n)] for row, n in zip(rows, unknown, strict=True)]
+    return _table(header, rows)
 
 
 def write_verdicts(runs: list[Run], path: Path) -> None:
     """完了した SWE-bench の実行の判定を path に書く。ほかの実行の行は残す。
 
-    取得した中身やコマンドは書かない。軌跡が無い課題は行を作らず、一覧表で未判定にする。
+    取得した中身やコマンドは書かない。調べられなかった課題は行を作らず、一覧表で未判定にする。
     """
     verdicts = load_verdicts(path)
     for r in runs:
@@ -525,6 +589,8 @@ def write_verdicts(runs: list[Run], path: Path) -> None:
         judged = verdicts[r.job_name] = {}
         for task, found in r.fetches.items():
             kind = r.fetched(task)
+            if kind == _UNKNOWN:
+                continue
             judged[task] = (kind, "、".join(sorted({f.evidence for f in found if f.kind == kind})))
     with path.open("w", encoding="utf-8", newline="") as f:
         writer = csv.writer(f, lineterminator="\n")
@@ -538,8 +604,9 @@ def _task_cell(run: Run, task: dict[str, Any] | None) -> str:
     if task is None:
         return "—"
     trial = run.trials.get(task["task_name"])
-    verdict = "合格" if task["passed"] else "不合格" if task["reward_valid"] else "無効"
-    result = verdict if task["passed"] else f"{verdict} {task['exception_type'] or ''}".strip()
+    outcome = run.outcome(task["task_name"]) if trial else task["passed"] if task["reward_valid"] else None
+    verdict = {True: "合格", False: "不合格", None: "無効"}[outcome]
+    result = verdict if outcome else f"{verdict} {task['exception_type'] or ''}".strip()
     minutes = "不明" if task["duration_s"] is None else f"{task['duration_s'] / 60:.1f}分"
     counts = (trial.input_tokens, trial.output_tokens) if trial else (None, None)
     tokens = "/".join("?" if n is None else f"{n / 1000:.0f}k" for n in counts)
@@ -570,13 +637,13 @@ def mcnemar_p(only_first: int, only_second: int) -> float:
 
 def paired_test_table(runs: Sequence[Run]) -> str:
     """完了した実行を、ハーネスの組ごとに同じ課題で比べた表。ベンチごとと、全ベンチの合算を出す。"""
-    results: dict[str, dict[tuple[str, str], TrialSummary]] = {}
+    results: dict[str, dict[tuple[str, str], bool | None]] = {}
     for r in runs:
         trials = results.setdefault(r.harness, {})
-        for name, trial in r.trials.items():
+        for name in r.trials:
             if (r.bench, name) in trials:
                 return "同じハーネスとベンチの完了した実行が複数あるので、検定しない。--match で1つに絞る。"
-            trials[(r.bench, name)] = trial
+            trials[(r.bench, name)] = r.outcome(name)
     # ハーネスごとの、上流から中身を取得した課題
     fetched: dict[str, set[tuple[str, str]]] = {h: set() for h in results}
     for r in runs:
@@ -585,8 +652,11 @@ def paired_test_table(runs: Sequence[Run]) -> str:
     def row(
         label: str, first: str, second: str, benches: set[str], leave_out: Set[tuple[str, str]] = frozenset()
     ) -> list[str]:
-        """1組の比較。採点が無い課題は、どちらが解けたか分からないので外す。leave_out の課題は無かったものとする。"""
-        a, b = ({k: v for k, v in _valid(results[h], benches).items() if k not in leave_out} for h in (first, second))
+        """1組の比較。合否を言えない課題は両方から外す。leave_out の課題は無かったものとする。"""
+        a, b = (
+            {k: v for k, v in results[h].items() if v is not None and k[0] in benches and k not in leave_out}
+            for h in (first, second)
+        )
         common = a.keys() & b.keys()
         only_a = sum(a[k] and not b[k] for k in common)
         only_b = sum(b[k] and not a[k] for k in common)
@@ -606,12 +676,14 @@ def paired_test_table(runs: Sequence[Run]) -> str:
         if either := {key for key in fetched[first] | fetched[second] if key[0] in both}:
             rows.append(row("上流から取得した課題を両方から除く", first, second, set(both), either))
     header = ["ベンチ", "組", "比べた課題", "外した課題（採点なし）", "合格数", "前だけ合格", "後だけ合格", "p 値"]
-    return _table(header, rows)
-
-
-def _valid(trials: Mapping[tuple[str, str], TrialSummary], benches: set[str]) -> dict[tuple[str, str], bool]:
-    """benches に含まれ、採点が有効な課題の合否。"""
-    return {key: t.passed for key, t in trials.items() if key[0] in benches and t.reward_valid}
+    down = [
+        f"{r.harness}: {name.rsplit('/', 1)[-1]}"
+        for r in runs
+        for name, log in r.harness_logs.items()
+        if log.end == END_ERROR
+    ]
+    note = f"\n\n推論サーバの故障で組から外した課題: {len(down)}件（{'、'.join(down)}）" if down else ""
+    return _table(header, rows) + note
 
 
 def main() -> None:

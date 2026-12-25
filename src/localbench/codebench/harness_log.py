@@ -17,8 +17,14 @@ from typing import Any
 END_NORMAL = "通常"
 END_EMPTY = "空の応答"
 END_LENGTH = "出力上限"
+END_CONTEXT = "文脈長の超過"
 END_ERROR = "サーバーのエラー"
 END_CUT = "打ち切り"
+
+# 会話が文脈長を超えた要求に、llama-server が返す文の一部。会話を縮められなかったハーネスの側の停止なので、故障と分ける
+_CONTEXT_EXCEEDED = "exceeds the available context size"
+# Pi が、要約の応答が出力上限で切れたときに書く文の一部
+_PI_SUMMARY_CUT = "hit the token cap"
 
 # Harbor の接続部が、標準出力を保存するファイル名（agent/ の下）
 LOG_NAMES = {"pi": "pi.txt", "opencode": "opencode.txt"}
@@ -34,6 +40,12 @@ class HarnessLog:
     end: str = END_CUT
     malformed: int = 0
     failed: int = 0
+    # 出力上限で切れた応答の数。切れた後に続いた分と、要約の応答も含む
+    cut_replies: int = 0
+    # OpenCode が補助Agentを呼んだ数。その中のツール呼び出しは標準出力にも軌跡にも残らず、ほかの数に入らない
+    subagents: int = 0
+    # サーバーのエラーか文脈長の超過で終わったときの、エラーの文
+    error: str = ""
 
 
 def _events(path: Path) -> Iterator[dict[str, Any]]:
@@ -48,6 +60,11 @@ def _events(path: Path) -> Iterator[dict[str, Any]]:
                 yield event
 
 
+def _error_end(message: str) -> str:
+    """エラーの文から、文脈長の超過か、それ以外のサーバーのエラーかを分ける。"""
+    return END_CONTEXT if _CONTEXT_EXCEEDED in message else END_ERROR
+
+
 def _read_pi(events: Iterator[dict[str, Any]]) -> HarnessLog:
     """Pi の記録を読む。終わり方は最後の応答の stopReason で決め、agent_settled が無ければ打ち切りとする。"""
     log = HarnessLog()
@@ -55,12 +72,16 @@ def _read_pi(events: Iterator[dict[str, Any]]) -> HarnessLog:
     for event in events:
         if event.get("type") == "agent_settled":
             log.end = last
+        if event.get("type") == "compaction_end":
+            log.cut_replies += _PI_SUMMARY_CUT in (event.get("errorMessage") or "")
         if event.get("type") != "message_end":
             continue
         message = event["message"]
         texts = [part.get("text") or "" for part in message.get("content") or [] if part.get("type") == "text"]
         if message["role"] == "assistant":
-            ends = {"length": END_LENGTH, "error": END_ERROR}
+            log.error = message.get("errorMessage") or ""
+            log.cut_replies += message.get("stopReason") == "length"
+            ends = {"length": END_LENGTH, "error": _error_end(log.error)}
             ends["stop"] = END_NORMAL if any(text.strip() for text in texts) else END_EMPTY
             last = ends.get(message.get("stopReason"), END_CUT)
         elif message["role"] == "toolResult" and message.get("isError"):
@@ -81,16 +102,20 @@ def _read_opencode(events: Iterator[dict[str, Any]]) -> HarnessLog:
         part = event.get("part") or {}
         match event.get("type"):
             case "step_start":
-                log.end, has_text = END_CUT, False
+                log.end, log.error, has_text = END_CUT, "", False
             case "text":
                 has_text = has_text or bool((part.get("text") or "").strip())
             case "step_finish":
                 ends = {"length": END_LENGTH, "stop": END_NORMAL if has_text else END_EMPTY}
                 log.end = ends.get(part.get("reason"), END_CUT)
+                log.cut_replies += part.get("reason") == "length"
             case "error":
-                log.end = END_ERROR
+                error = event.get("error") or {}
+                log.error = str((error.get("data") or {}).get("message") or error.get("name") or "")
+                log.end = _error_end(log.error)
             case "tool_use":
                 state = part.get("state") or {}
+                log.subagents += part.get("tool") == "task"
                 # 引数が JSON として読めない呼び出しと無いツール名は、invalid という名前のツールの成功として残る
                 if part.get("tool") == "invalid" or "was called with invalid arguments" in (state.get("error") or ""):
                     log.malformed += 1
