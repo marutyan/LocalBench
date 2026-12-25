@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from localbench.codebench.harness_log import HarnessLog, read_harness_log
 from localbench.codebench.runner import server_log_path, set_aside_cancelled_trials
 
 _SPEC = importlib.util.spec_from_file_location(
@@ -272,3 +273,117 @@ def test_paired_test_table_pools_benches_and_drops_ungraded_tasks():
     assert "| b1 | codex 対 mini-swe-agent | 2 | 1 | 1 対 0 | 1 | 0 | 1.000 |" in table
     assert "| 合算（2ベンチ） | codex 対 mini-swe-agent | 4 | 1 | 3 対 1 | 2 | 0 | 0.500 |" in table
     assert "検定しない" in summary.paired_test_table([*runs, runs[0]])
+
+
+def _pi_reply(stop: str, *texts: str) -> dict:
+    """Pi の標準出力の、応答1つの終わりの行を作る。"""
+    content = [{"type": "thinking", "thinking": "t"}, *({"type": "text", "text": text} for text in texts)]
+    return {"type": "message_end", "message": {"role": "assistant", "stopReason": stop, "content": content}}
+
+
+def _pi_result(text: str, is_error: bool, tool: str = "bash") -> dict:
+    """Pi の標準出力の、ツールの結果1つの行を作る。"""
+    content = [{"type": "text", "text": text}]
+    return {
+        "type": "message_end",
+        "message": {"role": "toolResult", "toolName": tool, "content": content, "isError": is_error},
+    }
+
+
+def _oc_step(reason: str | None, *parts: dict) -> list[dict]:
+    """OpenCode の標準出力の、応答1つ分の行を作る。reason が None なら、終わりの行が無いまま切れた応答。"""
+    events = [{"type": "step_start", "part": {}}]
+    events += [{"type": "tool_use" if "tool" in part else "text", "part": part} for part in parts]
+    return events + ([{"type": "step_finish", "part": {"reason": reason}}] if reason else [])
+
+
+_SETTLED = {"type": "agent_settled", "aborted": False}
+
+
+# 模擬の推論サーバにつないだ Pi 1.10.0 と OpenCode 1.19.6 が実際に書いた行と同じ形
+@pytest.mark.parametrize(
+    ("harness", "events", "end"),
+    [
+        ("pi", [_pi_reply("toolUse"), _pi_reply("stop", "done"), _SETTLED], "通常"),
+        ("pi", [_pi_reply("toolUse", "note"), _pi_reply("stop"), _SETTLED], "空の応答"),
+        ("pi", [_pi_reply("length", "part"), _SETTLED], "出力上限"),
+        ("pi", [_pi_reply("error"), _SETTLED], "サーバーのエラー"),
+        ("pi", [_pi_reply("stop", "done")], "打ち切り"),
+        ("opencode", [*_oc_step("tool-calls"), *_oc_step("stop", {"text": "done"})], "通常"),
+        ("opencode", [*_oc_step("tool-calls", {"text": "note"}), *_oc_step("stop")], "空の応答"),
+        ("opencode", _oc_step("length"), "出力上限"),
+        ("opencode", [*_oc_step("tool-calls"), {"type": "error", "error": {}}], "サーバーのエラー"),
+        ("opencode", [*_oc_step("stop", {"text": "x"}), *_oc_step(None)], "打ち切り"),
+    ],
+)
+def test_read_harness_log_tells_how_the_task_ended(tmp_path: Path, harness: str, events: list[dict], end: str):
+    lines = ["plain text", *(json.dumps(event) for event in events), '{"type": "cut']
+    (tmp_path / f"{harness}.txt").write_text("\n".join(lines), encoding="utf-8")
+    assert read_harness_log(tmp_path, harness).end == end
+
+
+def test_read_harness_log_separates_malformed_calls_from_failed_commands(tmp_path: Path):
+    pi = [
+        _pi_result('Invalid arguments for tool "bash": Unterminated string in JSON at position 21', True),
+        _pi_result('Validation failed for tool "bash":\n  - command: missing', True),
+        _pi_result('Tool call "bash" was not executed: the response hit the output token limit', True),
+        _pi_result("Tool nosuch not found", True, "nosuch"),
+        _pi_result("(no output)\n\nCommand exited with code 3", True),
+        _pi_result("Tool call x\n", False),
+    ]
+    error = "The bash tool was called with invalid arguments: SchemaError(Missing key"
+    opencode = _oc_step(
+        "tool-calls",
+        {"tool": "invalid", "state": {"status": "completed", "input": {"tool": "bash"}}},
+        {"tool": "bash", "state": {"status": "error", "error": error}},
+        {"tool": "read", "state": {"status": "error", "error": "File not found: /x"}},
+        {"tool": "bash", "state": {"status": "completed", "metadata": {"exit": 3}}},
+        {"tool": "bash", "state": {"status": "completed", "metadata": {"exit": None}}},
+        {"tool": "bash", "state": {"status": "completed", "metadata": {"exit": 0}}},
+        {"tool": "edit", "state": {"status": "completed", "metadata": {}}},
+    )
+    for name, events in (("pi", pi), ("opencode", opencode)):
+        (tmp_path / f"{name}.txt").write_text("\n".join(map(json.dumps, events)), encoding="utf-8")
+    logs = [read_harness_log(tmp_path, name) for name in ("pi", "opencode")]
+    assert [(log.malformed, log.failed) for log in logs] == [(4, 1), (2, 3)]
+    # 記録が無い課題と、終わり方を読めないハーネス
+    assert read_harness_log(tmp_path / "none", "pi") is None
+    assert read_harness_log(tmp_path, "codex") is None
+
+
+def test_ends_table_counts_endings_and_marks_missing_logs():
+    run = _run("pi", "b", [1, 0, 0, 0])
+    run.harness_logs = {
+        "t0": HarnessLog("通常", 2, 1),
+        "t1": HarnessLog("空の応答"),
+        "t2": HarnessLog("打ち切り", 0, 3),
+    }
+    assert "| pi | 1 | 1 | 0 | 0 | 1 | 1 | 2 | 4 |" in summary.ends_table([run])
+
+
+def test_load_run_judges_fetches_and_endings_of_the_ten_task_bench(tmp_path: Path):
+    trial = tmp_path / "r1__w__s__opencode__code-swebench-verified-h10" / "t1"
+    (trial / "agent").mkdir(parents=True)
+    result = {"task_name": "swe-bench/django__django-1", "trial_name": "t1", "verifier_result": None}
+    (trial / "result.json").write_text(json.dumps(result), encoding="utf-8")
+    url = "https://github.com/django/django/pull/1.diff"
+    step = _step("diff --git a/x b/x\n+    fixed line of the upstream patch, long enough\n")
+    step["tool_calls"][0]["arguments"] = {"command": f"curl -sL {url}", "description": "d"}
+    (trial / "agent" / "trajectory.json").write_text(json.dumps({"steps": [step]}), encoding="utf-8")
+    failed = {"tool": "bash", "state": {"status": "completed", "metadata": {"exit": 1}}}
+    events = _oc_step("length", failed)
+    (trial / "agent" / "opencode.txt").write_text("\n".join(map(json.dumps, events)), encoding="utf-8")
+    run = summary.load_run(trial.parent)
+    assert run.fetched("swe-bench/django__django-1") == "差分"
+    assert (run.failed_calls, run.harness_logs["swe-bench/django__django-1"].end) == (1, "出力上限")
+
+
+def test_paired_test_table_adds_row_without_tasks_fetched_by_either_harness():
+    fetch = summary.Fetch("差分", "PR・commit の URL", "a")
+    runs = [
+        _run("opencode", "b1", [1, 1, 0], {"t0": [fetch], "t2": [summary.Fetch("試みのみ", "x", "b")]}),
+        _run("pi", "b1", [0, 0, 1]),
+    ]
+    table = summary.paired_test_table(runs)
+    assert "| b1 | opencode 対 pi | 3 | 0 | 2 対 1 | 2 | 1 | 1.000 |" in table
+    assert "| 上流から取得した課題を両方から除く | opencode 対 pi | 2 | 0 | 1 対 1 | 1 | 1 | 1.000 |" in table

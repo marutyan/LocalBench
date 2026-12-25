@@ -3,6 +3,7 @@
 合否、時間切れ、時間、ハーネスが数えたトークンは harbor_results の集計をそのまま使い、
 キャッシュの効きと実際の速度は、ハーネスの数え方に左右されない推論サーバのログから計算する。
 SWE-bench では、上流のリポジトリから修正の中身を取得した課題を軌跡から拾い、除いた場合の合格数も出す。
+Pi と OpenCode では、空の応答や出力上限で止まった課題と、引数が壊れたツール呼び出しも、ハーネス自身の記録から数える。
 
 使い方（emma で。--match はジョブのディレクトリ名に含まれる文字列で、複数指定するとすべてを含むものだけを選ぶ）:
   uv run python scripts/summarize_harness_runs.py --match int4-q4k__muse15-int4-b1-gpu1-kvq8-dflash__
@@ -21,12 +22,22 @@ import math
 import posixpath
 import re
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping, Sequence, Set
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NamedTuple
 
 from localbench.codebench.harbor_results import TrialSummary, parse_trial_result, summarize_harbor_job
+from localbench.codebench.harness_log import (
+    END_CUT,
+    END_EMPTY,
+    END_ERROR,
+    END_LENGTH,
+    END_NORMAL,
+    LOG_NAMES,
+    HarnessLog,
+    read_harness_log,
+)
 from localbench.codebench.tool_errors import _match_step_results
 from localbench.report.upstream import (
     DIFF,
@@ -327,6 +338,8 @@ class Run:
     trials: dict[str, TrialSummary]
     fetches: dict[str, list[Fetch]]
     server: ServerTotals | None
+    # 課題名ごとの終わり方と失敗したツール呼び出し（Pi と OpenCode だけ）
+    harness_logs: dict[str, HarnessLog] = field(default_factory=dict)
 
     @property
     def finished(self) -> bool:
@@ -339,20 +352,30 @@ class Run:
         return next((kind for kind in (DIFF, FILE, TRIED) if kind in kinds), NONE)
 
 
+def _is_swe_bench(bench: str) -> bool:
+    """SWE-bench Verified の20問か、その一部だけを使う派生のベンチ（id の後ろに -h10 などが付く）か。"""
+    return bench == SWE_BENCH or bench.startswith(f"{SWE_BENCH}-")
+
+
 def load_run(job_dir: Path) -> Run:
     """ジョブのディレクトリと、同じ run_id の推論サーバのログを読む。"""
     run_id, weights, _server, harness, bench = job_dir.name.split("__")
     failed_calls = 0
     trials: dict[str, TrialSummary] = {}
     fetches: dict[str, list[Fetch]] = {}
+    harness_logs: dict[str, HarnessLog] = {}
     for path in sorted(job_dir.glob("*/result.json")):
         trial = parse_trial_result(json.loads(path.read_text(encoding="utf-8")), path.parent.name)
         trials[trial.task_name] = trial
+        if log := read_harness_log(path.parent / "agent", harness):
+            harness_logs[trial.task_name] = log
+            failed_calls += log.malformed + log.failed
         trajectory_path = path.parent / "agent" / "trajectory.json"
         if trajectory_path.is_file():
             trajectory = json.loads(trajectory_path.read_text(encoding="utf-8"))
-            failed_calls += count_failed_calls(trajectory, harness)
-            if bench == SWE_BENCH:
+            if harness not in LOG_NAMES:
+                failed_calls += count_failed_calls(trajectory, harness)
+            if _is_swe_bench(bench):
                 fetches[trial.task_name] = find_upstream_fetches(trajectory, trial.task_name)
 
     # 1回の実行に複数のハーネスが入ると、ログのどこがどのハーネスの分かを分けられない
@@ -365,7 +388,9 @@ def load_run(job_dir: Path) -> Run:
             with log.open(encoding="utf-8", errors="replace") as lines:
                 read_server_log(lines, server)
     metrics = summarize_harbor_job(job_dir, harness)
-    return Run(job_dir.name, run_id, weights, harness, bench, metrics, failed_calls, trials, fetches, server)
+    return Run(
+        job_dir.name, run_id, weights, harness, bench, metrics, failed_calls, trials, fetches, server, harness_logs
+    )
 
 
 def _ratio(numerator: float, denominator: float, form: str) -> str:
@@ -414,6 +439,31 @@ def overview_table(runs: list[Run]) -> str:
     header = ["ハーネス", "重み", "run_id", "合格", "不合格", "無効（採点なし・記録の欠け）"]
     header += ["時間切れ（うち採点は1）", "ほかの例外", "分/問", "合計時間"]
     return _table([*header, "入力トークン", "出力トークン", "失敗を返したツール", "状態"], rows)
+
+
+def ends_table(runs: list[Run]) -> str:
+    """課題の終わり方と、失敗したツール呼び出しの内訳の表。終わり方は合否と関係なく、最後の応答だけで分ける。"""
+    ends = (END_NORMAL, END_EMPTY, END_LENGTH, END_ERROR, END_CUT)
+    rows = []
+    for name, r in zip(_column_names(runs), runs, strict=True):
+        count = Counter(log.end for log in r.harness_logs.values())
+        calls = (
+            sum(log.malformed for log in r.harness_logs.values()),
+            sum(log.failed for log in r.harness_logs.values()),
+        )
+        rows.append(
+            [name, *(str(n) for n in (*(count[end] for end in ends), len(r.trials) - len(r.harness_logs), *calls))]
+        )
+    header = [
+        "実行",
+        "通常",
+        "空の応答",
+        "出力上限で停止",
+        "サーバーのエラーで停止",
+        "途中で打ち切り（時間切れなど）",
+        "記録なし",
+    ]
+    return _table([*header, "引数の欠けや無いツール名の呼び出し", "エラーか 0 以外で終わった呼び出し"], rows)
 
 
 def server_table(runs: list[Run]) -> str:
@@ -494,7 +544,10 @@ def _task_cell(run: Run, task: dict[str, Any] | None) -> str:
     counts = (trial.input_tokens, trial.output_tokens) if trial else (None, None)
     tokens = "/".join("?" if n is None else f"{n / 1000:.0f}k" for n in counts)
     fetched = run.fetched(task["task_name"])
-    return f"{result} {minutes} {tokens}" + (f" ※上流{fetched}" if fetched != NONE else "")
+    log = run.harness_logs.get(task["task_name"])
+    notes = [f"※上流{fetched}"] if fetched != NONE else []
+    notes += [f"※{log.end}"] if log and log.end != END_NORMAL else []
+    return " ".join([result, minutes, tokens, *notes])
 
 
 def task_table(runs: list[Run]) -> str:
@@ -524,15 +577,21 @@ def paired_test_table(runs: Sequence[Run]) -> str:
             if (r.bench, name) in trials:
                 return "同じハーネスとベンチの完了した実行が複数あるので、検定しない。--match で1つに絞る。"
             trials[(r.bench, name)] = trial
+    # ハーネスごとの、上流から中身を取得した課題
+    fetched: dict[str, set[tuple[str, str]]] = {h: set() for h in results}
+    for r in runs:
+        fetched[r.harness] |= {(r.bench, name) for name in r.trials if r.fetched(name) in (DIFF, FILE)}
 
-    def row(label: str, first: str, second: str, benches: set[str]) -> list[str]:
-        """1組の比較。採点が無い課題は、どちらが解けたか分からないので外す。"""
-        a, b = (_valid(results[h], benches) for h in (first, second))
+    def row(
+        label: str, first: str, second: str, benches: set[str], leave_out: Set[tuple[str, str]] = frozenset()
+    ) -> list[str]:
+        """1組の比較。採点が無い課題は、どちらが解けたか分からないので外す。leave_out の課題は無かったものとする。"""
+        a, b = ({k: v for k, v in _valid(results[h], benches).items() if k not in leave_out} for h in (first, second))
         common = a.keys() & b.keys()
         only_a = sum(a[k] and not b[k] for k in common)
         only_b = sum(b[k] and not a[k] for k in common)
         passed = f"{sum(a[k] for k in common)} 対 {sum(b[k] for k in common)}"
-        excluded = len({k for h in (first, second) for k in results[h] if k[0] in benches} - common)
+        excluded = len({k for h in (first, second) for k in results[h] if k[0] in benches} - common - leave_out)
         p = f"{mcnemar_p(only_a, only_b):.3f}"
         return [label, f"{first} 対 {second}", str(len(common)), str(excluded), passed, str(only_a), str(only_b), p]
 
@@ -544,6 +603,8 @@ def paired_test_table(runs: Sequence[Run]) -> str:
         rows += [row(b, first, second, {b}) for b in both]
         if len(both) > 1:
             rows.append(row(f"合算（{len(both)}ベンチ）", first, second, set(both)))
+        if either := {key for key in fetched[first] | fetched[second] if key[0] in both}:
+            rows.append(row("上流から取得した課題を両方から除く", first, second, set(both), either))
     header = ["ベンチ", "組", "比べた課題", "外した課題（採点なし）", "合格数", "前だけ合格", "後だけ合格", "p 値"]
     return _table(header, rows)
 
@@ -571,7 +632,9 @@ def main() -> None:
     for bench in dict.fromkeys(r.bench for r in runs):
         selected = sorted((r for r in runs if r.bench == bench), key=lambda r: (r.harness, r.run_id))
         print(f"## {bench}\n\n{overview_table(selected)}\n\n推論サーバのログから:\n\n{server_table(selected)}\n")
-        if bench == SWE_BENCH:
+        if any(r.harness_logs for r in selected):
+            print(f"課題の終わり方とツールの失敗（ハーネス自身の記録から）:\n\n{ends_table(selected)}\n")
+        if _is_swe_bench(bench):
             print(f"上流からの取得（軌跡のコマンドと出力から判定）:\n\n{upstream_table(selected)}\n")
         print(f"課題ごと（合否、時間、ハーネスが数えた入力/出力トークン）:\n\n{task_table(selected)}\n")
         if args.show_fetches:

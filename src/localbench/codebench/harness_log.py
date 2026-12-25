@@ -1,0 +1,109 @@
+"""Pi と OpenCode が標準出力へ書いた記録から、課題の終わり方と失敗したツール呼び出しを数える。
+
+どちらも、空の応答や出力上限で止まったときに終了コード0で終わる。Pi は推論サーバのエラーが続いても0で終わる。
+Harbor の結果ではふつうの不合格と区別できないので、ハーネス自身の記録を読む。Harbor の軌跡（trajectory.json）には、
+応答が終わった理由と、OpenCode のコマンドの終了コードが残らない。
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+# 課題の終わり方の区分。最後の応答だけで決める
+END_NORMAL = "通常"
+END_EMPTY = "空の応答"
+END_LENGTH = "出力上限"
+END_ERROR = "サーバーのエラー"
+END_CUT = "打ち切り"
+
+# Harbor の接続部が、標準出力を保存するファイル名（agent/ の下）
+LOG_NAMES = {"pi": "pi.txt", "opencode": "opencode.txt"}
+
+# Pi が、引数の欠けた呼び出しと、出力上限で切れた呼び出しを、実行せずに返す文の書き出し
+_PI_MALFORMED = ("Invalid arguments for tool ", "Validation failed for tool ", 'Tool call "')
+
+
+# 1課題の記録から読んだ、終わり方と失敗したツール呼び出しの数。
+# malformed は引数の欠けや無いツール名で実行されなかったもの、failed は実行してエラーか 0 以外の終了コードになったもの
+@dataclass
+class HarnessLog:
+    end: str = END_CUT
+    malformed: int = 0
+    failed: int = 0
+
+
+def _events(path: Path) -> Iterator[dict[str, Any]]:
+    """1行1件の JSON を順に返す。混ざった文字だけの行と、打ち切りで途中までになった行は飛ばす。"""
+    with path.open(encoding="utf-8", errors="replace") as lines:
+        for line in lines:
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(event, dict):
+                yield event
+
+
+def _read_pi(events: Iterator[dict[str, Any]]) -> HarnessLog:
+    """Pi の記録を読む。終わり方は最後の応答の stopReason で決め、agent_settled が無ければ打ち切りとする。"""
+    log = HarnessLog()
+    last = END_CUT
+    for event in events:
+        if event.get("type") == "agent_settled":
+            log.end = last
+        if event.get("type") != "message_end":
+            continue
+        message = event["message"]
+        texts = [part.get("text") or "" for part in message.get("content") or [] if part.get("type") == "text"]
+        if message["role"] == "assistant":
+            ends = {"length": END_LENGTH, "error": END_ERROR}
+            ends["stop"] = END_NORMAL if any(text.strip() for text in texts) else END_EMPTY
+            last = ends.get(message.get("stopReason"), END_CUT)
+        elif message["role"] == "toolResult" and message.get("isError"):
+            text = "".join(texts)
+            unknown_tool = text == f"Tool {message.get('toolName')} not found"
+            if unknown_tool or text.startswith(_PI_MALFORMED):
+                log.malformed += 1
+            else:
+                log.failed += 1
+    return log
+
+
+def _read_opencode(events: Iterator[dict[str, Any]]) -> HarnessLog:
+    """OpenCode の記録を読む。応答は step_start から step_finish までで、終わりの行が無い応答は打ち切りとする。"""
+    log = HarnessLog()
+    has_text = False
+    for event in events:
+        part = event.get("part") or {}
+        match event.get("type"):
+            case "step_start":
+                log.end, has_text = END_CUT, False
+            case "text":
+                has_text = has_text or bool((part.get("text") or "").strip())
+            case "step_finish":
+                ends = {"length": END_LENGTH, "stop": END_NORMAL if has_text else END_EMPTY}
+                log.end = ends.get(part.get("reason"), END_CUT)
+            case "error":
+                log.end = END_ERROR
+            case "tool_use":
+                state = part.get("state") or {}
+                # 引数が JSON として読めない呼び出しと無いツール名は、invalid という名前のツールの成功として残る
+                if part.get("tool") == "invalid" or "was called with invalid arguments" in (state.get("error") or ""):
+                    log.malformed += 1
+                # 時間切れで止めたコマンドは exit が null になる
+                elif state.get("status") == "error" or (state.get("metadata") or {}).get("exit", 0) != 0:
+                    log.failed += 1
+    return log
+
+
+def read_harness_log(agent_dir: Path, harness_id: str) -> HarnessLog | None:
+    """1課題の agent/ にある標準出力の記録を読む。対応していないハーネスか、記録が無ければ None。"""
+    name = LOG_NAMES.get(harness_id)
+    if name is None or not (agent_dir / name).is_file():
+        return None
+    events = _events(agent_dir / name)
+    return _read_pi(events) if harness_id == "pi" else _read_opencode(events)
