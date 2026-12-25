@@ -1,0 +1,20 @@
+# Terminal-Bench の20問のうち10問だけを解かせる。ハーネスどうしを短い時間で比べるため（2026-12-25）。
+# 選び方は conf/queue/glimmer_pi_opencode_20261225.yaml の先頭に、課題を出す前に書いた。課題名の SHA-256 の順に並べた先頭の10問で、並びもその順にする。
+# 20問の結果とは合格率を比べられないので id を分け、conf/report.yaml の code_benches（一覧表と合格率の平均）には入れない。
+defaults:
+  - code_terminal_bench
+  - _self_
+
+id: code-terminal-bench-h10
+n_tasks: 10
+task_ids:
+  - terminal-bench/regex-log
+  - terminal-bench/qemu-startup
+  - terminal-bench/dna-assembly
+  - terminal-bench/modernize-scientific-stack
+  - terminal-bench/large-scale-text-editing
+  - terminal-bench/polyglot-rust-c
+  - terminal-bench/schemelike-metacircular-eval
+  - terminal-bench/regex-chess
+  - terminal-bench/raman-fitting
+  - terminal-bench/install-windows-3-11

@@ -26,10 +26,9 @@ defaults:
   server: muse_glimmer_1_5_30b/muse15_int4_b1_gpu1_kvq8_dflash_prob
 
 # 時間帯の偏りを減らすため、ベンチごとに2つのハーネスを続けて流す。
-# まだ流さない: 上の規則で10問を選び、その10問だけのベンチ設定へ替えるまでは、20問のベンチを指している
 items:
-  - {kind: code, bench: code_terminal_bench, harness: pi}
-  - {kind: code, bench: code_terminal_bench, harness: opencode}
+  - {kind: code, bench: code_terminal_bench_h10, harness: pi}
+  - {kind: code, bench: code_terminal_bench_h10, harness: opencode}
 
-  - {kind: code, bench: code_swebench_verified, harness: opencode}
-  - {kind: code, bench: code_swebench_verified, harness: pi}
+  - {kind: code, bench: code_swebench_verified_h10, harness: opencode}
+  - {kind: code, bench: code_swebench_verified_h10, harness: pi}
