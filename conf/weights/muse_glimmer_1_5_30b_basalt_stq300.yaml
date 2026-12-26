@@ -1,0 +1,12 @@
+defaults:
+  - /base_model@base_model: muse_glimmer_1_5_30b
+
+id: muse-glimmer-1.5-30b-basalt-stq300
+name: "Muse Glimmer 1.5 (Basalt STQ-3.00bpw)"
+hf_repo: florian862-art/Muse-Glimmer-1.5-30B-STQ-Basalt
+files: [Muse-Glimmer-1.5-30B-STQ-3.00bpw-Attn3.50.basalt]
+quant: STQ-3.00bpw-Attn3.50
+size_gb: 14.9  # 13.86 GiB
+sha256: null
+location: local
+tags: []

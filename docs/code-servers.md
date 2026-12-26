@@ -77,3 +77,35 @@ uv run localbench-harness check claude-code codex \
   -o weights=deepseek_v4_1_flash_1214_uncensored_gsq_rco_iq2_xxs \
   -o server=deepseek_v4_1_flash_1214/ds1214_iq2xxs_code_np1
 ```
+
+## Muse Glimmer 1.5 STQ-3.00bpw と Basalt v0.11.0（128K）
+
+[重み](../conf/weights/muse_glimmer_1_5_30b_basalt_stq300.yaml)と[サーバ設定](../conf/server/muse_glimmer_1_5_30b/muse15_basalt_stq300_gpu0_128k.yaml)を次の Hydra 指定で選ぶ。emma の現配置では `weights.path` の上書きが必要になる。
+
+```text
+weights=muse_glimmer_1_5_30b_basalt_stq300
+server=muse_glimmer_1_5_30b/muse15_basalt_stq300_gpu0_128k
+weights.path=/home/emma/PrivateDev/models/basalt-muse15/Muse-Glimmer-1.5-30B-STQ-3.00bpw-Attn3.50.basalt
+```
+
+- [Basalt のビルド](../conf/engine/basalt_v0_11_0.yaml)は Blackwell（`sm_120`）専用。`LD_LIBRARY_PATH=/home/emma/PrivateDev/cuda-13.0/lib64` が必須で、起動時にエンジン設定から渡す。
+- RTX 5080（GPU0）単体で文脈長 131,072、KV は int8、投機デコードは `spec=16`、画像処理は `vision=dynamic`。VRAM を 300 MiB 予約し、推論予算を 20,000 トークン、別名を `local` に設定する。
+- LocalOps の実測（2026-12-26）では VRAM 使用量は 13,714 MiB、入力処理は 2,642〜2,729 tok/s。生成速度は動画で 235.9 tok/s（acc 32.6%）、コードの貪欲デコードで 219.8 tok/s（acc 27.9%）。上記の 80K・4k decode とは測定条件が異なる。
+
+## Muse Glimmer 1.5 と Basalt main（9b548604ea、128K）
+
+[main のエンジン設定](../conf/engine/basalt_main_20261226.yaml)は `--python` で v0.11.0 の仮想環境を指定する。文脈長と並列数の判定では `ctx-size` と `parallel` を優先し、各キーがなければ `max-context` と `max-running` を使う。並列数の指定がなければ 1 とする。
+
+emma では上の例の `server` を以下の設定に切り替える。3.50bpw では `weights=muse_glimmer_1_5_30b_basalt_stq350` と `weights.path=/home/emma/PrivateDev/models/basalt-muse15/Muse-Glimmer-1.5-30B-STQ-3.50bpw-Attn4.00.basalt` も指定する。
+
+LocalOps での実測（2026-12-26、RTX 5080 単体）。速度の単位は tok/s。
+
+| サーバ設定 | 条件 | VRAM（MiB） | 入力処理 | 生成 | acc |
+|---|---|---:|---:|---:|---:|
+| [3.00bpw](../conf/server/muse_glimmer_1_5_30b/muse15_basalt_main_stq300_gpu0_128k.yaml) | video_prob | 14,020 | 4,315.4 | 255.2 | 31.5% |
+| 3.00bpw | coding_greedy | 14,020 | 4,421.2 | 240.8 | 27.8% |
+| [3.50bpw](../conf/server/muse_glimmer_1_5_30b/muse15_basalt_stq350_gpu0_128k_auto.yaml) | kv-resident=auto、KLD 0.0353 | 14,780 | 4,301〜4,417 | 195.8〜219.5 | 不明 |
+
+3.00bpw の `basalt-bench struct` は 1,006.1 tok/s。`coding_ttl_lru` は 7/7、`vision_color` と `tool_multi` も合格した。LocalOps の v0.11.0 比の集計では入力処理が 58%、生成が 5.6〜41.8% 向上し、最大文脈長は 194K から 273K に伸びた。
+
+別条件の `--max-running 2` では 2 並列合計 253.40 tok/s（+35.3%）。`token_embd` をホストに配置した場合は文脈長 194,560 で VRAM 13,298 MiB、速度低下は 1% 以内だった。

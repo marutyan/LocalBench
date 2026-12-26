@@ -1,0 +1,10 @@
+# Blackwell（sm_120）専用ビルド。CUDA 13.0 の共有ライブラリが必要。
+id: basalt-v0.11.0
+kind: basalt
+binary: /home/emma/PrivateDev/LocalOps/.local_tools/basalt/bin/basalt
+source_dir: /home/emma/PrivateDev/LocalOps/.local_tools/basalt
+env:
+  LD_LIBRARY_PATH: /home/emma/PrivateDev/cuda-13.0/lib64
+host: 127.0.0.1
+port: 0
+startup_timeout_s: 600

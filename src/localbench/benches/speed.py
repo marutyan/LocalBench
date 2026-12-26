@@ -39,8 +39,8 @@ class SpeedPoint:
 
 def plan_points(bench_cfg: Mapping[str, Any], server_args: Mapping[str, Any]) -> list[SpeedPoint]:
     """入力長 × 同時実行数の全条件を並べ、サーバの文脈長と並列数に収まらない条件に理由を付ける。"""
-    ctx_size = int(server_args["ctx-size"])
-    parallel = int(server_args["parallel"])
+    ctx_size = int(server_args["ctx-size"] if "ctx-size" in server_args else server_args["max-context"])
+    parallel = int(server_args.get("parallel", server_args.get("max-running", 1)))
     unified = bool(server_args.get("kv-unified", False))
     output = int(bench_cfg["output_tokens"])
     points = []

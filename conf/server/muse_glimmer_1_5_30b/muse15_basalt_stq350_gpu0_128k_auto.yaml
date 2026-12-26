@@ -1,0 +1,24 @@
+defaults:
+  - /engine@engine: basalt_main_20261226
+
+id: muse15-basalt-stq350-gpu0-128k-auto
+name: Muse Glimmer 1.5 STQ-3.50bpw・Basalt main（9b548604ea）・RTX 5080 単体・128K
+status: candidate
+for_weights: [muse-glimmer-1.5-30b-basalt-stq350]
+cuda_visible_devices: "0"
+args:
+  gpu: 0
+  kv: int8
+  kv-resident: auto
+  max-context: 131072
+  spec: 16
+  vision: dynamic
+  vram-reserve-mib: 300
+  reasoning-budget-tokens: 20000
+  alias: local
+provenance:
+  decided_on: "2026-12-26"
+  report: null
+  summary: >-
+    LocalOps での実測。RTX 5080 単体で VRAM 14,780 MiB。
+    pp 4,301〜4,417 / tg 195.8〜219.5 tok/s。重みの KLD は 0.0353。

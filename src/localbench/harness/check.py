@@ -38,11 +38,11 @@ def load_config(overrides: list[str]) -> DictConfig:
 
 
 def context_window(server_args: dict[str, Any]) -> int:
-    """1本の会話に使える文脈長。KV を共有しない設定では、ctx-size をスロット数で割った値になる。"""
-    ctx_size = int(server_args["ctx-size"])
+    """1本の会話に使える文脈長。KV を共有しない設定では、総文脈長をスロット数で割った値になる。"""
+    ctx_size = int(server_args["ctx-size"] if "ctx-size" in server_args else server_args["max-context"])
     if server_args.get("kv-unified"):
         return ctx_size
-    return ctx_size // int(server_args.get("parallel") or 1)
+    return ctx_size // int(server_args.get("parallel", server_args.get("max-running")) or 1)
 
 
 def run_one(

@@ -187,3 +187,106 @@ def test_build_bench_selects_usage_benches(tmp_path):
         build_bench({"kind": "paperapp_accuracy", "paperapp_dir": "/x"}, {}, tmp_path), PaperappAccuracyBench
     )
     assert isinstance(build_bench({"kind": "paperbot_dryrun", "paperbot_dir": "/x"}, {}, tmp_path), PaperbotDryRunBench)
+
+
+def test_basalt_profile_start_and_health(tmp_path, monkeypatch):
+    from pathlib import Path
+    from unittest.mock import Mock, call
+
+    import httpx
+    from hydra import compose, initialize_config_dir
+    from omegaconf import open_dict
+
+    from localbench.engines import build_server
+    from localbench.engines.basalt import BasaltServer
+
+    filename = "Muse-Glimmer-1.5-30B-STQ-3.00bpw-Attn3.50.basalt"
+    model = f"/home/emma/PrivateDev/models/basalt-muse15/{filename}"
+    with initialize_config_dir(config_dir=str(Path(__file__).resolve().parents[1] / "conf"), version_base=None):
+        cfg = compose("config", overrides=[
+            "weights=muse_glimmer_1_5_30b_basalt_stq300",
+            "server=muse_glimmer_1_5_30b/muse15_basalt_stq300_gpu0_128k",
+            f"weights.path={model}",
+        ])
+    assert cfg.weights.base_model.id == "muse-glimmer-1.5-30b"
+    assert cfg.weights.files == [filename]
+    assert cfg.server.for_weights == [cfg.weights.id]
+    assert cfg.server.status == "candidate"
+    assert cfg.server.engine.id == "basalt-v0.11.0"
+    assert cfg.server.engine.port == 0
+    cfg.server.engine.port = 18080
+
+    with open_dict(cfg.server.args):
+        cfg.server.args.update({"flag": True, "disabled": False, "absent": None})
+    server = build_server(cfg.server, cfg.weights.path, tmp_path / "server.log")
+    assert isinstance(server, BasaltServer)
+    popen = Mock()
+    popen.return_value.poll.return_value = None
+    health = Mock(side_effect=[
+        httpx.ConnectError("起動中"),
+        httpx.Response(503, json={"loaded": True}),
+        httpx.Response(200, text="起動中"),
+        httpx.Response(200, json={}),
+        httpx.Response(200, json={"loaded": False}),
+        httpx.Response(200, json={"loaded": "true"}),
+        httpx.Response(200, json={"loaded": True}),
+    ])
+    monkeypatch.setattr("subprocess.Popen", popen)
+    monkeypatch.setattr("httpx.get", health)
+    monkeypatch.setattr("time.sleep", Mock())
+    monkeypatch.setattr("localbench.hostinfo.gpu_memory_used_mib", lambda: {})
+    monkeypatch.setattr(server, "_peak_rss_mib", lambda: 42)
+    server.start()
+    assert health.call_args_list == [call("http://127.0.0.1:18080/health", timeout=2)] * 7
+    assert popen.call_args.args[0] == [
+        "/home/emma/PrivateDev/LocalOps/.local_tools/basalt/bin/basalt", "serve", model,
+        "--host", "127.0.0.1", "--port", "18080", "--gpu", "0", "--kv", "int8",
+        "--max-context", "131072", "--spec", "16", "--vision", "dynamic", "--vram-reserve-mib", "300",
+        "--reasoning-budget-tokens", "20000", "--alias", "local", "--flag",
+    ]
+    env = popen.call_args.kwargs["env"]
+    assert env["LD_LIBRARY_PATH"] == "/home/emma/PrivateDev/cuda-13.0/lib64"
+    assert env["CUDA_VISIBLE_DEVICES"] == "0"
+    server.stop()
+    popen.return_value.terminate.assert_called_once()
+    assert server.stats()["peak_rss_mib"] == 42
+
+
+def test_basalt_context_and_parallel_limits():
+    from localbench.harness.check import context_window
+
+    args = {"max-context": 8192, "max-running": 2}
+    bench = {"input_tokens": [3840, 3841], "output_tokens": 256, "concurrency": [2, 3]}
+    assert context_window(args) == 4096
+    assert [p.skip_reason is None for p in plan_points(bench, args)] == [True, False, False, False]
+    assert context_window({**args, "ctx-size": 2048, "parallel": 1}) == 2048
+    assert context_window({**args, "kv-unified": True}) == 8192
+
+
+def test_basalt_main_profiles(tmp_path):
+    from localbench.engines import build_server
+    from localbench.harness.check import context_window, load_config
+
+    for quant, profile, suffix in [
+        ("300", "main_stq300_gpu0_128k", "3.00bpw-Attn3.50"),
+        ("350", "stq350_gpu0_128k_auto", "3.50bpw-Attn4.00"),
+    ]:
+        cfg = load_config([
+            f"weights=muse_glimmer_1_5_30b_basalt_stq{quant}",
+            f"server=muse_glimmer_1_5_30b/muse15_basalt_{profile}",
+        ])
+        assert cfg.server.for_weights == [cfg.weights.id]
+        assert cfg.weights.files == [f"Muse-Glimmer-1.5-30B-STQ-{suffix}.basalt"]
+        assert cfg.server.engine.id == "basalt-main-20261226"
+        cfg.server.engine.port = 18080
+        cmd = build_server(cfg.server, cfg.weights.path, tmp_path / "server.log").command()
+        assert cmd[:5] == [
+            "/home/emma/PrivateDev/LocalOps/.local_tools/basalt-main/bin/basalt",
+            "serve", cfg.weights.path, "--python",
+            "/home/emma/PrivateDev/LocalOps/.local_tools/basalt/.venv/bin/python",
+        ]
+        if quant == "350":
+            assert cmd[cmd.index("--kv-resident") + 1] == "auto"
+        assert context_window(cfg.server.args) == 131072
+        bench = {"input_tokens": [4096], "output_tokens": 256, "concurrency": [1, 2]}
+        assert [p.skip_reason is None for p in plan_points(bench, cfg.server.args)] == [True, False]

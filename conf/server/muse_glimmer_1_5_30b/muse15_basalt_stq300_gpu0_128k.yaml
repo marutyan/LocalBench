@@ -1,0 +1,26 @@
+defaults:
+  - /engine@engine: basalt_v0_11_0
+
+id: muse15-basalt-stq300-gpu0-128k
+name: Muse Glimmer 1.5 STQ-3.00bpw・Basalt v0.11.0・RTX 5080 単体・128K
+status: candidate
+for_weights: [muse-glimmer-1.5-30b-basalt-stq300]
+cuda_visible_devices: "0"
+args:
+  gpu: 0
+  kv: int8
+  max-context: 131072
+  spec: 16
+  vision: dynamic
+  vram-reserve-mib: 300
+  reasoning-budget-tokens: 20000
+  alias: local
+provenance:
+  decided_on: "2026-12-26"
+  report: null
+  summary: >-
+    LocalOps での実測。RTX 5080 単体で VRAM 13,714 MiB。
+    動画 235.9 tok/s（acc 32.6%）、コード greedy 219.8 tok/s（acc 27.9%）、
+    Prefill 2,642〜2,729 tok/s。
+    coding_ttl_lru 7/7 OK、video_pr_curve_full 24K tok ast=True Scene=True 5/5、
+    vision_color OK、tool_multi OK。

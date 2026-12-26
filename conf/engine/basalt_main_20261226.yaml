@@ -1,0 +1,11 @@
+# Basalt main（9b548604ea）。推論用の Python は v0.11.0 と共有する。
+id: basalt-main-20261226
+kind: basalt
+binary: /home/emma/PrivateDev/LocalOps/.local_tools/basalt-main/bin/basalt
+source_dir: /home/emma/PrivateDev/LocalOps/.local_tools/basalt-main
+python: /home/emma/PrivateDev/LocalOps/.local_tools/basalt/.venv/bin/python
+env:
+  LD_LIBRARY_PATH: /home/emma/PrivateDev/cuda-13.0/lib64
+host: 127.0.0.1
+port: 0
+startup_timeout_s: 600
