@@ -8,7 +8,7 @@
 
 | # | モデル | 量子化 | 最良構成 | 4k prefill | 4k decode | 32k decode | 4k/c4 合計 | VRAM (MiB) | 接続確認 |
 |---|---|---|---|---:|---:|---:|---:|---|---|
-| 1 | [Muse Glimmer 1.5 30B](https://huggingface.co/florian862-art/Muse-Glimmer-1.5-30B-STQ-Basalt) | STQ-3.50bpw-Attn4.00 | [Muse Glimmer 1.5 STQ-3.50bpw・Basalt main（9b548604ea）・RTX 5080 単体・128K](../conf/server/muse_glimmer_1_5_30b/muse15_basalt_stq350_gpu0_128k_auto.yaml)（候補） | 4102.7 | 288.2 | 236.6 | — | G0:14780, G1:1 | — |
+| 1 | [Muse Glimmer 1.5 30B](https://huggingface.co/florian862-art/Muse-Glimmer-1.5-30B-STQ-Basalt) | STQ-3.50bpw-Attn4.00 | [Muse Glimmer 1.5 STQ-3.50bpw・Basalt main（9b548604ea）・RTX 5080 単体・128K](../conf/server/muse_glimmer_1_5_30b/muse15_basalt_stq350_gpu0_128k_auto.yaml)（候補） | 4102.7 | 288.2 | 236.6 | — | G0:14780, G1:1 | mini-swe-agent ○ |
 | 2 | [Muse Glimmer 1.5 30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF) | INT4-Q4_K | [Muse Glimmer 1.5 INT4・2GPU(B2)・KV q4_0・DFlash2](../conf/server/muse_glimmer_1_5_30b/muse15_int4_b2_kvq4_dflash.yaml)（候補） | 1211.3 | 265.5 | 255.9 | — | G0:7364, G1:11672 | CC ○ / CX ○ |
 | 3 | [Muse Glimmer 1.5 30B](https://huggingface.co/florian862-art/Muse-Glimmer-1.5-30B-STQ-Basalt) | STQ-3.00bpw-Attn3.50 | [Muse Glimmer 1.5 STQ-3.00bpw・Basalt main（9b548604ea）・RTX 5080 単体・128K](../conf/server/muse_glimmer_1_5_30b/muse15_basalt_main_stq300_gpu0_128k.yaml)（候補） | 4120.8 | 254.8 | 287.5 | — | G0:14020, G1:1 | — |
 | 4 | [Muse Glimmer 1.5 30B](https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF) `非検閲` | Q6_K | [Muse Glimmer 1.5 非検閲Q6_K・2GPU(B2)・KV q8_0・DFlash2](../conf/server/muse_glimmer_1_5_30b/muse15_q6k_b2_kvq8_dflash.yaml)（候補） | 1129.0 | 245.4 | 234.7 | — | G0:9852, G1:15984 | CC ○ / CX ○ |
@@ -38,8 +38,9 @@
 | `deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs` | GSQ-RCO-IQ2_XXS-Engram-Q3_K | [DeepSeek-V4.1-Flash-1214 非検閲IQ2_XXS・コード向け1並列・文脈80K](../conf/server/deepseek_v4_1_flash_1214/ds1214_iq2xxs_code_np1.yaml)（候補） | [mini-SWE-agent](../conf/harness/mini_swe_agent.yaml) | 90% (18/20) | 20% (4/20) | 40% (8/20) | 24.3 | 判定不可 | — |
 | `gemma4-26b-a4b-it-mxfp4` | MXFP4 | [llama.cpp MXFP4・コード向け1並列・文脈80K](../conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1.yaml)（候補） | [mini-SWE-agent](../conf/harness/mini_swe_agent.yaml) | 50% (10/20) | 20% (4/20) | 75% (15/20) | 6.9 | 判定不可 | 166.8 |
 | `nemotron-cascade-3-30b-a3b-q4km` | Q4_K_M | [Cascade-3 30B Q4_K_M・2GPU(B2)・KV q8_0](../conf/server/nemotron_cascade_3_30b_a3b/cascade3_30b_b2_kvq8.yaml)（候補） | [mini-SWE-agent](../conf/harness/mini_swe_agent.yaml) | 60% (12/20) | 30% (6/20) | 50% (10/20) | 11.2 | 判定不可 | 166.1 |
+| `muse-glimmer-1.5-30b-basalt-stq350` | STQ-3.50bpw-Attn4.00 | [Muse Glimmer 1.5 STQ-3.50bpw・Basalt main（9b548604ea）・RTX 5080 単体・128K](../conf/server/muse_glimmer_1_5_30b/muse15_basalt_stq350_gpu0_128k_auto.yaml)（候補） | [mini-SWE-agent](../conf/harness/mini_swe_agent.yaml) | — | — | 95% (19/20) | 2.1 | 判定不可 | 288.2 |
 
-<details><summary>未計測の構成一覧（26 構成）</summary>
+<details><summary>未計測の構成一覧（25 構成）</summary>
 
 | 重み | 量子化 | 推論サーバ | ハーネス | SWE-bench Verified 合格率 | Terminal-Bench 合格率 | 自前課題 合格率 | 1課題の時間 (分) | ツール呼び出し失敗率 | decode tok/s |
 |---|---|---|---|---|---|---|---|---|---|
@@ -68,7 +69,6 @@
 | `glm-5.3-flash-abliterated-ud-iq2-xxs` | UD-IQ2_XXS | [GLM-5.3-Flash 非検閲IQ2_XXS・2GPU統合・moe-cache-fit・KV q8_0](../conf/server/glm_5_3_flash/glm53_flash_iq2xxs_unified_moefit_np4.yaml)（候補） | — | — | — | — | — | — | 27.7 |
 | `nemochonk-flash-422b-a24b-uncensored-iq2-xxs` | IQ2_XXS | [Mistral 5 Flash 422B 非検閲IQ2_XXS・2GPU統合・moe-cache-fit・KV q8_0](../conf/server/nemochonk_flash_422b_a24b/nemo_flash_422b_unified_moefit_np4.yaml)（候補） | — | — | — | — | — | — | 20.2 |
 | `muse-glimmer-1.5-30b-basalt-stq300` | STQ-3.00bpw-Attn3.50 | [Muse Glimmer 1.5 STQ-3.00bpw・Basalt main（9b548604ea）・RTX 5080 単体・128K](../conf/server/muse_glimmer_1_5_30b/muse15_basalt_main_stq300_gpu0_128k.yaml)（候補） | — | — | — | — | — | — | 254.8 |
-| `muse-glimmer-1.5-30b-basalt-stq350` | STQ-3.50bpw-Attn4.00 | [Muse Glimmer 1.5 STQ-3.50bpw・Basalt main（9b548604ea）・RTX 5080 単体・128K](../conf/server/muse_glimmer_1_5_30b/muse15_basalt_stq350_gpu0_128k_auto.yaml)（候補） | — | — | — | — | — | — | 288.2 |
 
 </details>
 

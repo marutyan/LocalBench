@@ -1,0 +1,204 @@
+{
+  "run_id": "20261226T221043__muse-glimmer-1.5-30b-basalt-stq350__muse15-basalt-stq350-gpu0-128k-auto__mini-swe-agent",
+  "created_at": "2026-12-26T22:10:43+09:00",
+  "status": "ok",
+  "weights_id": "muse-glimmer-1.5-30b-basalt-stq350",
+  "base_model_id": "muse-glimmer-1.5-30b",
+  "engine_id": "basalt-main-20261226",
+  "server_id": "muse15-basalt-stq350-gpu0-128k-auto",
+  "bench_id": "harness-smoke",
+  "host_id": "emma",
+  "production_paused": true,
+  "environment": {
+    "engine_commit": "9b54860",
+    "localbench_commit": "a0d6546",
+    "harness_version": "3.1.0"
+  },
+  "engine_stats": {
+    "command": [
+      "/home/emma/PrivateDev/LocalOps/.local_tools/basalt-main/bin/basalt",
+      "serve",
+      "/home/emma/PrivateDev/models/basalt-muse15/Muse-Glimmer-1.5-30B-STQ-3.50bpw-Attn4.00.basalt",
+      "--python",
+      "/home/emma/PrivateDev/LocalOps/.local_tools/basalt/.venv/bin/python",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "35293",
+      "--gpu",
+      "0",
+      "--kv",
+      "int8",
+      "--kv-resident",
+      "auto",
+      "--max-context",
+      "131072",
+      "--spec",
+      "16",
+      "--vision",
+      "dynamic",
+      "--vram-reserve-mib",
+      "300",
+      "--reasoning-budget-tokens",
+      "20000",
+      "--alias",
+      "local"
+    ],
+    "load_s": 9.12,
+    "gpu_memory_used_mib_after_load": {
+      "0": 14780,
+      "1": 1
+    },
+    "peak_rss_mib": 293
+  },
+  "metrics": {
+    "status": "ok",
+    "passed": 1,
+    "total": 1,
+    "pass_rate": 1.0,
+    "reason": "テストが通った",
+    "exit_code": 0,
+    "duration_s": 4.9,
+    "run_dir": "/home/emma/.local/share/localbench/harnesses/_runs/20261226T221043/mini-swe-agent"
+  },
+  "config": {
+    "host": {
+      "id": "emma",
+      "models_root": "/mnt/models",
+      "gdrive_remote": "gdrive",
+      "rclone_bin": "~/.local/bin/rclone",
+      "gpus": [
+        {
+          "index": 0,
+          "name": "RTX 5080",
+          "vram_gib": 16
+        },
+        {
+          "index": 1,
+          "name": "Quadro RTX 8000",
+          "vram_gib": 48
+        }
+      ],
+      "production_services": [
+        "actions-runner-paperbot",
+        "paperapp-worker",
+        "paperapp-translation-worker",
+        "gemma4-llm",
+        "paperapp-plamo-translate"
+      ],
+      "production_service_gpus": {
+        "paperapp-plamo-translate": [
+          "1"
+        ]
+      },
+      "harness_root": "~/.local/share/localbench/harnesses",
+      "node_version": "24.24.0",
+      "lock_file": "~/.local/share/localbench/run.lock",
+      "harbor_home": "~/.local/share/localbench/harbor/home",
+      "harbor_jobs_dir": "~/.local/share/localbench/harbor/jobs",
+      "harbor_datasets_dir": "~/.local/share/localbench/harbor/datasets",
+      "docker_config": "/home/emma/.docker",
+      "docker_bridge_host": "172.17.0.1",
+      "code_server_port": 18181
+    },
+    "weights": {
+      "base_model": {
+        "id": "muse-glimmer-1.5-30b",
+        "name": "Muse Glimmer 1.5 30B",
+        "hf_repo": "meta-models/Muse-Glimmer-1.5-30B",
+        "params_total_b": 29.6,
+        "params_active_b": 29.6,
+        "context_k": 1024,
+        "license": "apache-2.0",
+        "published": {
+          "source": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B",
+          "checked_on": "2026-12-19",
+          "scores": {
+            "deepswe_1_1": 74.1,
+            "terminal_bench_4_1": 34.9,
+            "terminal_bench_science_0_1": 18.1,
+            "hle_diamond": 24.7
+          },
+          "notes": {
+            "scores": "モデルカードの xhigh 設定の値",
+            "deepswe_1_1": "mini_swe_agent_v2 ハーネス",
+            "terminal_bench_4_1": "Artificial Analysis (AA) 条件",
+            "hle_diamond": "HLE Diamond (AA)"
+          }
+        }
+      },
+      "id": "muse-glimmer-1.5-30b-basalt-stq350",
+      "name": "Muse Glimmer 1.5 (Basalt STQ-3.50bpw)",
+      "hf_repo": "florian862-art/Muse-Glimmer-1.5-30B-STQ-Basalt",
+      "files": [
+        "Muse-Glimmer-1.5-30B-STQ-3.50bpw-Attn4.00.basalt"
+      ],
+      "quant": "STQ-3.50bpw-Attn4.00",
+      "size_gb": 16.45,
+      "sha256": null,
+      "location": "local",
+      "tags": [],
+      "path": "/home/emma/PrivateDev/models/basalt-muse15/Muse-Glimmer-1.5-30B-STQ-3.50bpw-Attn4.00.basalt"
+    },
+    "server": {
+      "engine": {
+        "id": "basalt-main-20261226",
+        "kind": "basalt",
+        "binary": "/home/emma/PrivateDev/LocalOps/.local_tools/basalt-main/bin/basalt",
+        "source_dir": "/home/emma/PrivateDev/LocalOps/.local_tools/basalt-main",
+        "python": "/home/emma/PrivateDev/LocalOps/.local_tools/basalt/.venv/bin/python",
+        "env": {
+          "LD_LIBRARY_PATH": "/home/emma/PrivateDev/cuda-13.0/lib64"
+        },
+        "host": "127.0.0.1",
+        "port": 0,
+        "startup_timeout_s": 600
+      },
+      "id": "muse15-basalt-stq350-gpu0-128k-auto",
+      "name": "Muse Glimmer 1.5 STQ-3.50bpw・Basalt main（9b548604ea）・RTX 5080 単体・128K",
+      "status": "candidate",
+      "for_weights": [
+        "muse-glimmer-1.5-30b-basalt-stq350"
+      ],
+      "cuda_visible_devices": "0",
+      "args": {
+        "gpu": 0,
+        "kv": "int8",
+        "kv-resident": "auto",
+        "max-context": 131072,
+        "spec": 16,
+        "vision": "dynamic",
+        "vram-reserve-mib": 300,
+        "reasoning-budget-tokens": 20000,
+        "alias": "local"
+      },
+      "provenance": {
+        "decided_on": "2026-12-26",
+        "report": null,
+        "summary": "LocalOps での実測。RTX 5080 単体で VRAM 14,780 MiB。 pp 4,301〜4,417 / tg 195.8〜219.5 tok/s。重みの KLD は 0.0353。"
+      }
+    },
+    "bench": {
+      "id": "speed",
+      "kind": "speed",
+      "input_tokens": [
+        512,
+        4096,
+        16384,
+        32768
+      ],
+      "output_tokens": 256,
+      "concurrency": [
+        1,
+        4
+      ],
+      "repeats": 3,
+      "warmup_requests": 1,
+      "request_timeout_s": 900
+    },
+    "results_dir": "results",
+    "pause_production": true
+  },
+  "error": null,
+  "harness_id": "mini-swe-agent"
+}
