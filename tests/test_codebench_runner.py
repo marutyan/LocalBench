@@ -703,7 +703,7 @@ def test_server_death_makes_record_incomplete_and_stops_following_harnesses(
 ):
     events: list[str] = []
     task_ids = _load_yaml("bench/code_swebench_verified.yaml")["task_ids"]
-    monkeypatch.setattr(code_cli, "_REPO_ROOT", tmp_path)
+    monkeypatch.setattr(code_cli, "REPO_ROOT", tmp_path)
 
     def fake_harbor(cmd: list[str], *, env: dict[str, str], stdin: Any) -> subprocess.CompletedProcess:
         """サーバが落ちた後も harbor は正常終了し、予定した20問すべての不合格を書き終えた状態を作る。"""

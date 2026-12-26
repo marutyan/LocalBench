@@ -62,7 +62,10 @@ class RcloneRemote:
         self._run = run
 
     def _query(self, command: list[str]) -> str | None:
-        # 一覧とハッシュの取得用。ディレクトリが無ければ None を返し、それ以外の失敗はエラーにする
+        """一覧とハッシュの取得用に rclone を実行し、標準出力を返す。
+
+        ディレクトリが無ければ None を返し、それ以外の失敗はエラーにする。
+        """
         result = self._run(command, capture_output=True, text=True)
         if result.returncode == _EXIT_DIRECTORY_NOT_FOUND:
             return None
@@ -71,7 +74,7 @@ class RcloneRemote:
         return result.stdout
 
     def _transfer(self, command: list[str]) -> None:
-        # 転送は時間がかかるので、rclone の進み具合をそのまま端末へ出す
+        """転送用に rclone を実行する。時間がかかるので、rclone の進み具合をそのまま端末へ出す。"""
         result = self._run(command)
         if result.returncode != 0:
             raise RcloneError(f"rclone が失敗した: {' '.join(command)}")

@@ -13,6 +13,7 @@ from localbench.report import upstream
 from localbench.report.catalog import WeightsInfo
 from localbench.report.tables import ConfigRow, speed_point
 
+# 測っていない値のセルに出す記号
 _NA = "—"
 
 
@@ -37,6 +38,7 @@ class ModelSummary:
 
 
 def _code_results(row: ConfigRow, harness_id: str, bench_ids: Sequence[str]) -> dict[str, tuple[int, int]]:
+    """1つの構成について、測ったベンチごとの (合格数, 問題数) を返す。測っていないベンチは含めない。"""
     results = {}
     for bench_id in bench_ids:
         record = row.code.get((harness_id, bench_id))
@@ -46,6 +48,7 @@ def _code_results(row: ConfigRow, harness_id: str, bench_ids: Sequence[str]) -> 
 
 
 def _coding_score(results: Mapping[str, tuple[int, int]], bench_ids: Sequence[str]) -> float | None:
+    """合格率のベンチごとの平均（%）を返す。一部しか測っていなければ、比較を誤らせないよう None を返す。"""
     if len(results) < len(bench_ids):
         return None
     return 100 * sum(passed / total for passed, total in results.values()) / len(bench_ids)

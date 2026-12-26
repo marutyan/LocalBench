@@ -96,15 +96,15 @@ def _kept_cfg(cuda_visible_devices: str, keep: list[str]):
 
 
 def test_kept_service_gpu_must_not_overlap_the_server():
-    from localbench.cli import _check_kept_services_gpus
+    from localbench.preflight import check_kept_services_gpus
 
-    _check_kept_services_gpus(_kept_cfg("0", ["plamo"]))
-    _check_kept_services_gpus(_kept_cfg("1", []))
+    check_kept_services_gpus(_kept_cfg("0", ["plamo"]))
+    check_kept_services_gpus(_kept_cfg("1", []))
     with pytest.raises(ValueError):
-        _check_kept_services_gpus(_kept_cfg("0,1", ["plamo"]))
+        check_kept_services_gpus(_kept_cfg("0,1", ["plamo"]))
     # GPU の分からないサービスは、重ならないと確かめられないので止める
     with pytest.raises(ValueError):
-        _check_kept_services_gpus(_kept_cfg("0", ["unknown"]))
+        check_kept_services_gpus(_kept_cfg("0", ["unknown"]))
 
 
 def test_exception_during_stopping_restores_already_stopped_services():

@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import contextlib
 import copy
-import hashlib
 import json
 import logging
 import os
@@ -43,8 +42,8 @@ from typing import Any
 import httpx
 from omegaconf import OmegaConf
 
-from localbench import cli as bench_cli
-from localbench import hostinfo, lock
+from localbench import REPO_ROOT, hostinfo, lock, preflight
+from localbench.checksum import sha256_file
 from localbench.codebench.runner import DEFAULT_MAX_OUTPUT_TOKENS, new_run_id
 from localbench.engines import build_server
 from localbench.engines.base import InferenceServer
@@ -53,12 +52,11 @@ from localbench.harness import check as harness_check
 from localbench.harness import install as inst
 from localbench.manimbench import drive, outputs, usage
 from localbench.production import ProductionPause
-from localbench.records import RunRecord, save_record
+from localbench.records import RunRecord, load_bench_records, save_record
 
 log = logging.getLogger(__name__)
 
-_REPO_ROOT = Path(__file__).resolve().parents[3]
-_CONF_DIR = _REPO_ROOT / "conf"
+_CONF_DIR = REPO_ROOT / "conf"
 # ベンチ設定の kind。conf/bench/*.yaml のうち、このベンチの実行役が扱うもの
 BENCH_KIND = "manim"
 # ベンチの指定が無いときに使う conf/bench/ の設定名
@@ -161,11 +159,6 @@ def missing_bundle_parts(bundle: Bundle, topic: str, tts_ids: Sequence[str], *, 
     if need_llm:
         required += [bundle.prompt, bundle.materials(topic)]
     return [str(p) for p in required if not p.exists()]
-
-
-def sha256_file(path: Path) -> str:
-    """ファイルの sha256。課題一式の版（bundle.json）の識別に使う。"""
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def load_tts_configs(conf_dir: Path = _CONF_DIR) -> dict[str, dict[str, Any]]:
@@ -1042,7 +1035,7 @@ def run_tts_stage(
     jp_font: str,
     run_cmd: CommandRunner = subprocess.run,
     popen: Callable[..., subprocess.Popen] = subprocess.Popen,
-    gpu_check: Callable[[str], None] = bench_cli._check_gpus_free,
+    gpu_check: Callable[[str], None] = preflight.check_gpus_free,
     grace_s: float = _KILL_GRACE_S,
 ) -> dict[str, Any]:
     """1つの TTS で、<動画> の写しに音声を作り、1080p30 で描き（Docker 内）、1本につないで品質を確かめる。
@@ -1295,7 +1288,7 @@ def build_plan(
     cfg = harness_check.load_config([*([] if has_bench else [f"bench={DEFAULT_BENCH}"]), *overrides])
     if cfg.bench.get("kind") != BENCH_KIND:
         raise ValueError(f"ManimBench のベンチ設定ではない: {cfg.bench.id}（kind={cfg.bench.get('kind')}）")
-    bench_cli._check_server_fits_weights(cfg)
+    preflight.check_server_fits_weights(cfg)
     bench = cfg.bench
     tts = select_tts(load_tts_configs(conf_dir), list(tts_ids or bench.tts_ids))
     bundle = Bundle(Path(bench.bundle_dir).expanduser())
@@ -1306,7 +1299,7 @@ def build_plan(
     paths = RunPaths(bundle.root / "runs" / short_id)
     continue_source = None
     if continue_run:
-        continue_source = load_source_record(_REPO_ROOT / cfg.results_dir, bench.id, continue_run)
+        continue_source = load_source_record(REPO_ROOT / cfg.results_dir, bench.id, continue_run)
         paths = RunPaths(Path(continue_source.environment["run_dir"]))
 
     harness = _load_harness(conf_dir)
@@ -1499,7 +1492,7 @@ def _preflight(plan: Plan) -> None:
     """本番を止める前に、重み、ハーネス、課題一式、版、uv、docker を確かめる。足りなければ記録を残さず止める。"""
     cfg = plan.cfg
     if not plan.skip_llm:
-        bench_cli._require_weights_files(cfg.weights)
+        preflight.require_weights_files(cfg.weights)
         if plan.harness_layout.bin_path is None or not plan.harness_layout.bin_path.exists():
             raise SystemExit(f"{HARNESS_ID} が導入されていない。先に `uv run localbench-harness install {HARNESS_ID}`")
     missing = missing_bundle_parts(plan.bundle, plan.topic, [t["id"] for t in plan.tts], need_llm=not plan.skip_llm)
@@ -1582,7 +1575,7 @@ def run_manimbench(plan: Plan) -> RunRecord:
     """計画に沿って1回の実行を行い、記録を保存して返す。実行役の例外は failed の記録として残す。"""
     _preflight(plan)
     cfg = plan.cfg
-    source = load_source_record(_REPO_ROOT / cfg.results_dir, cfg.bench.id, plan.skip_llm) if plan.skip_llm else None
+    source = load_source_record(REPO_ROOT / cfg.results_dir, cfg.bench.id, plan.skip_llm) if plan.skip_llm else None
     if source is not None and (source.weights_id, source.server_id) != (cfg.weights.id, cfg.server.id):
         raise SystemExit(f"前の実行は {source.weights_id} / {source.server_id} で、指定の重みと推論サーバ設定と違う")
     source_video = Path(source.environment["run_dir"]) / "video" if source else plan.paths.video
@@ -1592,7 +1585,7 @@ def run_manimbench(plan: Plan) -> RunRecord:
     environment = {
         "gpus": hostinfo.gpu_inventory(),
         "engine_commit": hostinfo.git_commit(cfg.server.engine.source_dir),
-        "localbench_commit": hostinfo.git_commit(_REPO_ROOT),
+        "localbench_commit": hostinfo.git_commit(REPO_ROOT),
         "harness_version": plan.harness_layout.version,
         "bundle_json_sha256": sha256_file(plan.bundle.bundle_json),
         "bundle_version": json.loads(plan.bundle.bundle_json.read_text()).get("version"),
@@ -1665,7 +1658,7 @@ def run_manimbench(plan: Plan) -> RunRecord:
             llm_continued_from_run_id=plan.continue_source.run_id if plan.continue_source else None,
             error=error,
         )
-        path = save_record(record, _REPO_ROOT / cfg.results_dir)
+        path = save_record(record, REPO_ROOT / cfg.results_dir)
     log.info("結果を保存: %s (status=%s)", path, record.status)
     return record
 
@@ -1714,7 +1707,7 @@ def _llm_stage(plan: Plan) -> tuple[dict[str, Any], dict[str, Any]]:
     """
     cfg = plan.cfg
     source = plan.continue_source
-    bench_cli._check_gpus_free(str(cfg.server.cuda_visible_devices))
+    preflight.check_gpus_free(str(cfg.server.cuda_visible_devices))
     previous_llm: dict[str, Any] = dict(source.metrics.get("llm") or {}) if source else {}
     if source is not None:
         # ロックを待つ間に同じ実行の続きが動いていないことを、ロックを取った後にもう一度確かめる
@@ -1803,11 +1796,6 @@ def complete_video_uploaded(
     return None
 
 
-def load_bench_records(results_dir: Path, bench_id: str) -> list[RunRecord]:
-    """results/<bench_id>/ の記録をすべて読む。"""
-    return [RunRecord(**json.loads(p.read_text())) for p in sorted((results_dir / bench_id).glob("*.json"))]
-
-
 def _upload_all(plan: Plan, entries: dict[str, dict[str, Any]], *, llm_completed: bool) -> None:
     """できた動画を Drive へ送る。送れない場合は理由を残す。本番を戻した後に行う。
 
@@ -1816,7 +1804,7 @@ def _upload_all(plan: Plan, entries: dict[str, dict[str, Any]], *, llm_completed
     """
     cfg = plan.cfg
     weights_id = cfg.weights.id
-    records = load_bench_records(_REPO_ROOT / cfg.results_dir, cfg.bench.id)
+    records = load_bench_records(REPO_ROOT / cfg.results_dir, cfg.bench.id, sort_by_created_at=False)
     for tts_id, entry in entries.items():
         if entry.get("status") != "ok":
             continue

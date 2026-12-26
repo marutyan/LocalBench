@@ -44,6 +44,7 @@ def _wait_translation_server(url: str, timeout_s: float) -> None:
 
 
 def _tally(checks: Mapping[str, Any]) -> dict[str, int]:
+    """採点結果の合格数と満点だけを取り出し、記録へ残す形にそろえる。"""
     return {"passed": int(checks["passed"]), "total": int(checks["total"])}
 
 
@@ -97,6 +98,7 @@ class PaperappAccuracyBench:
         self._repo = Path(bench_cfg["paperapp_dir"])
 
     def run(self, base_url: str) -> dict[str, Any]:
+        """paperapp の生成と採点のスクリプトを順に呼び、正確さと所要時間を metrics の形で返す。"""
         translation = self._cfg["translation"]
         _wait_translation_server(translation["url"], float(translation["ready_timeout_s"]))
         python = str(self._repo / "server/.venv/bin/python")

@@ -7,13 +7,13 @@
 - **対象**：`conf/weights/` のうち、ローカル（emma の `/mnt/models`）にあり、`results/speed/` と `results/harness-smoke/` で `llama-server` の起動と1つ以上のハーネスでの接続確認に合格している重み。既存の `conf/server/gemma4_26b_a4b_it/llamacpp_mxfp4_code_np1.yaml` はそのまま残し、他の対象9モデルのコード向けの設定を決めた（計10モデル）。30B〜35B の6モデルは、2GPU 構成の元設定（`*_b2_*`）がすでに1並列・文脈 81,920 で、コード向けの条件を満たすため、同じ値の写しは作らずに元設定をそのまま使う（同じ値の設定が別の ID で2つあると、結果の表に同じ中身の行が並ぶため）。新しく作ったのは、並列と文脈を変えた3モデル分だけである。
 - **元設定と変更点**：各モデルで記録上最も 4k decode が速く、接続確認も通った設定を元にした。`parallel: 1`、`ctx-size: 81920`、`alias: local`、`cache-reuse: 256` をそろえ、`--kv-unified` など並列用の指定は外した。
 - **文脈長を 81,920 にそろえた理由**：既存の Gemma 4 コード設定（GPU0 14,700 / 16,303 MiB）および大型 MoE 3モデル（GPU0 14,656〜15,166 / 16,303 MiB）が 81,920 トークンを上限目安としており、`docs/design.md` の「ハーネスの文脈長をそろえる」方針に合わせて全モデルを 81,920（80K）で統一した。30B〜35B クラスの6モデルは GPU1 に 30,000 MiB 以上の余裕があるため、長文脈の圧縮が頻発する場合は 131,072（128K）へ広げる余地がある。
-- **検証状態**：新規作成した3件はすべて `status: candidate`、`provenance.decided_on: 2026-12-20` であり、**GPU での実機起動と接続確認は未実施**である。Hydra による読み込みと `llama-server` 起動コマンドの組み立てのみ dry-run で確認済み。
+- **検証状態**：新規作成した3件はすべて `status: candidate`、`provenance.decided_on: 2026-12-20` である。このうち `qwen38fn_iq3s_code_np1` は SWE-bench Verified（mini-SWE-agent）で実機実行済み（19/20 合格、速度計測と接続確認は未記録）。残り2件（`ds1214_iq2xxs_code_np1`、`glm53_flash_iq2xxs_code_np1`）は **GPU での実機起動と接続確認が未実施**であり、Hydra による読み込みと `llama-server` 起動コマンドの組み立てのみ dry-run で確認済み。
 
 ## 設定一覧
 
 元設定の 4k decode（tok/s）降順に並べる。emma の GPU 上限は GPU0（RTX 5080）= 16,303 MiB、GPU1（Quadro RTX 8000）= 49,152 MiB、RAM = 124 GiB（約 126,976 MiB）。計測時は本番サービスを停止するため 2 GPU を専有できる。
 
-### コード向けに使う設定（9モデル。新規3件は未検証）
+### コード向けに使う設定（9モデル。新規3件のうち1件は SWE-bench Verified 計測済み、2件は未検証）
 
 | モデル（重み ID） | 作成した設定 | 元にした設定（コード向けに使う設定。4k decode / 接続確認） | 変えた値 | 見積もった VRAM (MiB) | 注意 |
 |---|---|---|---|---|---|

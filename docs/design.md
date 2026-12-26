@@ -43,7 +43,7 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
 - **公称値**は元モデル（`conf/base_model/`）に置く。量子化前のモデルについて配布元が発表した値であり、ここで測った値とは列を分けて表示する。値ごとに出典の URL と確認日を残す。
 - **推論サーバ設定**（`conf/server/<元モデル>/<手法>.yaml`）はモデルごとに調整した起動設定で、使うエンジン、GPU、起動オプション（llama-server の長い名前）、対象の重み、状態（本番・候補・旧本番・不採用・基準）、決めた経緯（日付、報告書、要約）を持つ。手法が2つあれば2つの設定になり、一覧表にも2行出る。試して不採用になった手法も経緯とともに残す。
 - **エンジン**（`conf/engine/`）は llama.cpp のビルドごとに分ける（ビルドによって対応する GPU が違う）。独自の推論エンジン（YASAKANI、PolyStrata など）も同じ形で置く。LocalBench から起動できるのは今は llama.cpp だけで、他は記録のみ。
-- 推論サーバの最適化は後で別の担当（Antigravity）が行う。2026-12-19 時点の設定は、paperapp の `evals/gemma4-opt-20261207/report.md` などの過去の記録から起こした。
+- 推論サーバ設定の探索と、上位の構成の `conf/server/` への追加は `localbench-tune` で行う。2026-12-19 時点の設定は、paperapp の `evals/gemma4-opt-20261207/report.md` などの過去の記録から起こした。
 
 ## ベンチ
 
@@ -52,7 +52,7 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
 | 速度 | 実装済み | 入力長（512 / 4k / 16k / 32k）× 同時実行数（1 / 4）ごとの prefill と decode の tok/s、最初のトークンまでの時間、合計出力 tok/s。各条件3回の中央値。読み込み時間、VRAM、ピーク RSS |
 | paperapp | 実装済み | paperapp の正確さ評価セット accuracy-set-v1 に対する「間違え率」：数式・引用・用語の欠落などの規則による採点、JSON 形式の不正、生成の失敗。1文あたりの時間。元の文に沿っているかと読みやすさは自動では判定できないので、当面は採点しない |
 | paperbot | 実装済み | 固定の論文20本で記事を生成し、Slack へ投稿できる形の出力がそろった割合（Slack へは送らない） |
-| コード | 予定 | 仕様の明確な実装課題をハーネスに渡し、テストの合否で採点する。課題は自分のリポジトリで過去に merge した変更と、公開ベンチの一部から作る |
+| コード | 実装済み | 仕様の明確な実装課題をハーネスに渡し、テストの合否で採点する。課題は自分のリポジトリで過去に merge した変更と、公開ベンチの一部から作る |
 
 速度は実測値だけを示し、「実用かどうか」の線引きはしない。
 
@@ -80,7 +80,7 @@ emma で動かすローカルLLMを、次の3つの用途で比べ、最も良�
 
 - 課題は3種類：SWE-bench Verified の一部（20問）、Terminal-Bench の一部（20問）、自前課題（paperapp・paperbot で過去に merge した変更から20問）。設定は `conf/bench/code_*.yaml`。
 - paperapp は private なので、自前課題の中身（仕様 YAML と生成した課題ディレクトリ）はこのリポジトリに置かず、実行環境のリポジトリ外ディレクトリへ作る。
-- 自前課題の探索と生成は `localbench-own-tasks`（`src/localbench/codebench/own_tasks.py`）で行う。`candidates <repo>` で first-parent 上のテスト変更を含む commit（merge commit と通常 commit の両方）から仕様 YAML の雛形を出し、`generate <spec.yaml> --out <dir> [--force]` で Harbor v0.30.0 形式の課題ディレクトリ（`task.toml`、`instruction.md`、`.git` 履歴を除いた `environment/`、隠しテストと採点スクリプトの `tests/`、oracle 確認用の `solution/`）を書き出す。
+- 自前課題の探索と生成は `localbench-own-tasks`（`src/localbench/codebench/own_tasks.py`、候補探しは `own_task_candidates.py`）で行う。`candidates <repo>` で first-parent 上のテスト変更を含む commit（merge commit と通常 commit の両方）から仕様 YAML の雛形を出し、`generate <spec.yaml> --out <dir> [--force]` で Harbor v0.30.0 形式の課題ディレクトリ（`task.toml`、`instruction.md`、`.git` 履歴を除いた `environment/`、隠しテストと採点スクリプトの `tests/`、oracle 確認用の `solution/`）を書き出す。
 - **自前課題の選び方**：main に merge 済みの変更のうち、テストを足すか変えていて、そのテストが Docker の中でネットワーク・GPU・秘密情報なしに決定的に通り、変更の目的を課題文で説明できるものを選ぶ。採点時に `pyproject.toml` を正解の版へ戻し、依存も入れ直さないので、依存の宣言（`pyproject.toml`、`uv.lock`）を変える必要がある変更は選ばない。課題文は英語で、PR や Issue の要求を正解のコードを明かさずに書く。ID は中身を表さない `own-paperapp-NN`・`own-paperbot-NN`（merge した順の通し番号）とする。
 - **採点での改ざん対策**：採点は Harbor の `environment_mode = "shared"` で、エージェントが変更した作業場所のまま隠しテストを動かす。テストの設定や収集の仕組みを書き換えて合格するのを防ぐため、`tests/test.sh` はテストの実行前に次を solution_commit の版へ戻す。
   - 各テストファイルの最も外側のテストディレクトリ（`tests/`、`server/tests/` など）の全体。中の `conftest.py`、`__init__.py`、テストが読む補助ファイルを含み、エージェントが足したファイルは消える。
@@ -154,13 +154,13 @@ opencode、pi、DeepSeek Harness、mini-SWE-agent、Hermes Agent、Claude Code�
   - 導入中と実行中の `HOME`、`XDG_*`、npm と uv のキャッシュは `harnesses/_home` へ向け、本物のホームの設定ファイルを読み書きさせない。npm のハーネスは LocalBench 専用の Node.js（`harnesses/_runtimes`、公式配布を sha256 照合して置く）で動かす。
   - 2026-12-19 の導入では、前後で chezmoi の管理ファイル288件の sha256、`~/.local/bin` の中身、`chezmoi status` が変わらないことを確かめた。
 - **接続確認**（`localbench-harness check`）：ハーネスごとに実行ごとの一時ホームと作業ディレクトリ（`harnesses/_runs/<実行ID>/<ハーネス>`）を作り、そこへ接続設定を書いて、calc.py のバグを直す最小の課題を解かせる。テストファイルが書き換えられておらず、テストが通れば合格とする。2026-12-19 に Gemma 4 MXFP4（コード向け1並列の設定）で8つ全てが合格した。
-- emma（Ubuntu 24.04）では AppArmor が非特権の名前空間を制限しているため、Codex の OS サンドボックスは全コマンドを拒否する。Codex は `danger-full-access` で動かし、隔離は一時ホームと一時作業ディレクトリで行う。本番の計測（SWE-bench など）は Docker の中で動かす予定。
-- 計測とハーネスの接続確認は、ロック（`~/.local/share/localbench/run.lock`）で1つずつ順に実行する。複数の担当（人、Claude、Antigravity）が emma で同時に計測しても、GPU と本番サービスの停止が重ならない。
+- emma（Ubuntu 24.04）では AppArmor が非特権の名前空間を制限しているため、Codex の OS サンドボックスは全コマンドを拒否する。Codex は `danger-full-access` で動かし、隔離は一時ホームと一時作業ディレクトリで行う。本番の計測（SWE-bench など）は Harbor で Docker の中で動かす。
+- 計測とハーネスの接続確認は、ロック（`~/.local/share/localbench/run.lock`）で1つずつ順に実行する。複数の人やエージェントが emma で同時に計測しても、GPU と本番サービスの停止が重ならない。
 
 - Claude Code は `ANTHROPIC_BASE_URL` で llama-server の Anthropic Messages API（`/v1/messages`）へ向ける。
 - Codex は `config.toml` の `[model_providers.<名前>]` に llama-server を登録する。Codex は Responses API（`/v1/responses`）を使う。
 - Antigravity は公式 CLI にローカル接続の設定が無いので、公式 SDK の `LocalOpenAIAgentConfig` で測る。
-- emma の llama.cpp ビルドのソースには3つのエンドポイントがある（2026-12-19 確認）。各ハーネスで実際に通るかは、最初の計測で確かめる。
+- emma の llama.cpp ビルドは3つのエンドポイントを持ち、8ハーネスすべてで接続確認に合格している（2026-12-19 確認）。
 - 本番のコードベンチは Harbor を使い、課題の Docker コンテナ内から `http://host.docker.internal:<ポート>/v1` の `llama-server` へ接続する。Harbor は LocalBench の依存に入れず隔離した venv で動かし、`PYTHONPATH=src` を通して `src/localbench/codebench/harbor_agents.py` の独自エージェントを読み込む。
   - `-a localbench.codebench.harbor_agents:AntigravitySdkLocal`：Harbor 標準の `antigravity-sdk` は Gemini API 専用で `LocalOpenAIAgentConfig` を使わないため、`BaseInstalledAgent` を継承して uv script を `/installed-agent/run_agent.py` へ配置し、OpenAI chat completions でローカル接続する（版は `--ak version=...`、既定 `0.1.24`）。
   - `-a localbench.codebench.harbor_agents:HermesLocal`：Harbor 標準の `hermes` は `config.yaml` に文脈長を書かず、Hermes Agent は 64,000 未満のモデルを起動時に拒否する（`llama-server` の報告値を自動で読めない場合がある）。標準の `Hermes` を継承し、`config.yaml` の `model.context_length`（`--ak context_length=...`、既定 `81920`）を足す。
@@ -240,16 +240,7 @@ opencode、pi、DeepSeek Harness、mini-SWE-agent、Hermes Agent、Claude Code�
 
 LocalBench から本番の起動設定を差し替えられるようにする。差し替える前の設定を保存し、1つのコマンドで元に戻せる形にする（未実装）。
 
-## 進め方
-
-1. 骨組み、速度ベンチ、README の一覧表（この PR）
-2. 重みの置き場（`/mnt/models` と Google Drive の出し入れ）
-3. paperapp と paperbot のベンチ（2026-12-19 実装）
-4. コードベンチとハーネス
-5. 本番への載せ替え
-
 ## 未確定・要確認
 
 - 本番の Gemma 4 MXFP4 の配布元（主要な配布元のどれとも sha256 が一致しない）
 - 手元の Qwen3.8-Flash-Next UD-IQ4_XS が、配布元の現在のファイルと同じか（分割数が違う）
-- 各ハーネスがローカル接続で実際に動くか

@@ -44,22 +44,12 @@ _VALID_NETWORK_MODES = frozenset({"public", "no-network"})
 # 課題 ID の制約。英小文字・数字・ハイフンのみとし、先頭を英数字にして Harbor のパッケージ名規則も満たす。
 _TASK_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
-# 候補探索でテスト格納ディレクトリとみなす階層名。
-_TEST_DIR_NAMES = frozenset({"test", "tests", "__tests__"})
+# テストを置くディレクトリとみなす名前。候補探しと、採点前に元へ戻すテストの範囲の決定で同じ値を使う。
+TEST_DIR_NAMES = frozenset({"test", "tests", "__tests__"})
 
 # pytest のテスト収集と設定に影響するファイル名。採点時にテストディレクトリの外にあるこれらを
 # solution_commit の版へ戻し、エージェントが設定や conftest を書き換えて合格するのを防ぐ。
 _TEST_CONFIG_NAMES = ("conftest.py", "pytest.ini", ".pytest.ini", "tox.ini", "setup.cfg", "pyproject.toml")
-
-# 候補探索でディレクトリ名に関わらずテストファイルとみなす命名パターン。
-_TEST_FILE_RES = (
-    re.compile(r"^test_.+\.py$"),
-    re.compile(r"^.+_test\.py$"),
-    re.compile(r"^.+\.(?:test|spec)\.(?:[cm]?[jt]sx?)$"),
-    re.compile(r"^.+_test\.(?:go|rs)$"),
-    re.compile(r"^.+_spec\.rb$"),
-    re.compile(r"^.+Test\.java$"),
-)
 
 # 仕様 YAML の 1 課題で受け付けるキー。誤記を黙って見逃さないよう検証に使う。
 _SPEC_KEYS = frozenset(
@@ -108,21 +98,6 @@ class TaskSpec:
     cpus: int | float = DEFAULT_CPUS
     memory_mb: int = DEFAULT_MEMORY_MB
     network_mode: str = DEFAULT_NETWORK_MODE
-
-
-@dataclass(frozen=True)
-class Candidate:
-    """リポジトリ履歴から抽出した自前課題の候補 1 件。"""
-
-    id: str
-    repo: Path
-    base_commit: str
-    solution_commit: str
-    is_merge: bool
-    subject: str
-    committed_at: str
-    test_files: tuple[str, ...]
-    changed_files: tuple[str, ...]
 
 
 def _toml_str(value: str) -> str:
@@ -366,7 +341,7 @@ def load_specs(spec_path: Path) -> list[TaskSpec]:
     return specs
 
 
-def _git_bytes(repo: Path, args: Sequence[str]) -> bytes:
+def git_bytes(repo: Path, args: Sequence[str]) -> bytes:
     """ローカル git リポジトリで git コマンドを実行し、標準出力を bytes のまま返す。"""
     if not repo.exists():
         raise OwnTaskError(f"リポジトリが見つからない: {repo}")
@@ -383,16 +358,16 @@ def _git_bytes(repo: Path, args: Sequence[str]) -> bytes:
 
 def _git_text(repo: Path, args: Sequence[str]) -> str:
     """ローカル git リポジトリで git コマンドを実行し、UTF-8 文字列として返す。"""
-    return _git_bytes(repo, args).decode("utf-8", errors="replace")
+    return git_bytes(repo, args).decode("utf-8", errors="replace")
 
 
-def _verify_git_repo(repo: Path) -> Path:
+def verify_git_repo(repo: Path) -> Path:
     """指定パスが有効な git リポジトリであることを確かめて解決済みパスを返す。"""
     _git_text(repo, ["rev-parse", "--git-dir"])
     return repo.resolve()
 
 
-def _resolve_commit(repo: Path, ref: str) -> str:
+def resolve_commit(repo: Path, ref: str) -> str:
     """ブランチ名や短縮ハッシュを完全な commit SHA へ解決し、commit の実在を確かめる。"""
     return _git_text(repo, ["rev-parse", "--verify", f"{ref}^{{commit}}"]).strip()
 
@@ -409,7 +384,7 @@ def _read_blob_from_commit(repo: Path, commit: str, rel_path: str) -> tuple[byte
     mode_str, obj_type, obj_id = parts
     if obj_type != "blob" or mode_str not in {"100644", "100755"}:
         raise OwnTaskError(f"`test_files` は通常ファイルのみ対応（{rel_path} は mode={mode_str}, type={obj_type}）")
-    content = _git_bytes(repo, ["cat-file", "blob", obj_id])
+    content = git_bytes(repo, ["cat-file", "blob", obj_id])
     file_mode = 0o755 if mode_str == "100755" else 0o644
     return content, file_mode
 
@@ -417,7 +392,7 @@ def _read_blob_from_commit(repo: Path, commit: str, rel_path: str) -> tuple[byte
 def _extract_commit_tree(repo: Path, commit: str, dest: Path, paths: Sequence[str] = ()) -> None:
     """`git archive` で指定 commit のツリー（paths を渡せばその部分だけ）を .git 無しで dest へ展開する。"""
     pathspecs = [f":(top,literal){path}" for path in paths]
-    archive_bytes = _git_bytes(repo, ["archive", "--format=tar", commit, *(["--", *pathspecs] if paths else [])])
+    archive_bytes = git_bytes(repo, ["archive", "--format=tar", commit, *(["--", *pathspecs] if paths else [])])
     dest.mkdir(parents=True, exist_ok=True)
     with tarfile.open(fileobj=io.BytesIO(archive_bytes), mode="r:") as tf:
         tf.extractall(dest, filter="data")
@@ -439,7 +414,7 @@ def protected_test_paths(test_files: Sequence[str]) -> tuple[tuple[str, ...], tu
     for rel in test_files:
         parents = PurePosixPath(rel).parts[:-1]
         for index, part in enumerate(parents):
-            if part.lower() in _TEST_DIR_NAMES:
+            if part.lower() in TEST_DIR_NAMES:
                 dirs.add(PurePosixPath(*parents[: index + 1]).as_posix())
                 break
 
@@ -465,7 +440,7 @@ def _build_solution_patch(
     # リネームのみの変更でも `patch -p1` / `git apply` の両方で扱えるよう `--no-renames` を使う。
     # テストファイルはグロブ解釈を避けるため literal pathspec で完全一致除外する。
     excludes = [f":(top,exclude,literal){path}" for path in test_files]
-    patch = _git_bytes(
+    patch = git_bytes(
         repo,
         ["diff", "--no-renames", "--binary", base_commit, solution_commit, "--", ".", *excludes],
     )
@@ -627,9 +602,9 @@ def generate_task(spec: TaskSpec, out_dir: Path, *, force: bool = False) -> Path
     if target_dir.exists() and not force:
         raise OwnTaskError(f"出力先に同名の課題が既にある（上書きするには --force を付ける）: {target_dir}")
 
-    repo = _verify_git_repo(spec.repo)
-    base_sha = _resolve_commit(repo, spec.base_commit)
-    solution_sha = _resolve_commit(repo, spec.solution_commit)
+    repo = verify_git_repo(spec.repo)
+    base_sha = resolve_commit(repo, spec.base_commit)
+    solution_sha = resolve_commit(repo, spec.solution_commit)
     if base_sha == solution_sha:
         raise OwnTaskError(f"base_commit と solution_commit が同じ commit を指している: {base_sha[:7]}")
 
@@ -698,141 +673,6 @@ def generate_from_spec(spec_path: Path, out_dir: Path, *, force: bool = False) -
     return [generate_task(spec, out_dir, force=force) for spec in specs]
 
 
-def is_test_file(path: str) -> bool:
-    """パスがテスト関連ファイル（tests/ 配下または代表的なテストファイル命名）かを判定する。"""
-    posix = PurePosixPath(path)
-    if any(part.lower() in _TEST_DIR_NAMES for part in posix.parts[:-1]):
-        return True
-    name = posix.name
-    return any(pattern.fullmatch(name) for pattern in _TEST_FILE_RES)
-
-
-def _slugify_candidate_id(subject: str, commit_sha: str, used: set[str]) -> str:
-    """commit メッセージと短縮ハッシュから、課題 ID 規則を満たす一意な ID を作る。"""
-    short = commit_sha[:7].lower()
-    slug = re.sub(r"[^a-z0-9]+", "-", subject.lower()).strip("-")[:40].strip("-")
-    base = f"{slug}-{short}" if slug else f"task-{short}"
-    candidate_id = base
-    suffix = 2
-    while candidate_id in used:
-        candidate_id = f"{base}-{suffix}"
-        suffix += 1
-    used.add(candidate_id)
-    return candidate_id
-
-
-def find_candidates(repo: Path, *, ref: str = "HEAD", limit: int | None = None) -> list[Candidate]:
-    """履歴の first-parent から、テスト追加・変更と本体変更の両方を含む commit を候補として列挙する。"""
-    if limit is not None and limit <= 0:
-        raise OwnTaskError(f"`limit` は 1 以上の整数が必要: {limit}")
-    resolved_repo = _verify_git_repo(repo)
-    _resolve_commit(resolved_repo, ref)
-
-    # `--first-parent` と `--diff-merges=first-parent` の併用により、merge commit は
-    # 1 番目の親との差分（merge された変更全体）を、通常 commit は親との差分を 1 回の git log で取れる。
-    raw = _git_bytes(
-        resolved_repo,
-        [
-            "log",
-            "--first-parent",
-            "--diff-merges=first-parent",
-            "--no-renames",
-            "--name-status",
-            "-z",
-            "--format=%x1e%H%x1f%P%x1f%cI%x1f%s%x1f",
-            ref,
-        ],
-    )
-
-    candidates: list[Candidate] = []
-    used_ids: set[str] = set()
-    for record in raw.split(b"\x1e"):
-        if not record:
-            continue
-        fields = record.split(b"\x1f", 4)
-        if len(fields) != 5:
-            continue
-        commit_sha = fields[0].decode("utf-8", errors="replace").strip()
-        parents = fields[1].decode("utf-8", errors="replace").split()
-        committed_at = fields[2].decode("utf-8", errors="replace").strip()
-        subject = fields[3].decode("utf-8", errors="replace").strip()
-        files_blob = fields[4].strip(b"\x00\n")
-
-        # 親が無い初回 commit は merge 前の状態が無いため候補にしない。
-        if not parents or not files_blob:
-            continue
-        base_commit = parents[0]
-        is_merge = len(parents) > 1
-
-        tokens = [tok.decode("utf-8", errors="surrogateescape") for tok in files_blob.split(b"\x00") if tok]
-        test_files: list[str] = []
-        changed_files: list[str] = []
-        for idx in range(0, len(tokens) - 1, 2):
-            status, rel_path = tokens[idx], tokens[idx + 1]
-            if is_test_file(rel_path):
-                # solution_commit で消されたテストは隠しテストとして取り出せないため除外する。
-                if not status.startswith("D"):
-                    test_files.append(rel_path)
-            else:
-                changed_files.append(rel_path)
-
-        if not test_files or not changed_files:
-            continue
-
-        candidates.append(
-            Candidate(
-                id=_slugify_candidate_id(subject, commit_sha, used_ids),
-                repo=resolved_repo,
-                base_commit=base_commit,
-                solution_commit=commit_sha,
-                is_merge=is_merge,
-                subject=subject,
-                committed_at=committed_at,
-                test_files=tuple(sorted(set(test_files))),
-                changed_files=tuple(sorted(set(changed_files))),
-            )
-        )
-        if limit is not None and len(candidates) >= limit:
-            break
-    return candidates
-
-
-def format_candidates_yaml(candidates: Sequence[Candidate]) -> str:
-    """候補一覧を、そのまま編集して generate へ渡せる YAML 雛形（instruction は空）に整形する。"""
-    if not candidates:
-        return "tasks: []\n"
-
-    blocks = ["tasks:"]
-    for cand in candidates:
-        kind = "merge" if cand.is_merge else "commit"
-        preview = ", ".join(cand.changed_files[:5])
-        if len(cand.changed_files) > 5:
-            preview += f" ほか {len(cand.changed_files) - 5} 件"
-        # 候補を選びやすいよう、commit の日付・種別・件名・変更ファイルを YAML コメントで添える。
-        blocks.append(f"  # {cand.committed_at} [{kind}] {cand.subject} (変更: {preview})")
-        entry = {
-            "id": cand.id,
-            "repo": str(cand.repo),
-            "base_commit": cand.base_commit,
-            "solution_commit": cand.solution_commit,
-            "instruction": "",
-            "test_files": list(cand.test_files),
-            "test_command": "",
-            "docker_base": DEFAULT_DOCKER_BASE,
-            "setup": [],
-            "workdir": DEFAULT_WORKDIR,
-            "agent_timeout_sec": DEFAULT_AGENT_TIMEOUT_SEC,
-            "verifier_timeout_sec": DEFAULT_VERIFIER_TIMEOUT_SEC,
-            "build_timeout_sec": DEFAULT_BUILD_TIMEOUT_SEC,
-            "cpus": DEFAULT_CPUS,
-            "memory_mb": DEFAULT_MEMORY_MB,
-        }
-        dumped = yaml.safe_dump([entry], allow_unicode=True, sort_keys=False).rstrip("\n")
-        indented = "\n".join(f"  {line}" for line in dumped.splitlines())
-        blocks.append(indented)
-    return "\n".join(blocks) + "\n"
-
-
 def build_parser() -> argparse.ArgumentParser:
     """コマンド `localbench-own-tasks` のサブコマンドと引数を定義する。"""
     parser = argparse.ArgumentParser(
@@ -869,6 +709,9 @@ def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
     try:
         if args.command == "candidates":
+            # 候補探しは、この module の git 操作と既定値を使う。循環 import を避けるため、使うときに読み込む
+            from localbench.codebench.own_task_candidates import find_candidates, format_candidates_yaml
+
             candidates = find_candidates(args.repo, ref=args.ref, limit=args.limit)
             sys.stdout.write(format_candidates_yaml(candidates))
             return

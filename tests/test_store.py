@@ -10,7 +10,7 @@ import pytest
 from hydra import compose, initialize_config_dir
 from omegaconf import OmegaConf
 
-from localbench.cli import missing_weights_files
+from localbench.preflight import missing_weights_files
 from localbench.store import ops
 from localbench.store.cli import StoreSettings, build_parser, load_settings, run_command, status_table
 from localbench.store.layout import WeightsFiles, local_paths, remote_file

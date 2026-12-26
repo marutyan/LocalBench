@@ -15,15 +15,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from localbench.codebench.own_tasks import (
-    OwnTaskError,
-    find_candidates,
-    format_candidates_yaml,
-    generate_from_spec,
-    is_test_file,
-    load_specs,
-    main,
-)
+from localbench.codebench.own_task_candidates import find_candidates, format_candidates_yaml, is_test_file
+from localbench.codebench.own_tasks import OwnTaskError, generate_from_spec, load_specs, main
 
 
 def _git_env() -> dict[str, str]:

@@ -57,13 +57,13 @@ def test_server_profile_must_target_the_selected_weights():
     import pytest
     from omegaconf import OmegaConf
 
-    from localbench.cli import _check_server_fits_weights
+    from localbench.preflight import check_server_fits_weights
 
     cfg = OmegaConf.create({"weights": {"id": "a"}, "server": {"id": "s", "for_weights": ["b"]}})
     with pytest.raises(ValueError):
-        _check_server_fits_weights(cfg)
+        check_server_fits_weights(cfg)
     cfg.server.for_weights = None
-    _check_server_fits_weights(cfg)
+    check_server_fits_weights(cfg)
 
 
 def _accuracy_inputs():

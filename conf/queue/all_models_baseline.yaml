@@ -138,7 +138,7 @@ items:
     bench: code_own_tasks
     harness: mini-swe-agent
 
-  # Qwen3.8-Flash-Next 非検閲 IQ3_S（91.4 tok/s、設定は未検証）
+  # Qwen3.8-Flash-Next 非検閲 IQ3_S（元設定で 91.4 tok/s。この設定は SWE-bench Verified だけ計測済み）
   - kind: code
     weights: qwen38_flash_next_gsq_rco_abliterated_iq3s
     server: qwen38_flash_next/qwen38fn_iq3s_code_np1

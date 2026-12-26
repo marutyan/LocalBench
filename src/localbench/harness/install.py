@@ -7,7 +7,6 @@ npm の `-g` は使わない。
 
 from __future__ import annotations
 
-import hashlib
 import subprocess
 import tarfile
 import urllib.request
@@ -16,11 +15,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from localbench.checksum import sha256_file
+
 # 導入と実行の両方で使う、隔離したホームのディレクトリ名（harness_root の直下）
 SANDBOX_HOME = "_home"
 # LocalBench 専用の実行環境（Node.js など）を置くディレクトリ名（harness_root の直下）
 RUNTIMES = "_runtimes"
 
+# subprocess.run と同じ呼び方をする関数。テストで差し替えるために受け取る
 CommandRunner = Callable[..., subprocess.CompletedProcess]
 
 
@@ -94,14 +96,6 @@ def install_commands(root: Path, harness: Mapping[str, Any], uv_bin: str) -> lis
     raise ValueError(f"未対応の導入方法: {spec['kind']}")
 
 
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as f:
-        for block in iter(lambda: f.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
 def ensure_node(root: Path, version: str) -> Path:
     """公式配布の Node.js を sha256 を照合して harness_root/_runtimes に置き、そのディレクトリを返す。"""
     name = f"node-v{version}-linux-x64"
@@ -114,7 +108,7 @@ def ensure_node(root: Path, version: str) -> Path:
     urllib.request.urlretrieve(f"{base}/{name}.tar.xz", download)
     sums = urllib.request.urlopen(f"{base}/SHASUMS256.txt").read().decode()
     expected = next(line.split()[0] for line in sums.splitlines() if line.endswith(f"  {name}.tar.xz"))
-    if _sha256(download) != expected:
+    if sha256_file(download) != expected:
         download.unlink()
         raise RuntimeError(f"Node.js の sha256 が公式の値と一致しない: {name}")
     with tarfile.open(download) as archive:

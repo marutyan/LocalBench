@@ -13,12 +13,13 @@ from pathlib import Path
 
 from hydra import compose, initialize_config_dir
 
+from localbench import REPO_ROOT
 from localbench.store import ops
 from localbench.store.layout import WeightsFiles, local_paths
 from localbench.store.rclone import RcloneError, RcloneRemote
 
-_REPO_ROOT = Path(__file__).resolve().parents[3]
-_CONF_DIR = _REPO_ROOT / "conf"
+# host と重みの設定を読む場所
+_CONF_DIR = REPO_ROOT / "conf"
 
 
 # localbench-models が使う設定。conf/host/<host>.yaml と conf/weights/*.yaml から作る
@@ -55,7 +56,10 @@ def find_weights(settings: StoreSettings, weights_id: str) -> WeightsFiles:
 
 
 def _files_label(present: int, total: int) -> str:
-    # 分割ファイルの一部だけがある状態を「あり」と見誤らないよう、数を出す
+    """ファイルがそろっているかの表示を作る。
+
+    分割ファイルの一部だけがある状態を「あり」と見誤らないよう、数を出す。
+    """
     if present == total:
         return "あり"
     return "なし" if present == 0 else f"一部 ({present}/{total})"
