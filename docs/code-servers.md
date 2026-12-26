@@ -127,3 +127,4 @@ LocalOps での実測（2026-12-26、RTX 5080 単体）。速度の単位は tok
 3.00bpw の `basalt-bench struct` は 1,006.1 tok/s。`coding_ttl_lru` は 7/7、`vision_color` と `tool_multi` も合格した。LocalOps の v0.11.0 比の集計では入力処理が 58%、生成が 5.6〜41.8% 向上し、最大文脈長は 194K から 273K に伸びた。
 
 別条件の `--max-running 2` では 2 並列合計 253.40 tok/s（+35.3%）。`token_embd` をホストに配置した場合は文脈長 194,560 で VRAM 13,298 MiB、速度低下は 1% 以内だった。
+- `speed` ベンチで `engine.kind: basalt` を使う場合は、`POST /detokenize` と `POST /v1/chat/completions`（`reasoning_effort="none"`）経由で計測する（`llama.cpp` の `/completion`・`ignore_eos: true` とはチャットテンプレート分と停止条件に差がある）。

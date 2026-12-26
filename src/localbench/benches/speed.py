@@ -66,14 +66,18 @@ def _median(values: list[float]) -> float | None:
 
 # llama-server に対して速度を測る。tokens を直接渡すので、入力長はトークン単位で正確にそろう。
 class SpeedBench:
-    def __init__(self, bench_cfg: Mapping[str, Any], server_args: Mapping[str, Any]) -> None:
+    def __init__(
+        self, bench_cfg: Mapping[str, Any], server_args: Mapping[str, Any], engine_kind: str = "llamacpp"
+    ) -> None:
         self._cfg = bench_cfg
         self._points = plan_points(bench_cfg, server_args)
         self._timeout = float(bench_cfg["request_timeout_s"])
+        self._engine_kind = engine_kind
+        self._model_alias = str(server_args.get("alias") or "local")
 
     def run(self, base_url: str) -> dict[str, Any]:
         """予熱の後に全条件を順に測り、容量を超える条件は理由を付けて飛ばし、metrics の形で返す。"""
-        client = httpx.Client(base_url=base_url, timeout=self._timeout)
+        client = httpx.Client(base_url=base_url, timeout=self._timeout, trust_env=False)
         max_input = max(p.input_tokens for p in self._points)
         filler = self._filler_tokens(client, max_input)
         for i in range(int(self._cfg["warmup_requests"])):
@@ -144,6 +148,8 @@ class SpeedBench:
         self, client: httpx.Client, prompt: list[int], barrier: threading.Barrier | None = None
     ) -> dict[str, Any]:
         """1回の生成をストリーミングで行い、サーバが返す速度と、最初のトークンまでの時間を返す。"""
+        if self._engine_kind == "basalt":
+            return self._request_basalt(client, prompt, barrier=barrier)
         body = {
             "prompt": prompt,
             "n_predict": int(self._cfg["output_tokens"]),
@@ -170,6 +176,51 @@ class SpeedBench:
                     timings = chunk.get("timings")
         if timings is None:
             raise RuntimeError("llama-server の応答に timings が無い")
+        return {
+            "prompt_n": timings["prompt_n"],
+            "prompt_tps": round(timings["prompt_per_second"], 2),
+            "predicted_n": timings["predicted_n"],
+            "decode_tps": round(timings["predicted_per_second"], 2),
+            "ttft_s": round(ttft, 3) if ttft is not None else None,
+        }
+
+    def _request_basalt(
+        self, client: httpx.Client, prompt: list[int], barrier: threading.Barrier | None = None
+    ) -> dict[str, Any]:
+        """Basalt 向けに /detokenize と /v1/chat/completions 経由で速度を測る。"""
+        text = client.post("/detokenize", json={"tokens": prompt}).raise_for_status().json()["content"]
+        # 合成文の続きとして十分な長さを生成させ、思考出力を抑えて純粋な decode 速度を測る
+        content = f"{text}\n\nContinue writing detailed technical prose about this topic without stopping."
+        body = {
+            "model": self._model_alias,
+            "messages": [{"role": "user", "content": content}],
+            "max_tokens": int(self._cfg["output_tokens"]),
+            "temperature": 0,
+            "reasoning_effort": "none",
+            "stream": True,
+        }
+        if barrier is not None:
+            barrier.wait()
+        sent = time.monotonic()
+        ttft = None
+        timings: dict[str, Any] | None = None
+        with client.stream("POST", "/v1/chat/completions", json=body) as response:
+            response.raise_for_status()
+            for line in response.iter_lines():
+                if not line.startswith("data: "):
+                    continue
+                payload = line[len("data: ") :]
+                if payload == "[DONE]":
+                    continue
+                chunk = json.loads(payload)
+                choices = chunk.get("choices") or []
+                delta = choices[0].get("delta") or {} if choices else {}
+                if ttft is None and (delta.get("content") or delta.get("reasoning_content")):
+                    ttft = time.monotonic() - sent
+                if chunk.get("timings"):
+                    timings = chunk["timings"]
+        if timings is None:
+            raise RuntimeError("Basalt の応答に timings が無い")
         return {
             "prompt_n": timings["prompt_n"],
             "prompt_tps": round(timings["prompt_per_second"], 2),

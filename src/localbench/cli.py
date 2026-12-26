@@ -70,7 +70,9 @@ def run(cfg: DictConfig) -> RunRecord:
             preflight.check_gpus_free(str(cfg.server.cuda_visible_devices))
             try:
                 server.start()
-                record.metrics = build_bench(cfg.bench, server_args, output_dir).run(server.base_url)
+                record.metrics = build_bench(
+                    cfg.bench, server_args, output_dir, engine_kind=str(cfg.server.engine.kind)
+                ).run(server.base_url)
             finally:
                 server.stop()
                 record.engine_stats = server.stats()

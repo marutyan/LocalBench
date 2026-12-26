@@ -290,3 +290,76 @@ def test_basalt_main_profiles(tmp_path):
         assert context_window(cfg.server.args) == 131072
         bench = {"input_tokens": [4096], "output_tokens": 256, "concurrency": [1, 2]}
         assert [p.skip_reason is None for p in plan_points(bench, cfg.server.args)] == [True, False]
+
+
+def test_speed_bench_basalt_uses_detokenize_and_chat_completions(tmp_path):
+    import json
+    from contextlib import contextmanager
+    from unittest.mock import Mock
+
+    import httpx
+
+    from localbench.benches import build_bench
+    from localbench.benches.speed import SpeedBench
+
+    bench_cfg = {
+        "kind": "speed",
+        "input_tokens": [8],
+        "output_tokens": 4,
+        "concurrency": [1],
+        "repeats": 1,
+        "warmup_requests": 0,
+        "request_timeout_s": 10,
+    }
+    bench = build_bench(bench_cfg, {"max-context": 4096, "alias": "local"}, tmp_path, engine_kind="basalt")
+    assert isinstance(bench, SpeedBench)
+
+    def fake_post(url: str, json: dict):
+        res = Mock()
+        res.raise_for_status.return_value = res
+        if url == "/tokenize":
+            res.json.return_value = {"tokens": [1, 2, 3, 4]}
+        elif url == "/detokenize":
+            assert len(json["tokens"]) == 8
+            res.json.return_value = {"content": "hello world"}
+        else:
+            raise AssertionError(f"unexpected post: {url}")
+        return res
+
+    sse_lines = [
+        "data: {\"choices\": [{\"delta\": {\"content\": \"Hi\"}}]}",
+        "data: "
+        + json.dumps(
+            {
+                "choices": [{"delta": {}}],
+                "timings": {
+                    "prompt_n": 20,
+                    "prompt_per_second": 3000.0,
+                    "predicted_n": 4,
+                    "predicted_per_second": 250.5,
+                },
+            }
+        ),
+        "data: [DONE]",
+    ]
+
+    @contextmanager
+    def fake_stream(method: str, url: str, json: dict):
+        assert method == "POST"
+        assert url == "/v1/chat/completions"
+        assert json["model"] == "local"
+        assert json["reasoning_effort"] == "none"
+        res = Mock()
+        res.raise_for_status.return_value = res
+        res.iter_lines.return_value = iter(sse_lines)
+        yield res
+
+    client = Mock(spec=httpx.Client)
+    client.post.side_effect = fake_post
+    client.stream.side_effect = fake_stream
+    result = bench._request(client, [1, 2, 3, 4, 5, 6, 7, 8])
+    assert result["prompt_n"] == 20
+    assert result["prompt_tps"] == 3000.0
+    assert result["predicted_n"] == 4
+    assert result["decode_tps"] == 250.5
+    assert result["ttft_s"] is not None

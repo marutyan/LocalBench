@@ -5,7 +5,7 @@ emma（RTX 5080 16GB + Quadro RTX 8000 48GB、RAM 124GB）で動かすローカ�
 ## 結果
 
 <!-- localbench:report:start -->
-最終更新: 2026-12-24
+最終更新: 2026-12-26
 
 <p>
 <img src="docs/figures/coding.svg" alt="コーディングの合格率" width="49%" align="top">
@@ -25,9 +25,11 @@ emma（RTX 5080 16GB + Quadro RTX 8000 48GB、RAM 124GB）で動かすローカ�
 | 7 | [DeepSeek-V4.1-Flash 非検閲](https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF) | GSQ-RCO-IQ2_XXS-Engram-Q3_K | **50%** | 18/20 | 9/10 (10+0) | 4/20 | 8/20 | 32 | 223 |
 | 8 | Gemma 4 26B-A4B (MXFP4) | MXFP4 | **48%** | 10/20 | 10/17 (0+3) | 4/20 | 15/20 | 179 | 14 |
 | 9 | [Cascade-3 30B](https://huggingface.co/Jpluethe/Nemotron-Labs-Cascade-3-30B-A3B-GGUF) | Q4_K_M | **47%** | 12/20 | 12/20 (0+0) | 6/20 | 10/20 | 166 | 24 |
-| 10 | [Mistral 5 Nano 非検閲](https://huggingface.co/AtomicChat/NemoChonk-Nano-95B-A7B-Uncensored-GGUF) | MXFP4_MOE | — | — | — | — | — | 67 | 53 |
-| 11 | [GLM-5.3-Flash 非検閲](https://huggingface.co/huihui-ai/Huihui-GLM-5.3-Flash-abliterated-GGUF) | UD-IQ2_XXS | — | — | — | — | — | 28 | 102 |
-| 12 | [Mistral 5 Flash 422B 非検閲](https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored-GGUF) | IQ2_XXS | — | — | — | — | — | 20 | 120 |
+| 10 | [Muse Glimmer 1.5 (Basalt STQ-3.50bpw)](https://huggingface.co/florian862-art/Muse-Glimmer-1.5-30B-STQ-Basalt) | STQ-3.50bpw-Attn4.00 | — | — | — | — | — | 288 | 16 |
+| 11 | [Muse Glimmer 1.5 (Basalt STQ-3.00bpw)](https://huggingface.co/florian862-art/Muse-Glimmer-1.5-30B-STQ-Basalt) | STQ-3.00bpw-Attn3.50 | — | — | — | — | — | 255 | 15 |
+| 12 | [Mistral 5 Nano 非検閲](https://huggingface.co/AtomicChat/NemoChonk-Nano-95B-A7B-Uncensored-GGUF) | MXFP4_MOE | — | — | — | — | — | 67 | 53 |
+| 13 | [GLM-5.3-Flash 非検閲](https://huggingface.co/huihui-ai/Huihui-GLM-5.3-Flash-abliterated-GGUF) | UD-IQ2_XXS | — | — | — | — | — | 28 | 102 |
+| 14 | [Mistral 5 Flash 422B 非検閲](https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored-GGUF) | IQ2_XXS | — | — | — | — | — | 20 | 120 |
 
 - コーディング: SWE-bench Verified、Terminal-Bench、自前課題の各20問を mini-SWE-agent で解かせた合格率の平均。3種とも測ったモデルだけに出す。
 - 取得を除く合格: SWE-bench Verified を解く途中で、元のリポジトリや配布物を外部から取得した課題を除いた合格数と、残った課題の数。かっこ内は取得した課題の数で、「PR・commit の中身」+「ファイル・配布物だけ」の順。「未判定」は調べていない記録で、0件とは違う。
