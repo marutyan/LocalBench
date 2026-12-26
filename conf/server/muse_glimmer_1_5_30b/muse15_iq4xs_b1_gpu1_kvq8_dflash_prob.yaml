@@ -1,0 +1,27 @@
+# Glimmer UD-IQ4_XS を GPU1 だけで動かす構成。muse15_int4_b1_gpu1_kvq8_dflash_prob.yaml と、重みのほかは同じ。
+# 量子化版による速度とツール引数の末尾の欠けの違いを、INT4・Q8_0 と同じ条件で比べるために用意した。
+defaults:
+- /engine@engine: llamacpp_20261224
+id: muse15-iq4xs-b1-gpu1-kvq8-dflash-prob
+name: Muse Glimmer 1.5 UD-IQ4_XS・GPU1(B1)・KV q8_0・DFlash2（確率的な下書き）
+status: candidate
+for_weights:
+- muse-glimmer-1.5-30b-ud-iq4xs
+cuda_visible_devices: '1'
+args:
+  n-gpu-layers: 999
+  flash-attn: 'on'
+  cache-reuse: 256
+  jinja: true
+  alias: local
+  fit: 'off'
+  parallel: 1
+  ctx-size: 81920
+  cache-type-k: q8_0
+  cache-type-v: q8_0
+  spec-type: draft-dflash
+  # 下書きモデルは INT4 と同じものを使う
+  model-draft: /mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+  spec-draft-n-max: 15
+  spec-draft-sampling: probabilistic
+  n-gpu-layers-draft: 999
