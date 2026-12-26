@@ -1,0 +1,112 @@
+# DeepSeek 1214 IQ2_XXS を実際の会話の入力で測り直す候補。上から順に測る。
+# 差分は server（1214の現行コード用設定）の args への上書き。null はその指定を外す。
+# 根拠: GPU1 はPCIe 3.0 x4でつながり、GPU側に無い専門家の転送が生成時間の大半と見られる（判定は1〜5）。
+weights: deepseek_v4_1_flash_1214_uncensored_gsq_rco_iq2_xxs
+server: deepseek_v4_1_flash_1214/ds1214_iq2xxs_code_np1
+# 全候補に共通。4にすると終了時に専門家キャッシュのhit、miss、転送量がログへ出る
+common:
+  log-verbosity: 4
+# ふるい分けで送る会話の文脈長。最後の確認では全部を送る
+screen_targets: [2000, 16000]
+# 第2段で流す候補。r01とr05は、準備の会話を1本流してから測り直す。r11は結果を見て中身を決めてから足す
+stage2:
+  - r01-base
+  - r05-place27-pinned
+  - r06-pinned-ub2048
+  - r07-pinned-cpushare50
+  - r12-pinned30-nodraft
+  - r08-pinned-dspark3
+  - r09-pinned-dspark5
+  - r10-pinned-new-engine
+# pinned_gib は固定メモリの必要量（GiB）。空きが足りなければ起動しない
+candidates:
+  - id: r01-base
+    why: 現行設定
+    args: {}
+
+  - id: r02-split12-48
+    why: GPU1の空き約14GBを専門家キャッシュに使う（キャッシュ約39GB→約52GB）
+    args:
+      tensor-split: "12,48"
+
+  - id: r03-cpushare90
+    why: キャッシュに無い専門家の9割を転送せずCPUで計算する
+    args:
+      moe-cache-cpu-share: 0.9
+
+  # 前半27層の専門家はRAMに置きGPU0（PCIe x16）が受け持つ。後半13層はGPU1に全部載せ、x4の転送を無くす
+  # moe-cache-fit はGPU1の残りの少なさに合わせてキャッシュを小さくするので使わず、大きさを直接書く
+  - id: r04-place27
+    why: 専門家の置き場所だけを変える（読み込みはmmapのまま）
+    args: &place
+      tensor-split: "26.5,14.5"
+      n-cpu-moe: 27
+      moe-cache-fit: null
+      moe-cache-mib: 8192
+
+  - id: r05-place27-pinned
+    pinned_gib: 83
+    why: RAM側の約81GiBを固定メモリに置き、GPUだけでキャッシュの検索と転送を行う
+    args: &pinned
+      <<: *place
+      load-mode: dio
+      lazy-mode: "on"
+
+  - id: r06-pinned-ub2048
+    pinned_gib: 83
+    why: 入力をまとめて読む単位を4倍にする（計算用メモリが増える分、キャッシュを6GBにする）
+    args:
+      <<: *pinned
+      ubatch-size: 2048
+      moe-cache-mib: 6144
+
+  - id: r07-pinned-cpushare50
+    pinned_gib: 83
+    why: キャッシュに無い専門家の半分をCPUで計算する
+    args:
+      <<: *pinned
+      moe-cache-cpu-share: 0.5
+
+  # 下書きモデル8.1GiBをGPU1に載せるため、GPU1に置く層を13から10へ減らす。配置の影響を分けるための対照
+  - id: r12-pinned30-nodraft
+    pinned_gib: 92
+    why: r08とr09の対照（RAM側30層、下書きなし）
+    args: &pinned30
+      <<: *pinned
+      tensor-split: "29.5,11.5"
+      n-cpu-moe: 30
+
+  - id: r08-pinned-dspark3
+    pinned_gib: 92
+    why: DSparkの先読み3
+    args: &dspark
+      <<: *pinned30
+      spec-type: draft-dspark
+      model-draft: /mnt/models/deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs/DeepSeek-V4.1-Flash-1214-DSpark.gguf
+      n-gpu-layers-draft: 999
+      spec-draft-device: CUDA1
+      spec-draft-n-max: 3
+
+  - id: r09-pinned-dspark5
+    pinned_gib: 92
+    why: DSparkの先読み5（学習時の上限）
+    args:
+      <<: *dspark
+      spec-draft-n-max: 5
+
+  - id: r10-pinned-new-engine
+    pinned_gib: 83
+    why: 2026-12-24版のエンジン（起動時に専門家キャッシュを埋める変更を含む）
+    engine: llamacpp_20261224
+    args:
+      <<: *pinned
+
+  # r06〜r10の良かった要素を合わせる。結果を見てから書き換える
+  - id: r11-combined
+    pinned_gib: 83
+    why: 良かった要素の組み合わせ（仮。r06とr07の両方が勝った場合）
+    args:
+      <<: *pinned
+      ubatch-size: 2048
+      moe-cache-mib: 6144
+      moe-cache-cpu-share: 0.5

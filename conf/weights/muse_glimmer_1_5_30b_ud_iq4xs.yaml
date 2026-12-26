@@ -1,0 +1,13 @@
+# unsloth 配布の UD-IQ4_XS 量子化（非検閲版ではない）。Meta 公式の INT4 とほぼ同じ大きさだが、変換元と量子化の方法が違う。
+defaults:
+  - /base_model@base_model: muse_glimmer_1_5_30b
+
+id: muse-glimmer-1.5-30b-ud-iq4xs
+name: "Muse Glimmer 1.5 (UD-IQ4_XS)"
+hf_repo: unsloth/Muse-Glimmer-1.5-30B-GGUF
+files: [Muse-Glimmer-1.5-30B-UD-IQ4_XS.gguf]
+quant: UD-IQ4_XS
+size_gb: 15.7
+sha256: 99ffe674d68fe1fa100f27b635cf7f75387f08a1660accad96a27609b89f412b
+location: local
+tags: []

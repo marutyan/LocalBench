@@ -93,6 +93,7 @@ def import_job_into_results(context: HarborJobContext) -> str:
         expected_n_tasks=context.expected_n_tasks,
         limit=context.limit,
         harbor_returncode=context.harbor_returncode,
+        incomplete_reason=context.incomplete_reason,
         base_model_id=context.base_model_id,
         host_id=context.host_id,
         production_paused=context.production_paused,

@@ -21,6 +21,9 @@ uv run localbench weights=gemma4_26b_a4b_it_mxfp4 server=gemma4_26b_a4b_it/llama
 # emma で: 複数の構成をまとめて測る（Hydra の multirun）
 uv run localbench -m weights=gemma4_26b_a4b_it_ud_q4_k_xl,gemma4_26b_a4b_it_ud_iq4_xs server=generic/baseline_gpu0
 
+# emma で: SWE-bench を測ったら、上流から取得した課題の判定を results/upstream_fetches.csv に書き足す（しないと「未判定」と出る）
+uv run python scripts/summarize_harness_runs.py --match __code-swebench-verified --write-verdicts
+
 # どこでも: results/ から上の一覧表を作り直す
 uv run localbench-report
 ```

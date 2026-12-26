@@ -9,6 +9,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from localbench.report import upstream
 from localbench.report.catalog import WeightsInfo
 from localbench.report.tables import ConfigRow, speed_point
 
@@ -27,6 +28,8 @@ class ModelSummary:
     coding: float | None
     # コードベンチ id ごとの (合格数, 問題数)。測っていないベンチは入れない
     code_passed: dict[str, tuple[int, int]]
+    # SWE-bench で上流から取得した課題の数と、除いた合格数。測っていないか未判定なら None
+    upstream: upstream.Tally | None
     # コーディングを測った推論サーバ設定の生成速度（tok/s）。散布図で使う
     coding_decode_tps: float | None
     # 全ての推論サーバ設定のうち最も速い生成速度（tok/s）
@@ -52,6 +55,7 @@ def summarize_models(
     rows: Sequence[ConfigRow],
     weights: Mapping[str, WeightsInfo],
     report_cfg: Mapping[str, Any],
+    verdicts: upstream.Verdicts,
 ) -> list[ModelSummary]:
     """記録のある重みごとに要約を作り、コーディングの高い順、次に生成速度の速い順に並べる。
 
@@ -83,6 +87,7 @@ def summarize_models(
         ]
         known = [d for d in decodes if d is not None]
         code_point = speed_point(code_row, head["input_tokens"], head["concurrency"]) if code_row else None
+        swe_record = code_row.code.get((harness_id, upstream.SWE_BENCH)) if code_row else None
         summaries.append(
             ModelSummary(
                 weights_id=weights_id,
@@ -92,6 +97,7 @@ def summarize_models(
                 hf_repo=info.hf_repo,
                 coding=_coding_score(code_passed, bench_ids),
                 code_passed=code_passed,
+                upstream=upstream.tally_record(swe_record, verdicts) if swe_record else None,
                 coding_decode_tps=(code_point or {}).get("decode_tps"),
                 best_decode_tps=max(known) if known else None,
             )
@@ -99,29 +105,47 @@ def summarize_models(
     return sorted(summaries, key=lambda s: (s.coding is None, -(s.coding or 0.0), -(s.best_decode_tps or 0.0)))
 
 
+def _bench_cells(summary: ModelSummary, bench_id: str) -> list[str]:
+    """ベンチ1つ分のマス。SWE-bench だけ、上流から取得した課題を除いた合格数と、取得した数を続ける。"""
+    passed = summary.code_passed.get(bench_id)
+    cells = [f"{passed[0]}/{passed[1]}" if passed else _NA]
+    if bench_id != upstream.SWE_BENCH:
+        return cells
+    if passed is None:
+        return [*cells, _NA]
+    t = summary.upstream
+    if t is None:
+        return [*cells, "未判定"]
+    return [*cells, "{}/{} ({}+{})".format(*t.passed_without_fetched, t.diff, t.file)]
+
+
 def overview_table(summaries: Sequence[ModelSummary], report_cfg: Mapping[str, Any]) -> str:
     """README に載せる、1行が1つの重みの表。詳しい構成や条件は載せない。"""
     benches = report_cfg.get("code_benches", [])
+    bench_header = []
+    for b in benches:
+        bench_header.append(b["label"])
+        if b["id"] == upstream.SWE_BENCH:
+            bench_header.append("取得を除く合格 (取得数)")
     header = [
         "#",
         "モデル",
         "量子化",
         "コーディング",
-        *[b["label"] for b in benches],
+        *bench_header,
         "生成速度 (tok/s)",
         "サイズ (GB)",
     ]
-    align = ["---:", "---", "---", "---:", *["---:"] * len(benches), "---:", "---:"]
+    align = ["---:", "---", "---", "---:", *["---:"] * len(bench_header), "---:", "---:"]
     lines = ["| " + " | ".join(header) + " |", "|" + "|".join(align) + "|"]
     for rank, s in enumerate(summaries, start=1):
         name = f"[{s.name}](https://huggingface.co/{s.hf_repo})" if s.hf_repo else s.name
-        passed = [s.code_passed.get(b["id"]) for b in benches]
         cells = [
             str(rank),
             name,
             s.quant,
             f"**{s.coding:.0f}%**" if s.coding is not None else _NA,
-            *[f"{x[0]}/{x[1]}" if x else _NA for x in passed],
+            *[cell for b in benches for cell in _bench_cells(s, b["id"])],
             f"{s.best_decode_tps:.0f}" if s.best_decode_tps is not None else _NA,
             f"{s.size_gb:.0f}",
         ]

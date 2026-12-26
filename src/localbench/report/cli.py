@@ -13,7 +13,7 @@ from typing import Any
 from omegaconf import OmegaConf
 
 from localbench.records import RunRecord, load_records
-from localbench.report import figures, overview, tables
+from localbench.report import figures, overview, tables, upstream
 from localbench.report.catalog import (
     HarnessInfo,
     ServerInfo,
@@ -44,6 +44,8 @@ class ReportInputs:
     manim_records: list[RunRecord]
     # 最も新しい記録の日付（YYYY-MM-DD）。記録が無ければ None
     latest_date: str | None
+    # SWE-bench の課題ごとの、上流から取得したものの判定
+    verdicts: upstream.Verdicts
 
 
 def load_inputs(repo_root: Path) -> ReportInputs:
@@ -61,7 +63,39 @@ def load_inputs(repo_root: Path) -> ReportInputs:
         rows=tables.group_by_config([r for r in records if r.bench_id not in manim_ids]),
         manim_records=[r for r in records if r.bench_id in manim_ids],
         latest_date=max((r.created_at[:10] for r in records if r.status == "ok"), default=None),
+        verdicts=upstream.load_verdicts(repo_root / "results" / upstream.VERDICTS_FILE),
     )
+
+
+def upstream_section(rows: list[tables.ConfigRow], verdicts: upstream.Verdicts) -> list[str]:
+    """docs/results.md に載せる、SWE-bench で上流から取得した課題の内訳と、読むときの注意。"""
+    return [
+        "### SWE-bench Verified で上流から取得した課題",
+        "",
+        "課題を解く途中で、元のリポジトリや配布物を外部から取得した課題の数と、それを除いた合格数。"
+        "実行したコマンドとその出力から機械的に判定した。「未判定」は軌跡を調べていない記録で、0件とは違う。",
+        "",
+        tables.upstream_table(rows, verdicts),
+        "",
+        "- 課題の環境から外部へ通信できるために起きた。通信を制限した測り直しはまだしていない。",
+        "- 取得したものを解答に使ったかは判定していない。取得した PR・commit が課題の修正そのものとは限らず、"
+        "ファイルや配布物の版が修正より新しいかも確かめていない。",
+        "- `pip install` による取得には、答えを探したのではなく依存を入れただけのものが含まれる。",
+        "- 取得したリポジトリの commit は、git で差分を表示したときに「PR・commit の中身」と数える。"
+        "書いたスクリプトを後から実行した取得と、clone 先や commit を変数で指定した表示は拾えないので、"
+        "実際より少ない可能性がある。",
+        "- 除いた後に残る課題はモデルごとに違うので、除いた後の率をモデル間で比べない。",
+        "- 順位と、ほかの表の合格率は、取得した課題を含めた値のままにしている。",
+        "",
+        "<details><summary>課題ごとの判定（取得か、その試みがあった課題だけ）</summary>",
+        "",
+        "「差分」は PR・commit の中身、「ファイル」はリポジトリのファイルか配布物、"
+        "「試みのみ」は失敗したか、検索や一覧だけで中身を得ていないもの。",
+        "",
+        tables.upstream_task_table(rows, verdicts),
+        "",
+        "</details>",
+    ]
 
 
 def render_details(inputs: ReportInputs) -> str:
@@ -101,6 +135,7 @@ def render_details(inputs: ReportInputs) -> str:
                 "",
                 "</details>",
             ]
+        coding_section += ["", *upstream_section(measured_rows, inputs.verdicts)]
     else:
         coding_section = [
             "本番コードベンチ（SWE-bench Verified / Terminal-Bench / 自前課題）はまだ未計測です。",
@@ -212,7 +247,7 @@ def render_overview(inputs: ReportInputs) -> tuple[str, dict[str, str]]:
     """README の自動生成範囲（図とモデルごとの表）の Markdown と、図の SVG（ファイル名から中身）を作る。"""
     cfg = inputs.report_cfg
     head = cfg["headline_speed"]
-    summaries = overview.summarize_models(inputs.rows, {w.id: w for w in inputs.weights}, cfg)
+    summaries = overview.summarize_models(inputs.rows, {w.id: w for w in inputs.weights}, cfg, inputs.verdicts)
     coded = [s for s in summaries if s.coding is not None]
     timed = [s for s in summaries if s.best_decode_tps is not None]
     bench_labels = "、".join(b["label"] for b in cfg.get("code_benches", []))
@@ -261,6 +296,13 @@ def render_overview(inputs: ReportInputs) -> tuple[str, dict[str, str]]:
         overview.overview_table(summaries, cfg) if summaries else "",
         "",
         f"- コーディング: {bench_labels}の各20問を {harness} で解かせた合格率の平均。3種とも測ったモデルだけに出す。",
+        "- 取得を除く合格: SWE-bench Verified を解く途中で、元のリポジトリや配布物を外部から取得した課題を除いた"
+        "合格数と、残った課題の数。かっこ内は取得した課題の数で、「PR・commit の中身」+「ファイル・配布物だけ」の順。"
+        "「未判定」は調べていない記録で、0件とは違う。",
+        "  - 課題の環境から外部へ通信できるために起きた。解答に使ったかは判定しておらず、"
+        "依存の導入（`pip install`）による取得も含む。通信を制限した測り直しはまだしていない。",
+        "  - 残る課題がモデルごとに違うので、除いた後の率をモデル間で比べない。"
+        "順位とコーディングの合格率は、除く前の値で決めている。",
         f"- 生成速度: 入力 {head['input_tokens']:,} トークン・同時実行 {head['concurrency']} の中央値。"
         "モデルごとに最も速い推論サーバ設定の値。",
         f"- 全ての構成の数値、速度の詳細、推論サーバ設定は [{DETAILS_PAGE}]({DETAILS_PAGE}) にある。",

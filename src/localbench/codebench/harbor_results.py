@@ -525,10 +525,12 @@ def judge_job_status(
     expected_n_tasks: int | None,
     limit: int | None = None,
     harbor_returncode: int | None = None,
+    incomplete_reason: str | None = None,
 ) -> tuple[str, str | None]:
     """集計済みのジョブが正式な結果として使えるかを判定し、(status, 理由) を返す。
 
     試走（--limit 付き）は trial、Harbor の非ゼロ終了・未完了・予定した課題集合との不一致は incomplete とする。
+    incomplete_reason は、ジョブの中身からは分からない理由（推論サーバが途中で落ちたなど）を呼び出し側が渡す。
     個々の試行の例外や時間切れは分母に残す不合格であり、ここでは不一致として扱わない。
     """
     reasons: list[str] = []
@@ -539,6 +541,8 @@ def judge_job_status(
         reasons.append(f"--limit {shown} の試走")
     if harbor_returncode is not None and harbor_returncode != 0:
         reasons.append(f"harbor run が終了コード {harbor_returncode} で終わった")
+    if incomplete_reason is not None:
+        reasons.append(incomplete_reason)
     if not metrics.get("job_finished"):
         reasons.append("Harbor のジョブが完了していない（result.json に finished_at が無い）")
 
@@ -639,6 +643,7 @@ def import_harbor_job(
     expected_n_tasks: int | None,
     limit: int | None = None,
     harbor_returncode: int | None = None,
+    incomplete_reason: str | None = None,
     base_model_id: str = "",
     host_id: str = "emma",
     production_paused: bool = True,
@@ -659,6 +664,7 @@ def import_harbor_job(
         expected_n_tasks=expected_n_tasks,
         limit=limit,
         harbor_returncode=harbor_returncode,
+        incomplete_reason=incomplete_reason,
     )
     record = build_run_record(
         metrics,

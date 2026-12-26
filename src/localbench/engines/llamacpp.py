@@ -126,6 +126,9 @@ class LlamaCppServer:
                 return int(line.split()[1]) // 1024
         return None
 
+    def is_running(self) -> bool:
+        return self._process is not None and self._process.poll() is None
+
     def stop(self) -> None:
         if self._process is None or self._process.poll() is not None:
             return

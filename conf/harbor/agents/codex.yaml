@@ -1,4 +1,5 @@
 # Codex CLI を Harbor 経由でローカルの llama-server（Responses API）へつなぐ設定。
+# reasoning effort は送らない。Muse Glimmer 1.5 のテンプレートは未指定を xhigh として扱う。
 id: codex
 agent: codex
 model: openai/local
@@ -7,9 +8,24 @@ api_format: openai_responses
 api_key_name: null
 kwargs:
   version: "0.179.0"
+  # Web 検索は OpenAI 側で動くツールで、ローカルの推論サーバでは使えない
+  web_search: disabled
   # 推論サーバの文脈長を Codex の config.toml に渡す
   config:
     model_context_window: "{context_window}"
+    # 組み込みの openai のままだと、文脈が約9割に達したときの要約を llama-server に無いサーバ側の機能へ頼み、
+    # 課題が必ず異常終了する。独自の接続先にすると、要約もふつうの応答として行う（接続先の URL は Harbor が入れる）
+    model_provider: localbench
+    model_providers:
+      localbench:
+        name: LocalBench llama-server
+        env_key: OPENAI_API_KEY
+        wire_api: responses
+    features:
+      # 推論サーバに画像の入力部が無く、画像を送ると 500 エラーで課題が異常終了するので、画像を読むツールを外す
+      view_image: false
+    # ログインシェルは課題コンテナの /etc/profile が PATH を作り直し、Codex が用意する apply_patch が見つからなくなる
+    allow_login_shell: false
     # 利用統計の送信と起動時の更新確認を止める。Codex 0.179.0 には出力上限の設定項目が無い
     analytics:
       enabled: false

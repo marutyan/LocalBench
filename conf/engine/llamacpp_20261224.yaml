@@ -1,0 +1,10 @@
+# 20261224 ビルドの llama.cpp（commit d5805a3, CUDA_ARCH=75;120a-real）。scripts/build-llamacpp.sh で生成。
+id: llamacpp-20261224
+kind: llamacpp
+binary: /home/emma/PrivateDev/llamacpp-20261224/build/bin/llama-server
+source_dir: /home/emma/PrivateDev/llamacpp-20261224
+env:
+  LD_LIBRARY_PATH: /home/emma/PrivateDev/cuda-13.0/lib64
+host: 127.0.0.1
+port: 0
+startup_timeout_s: 600

@@ -1,0 +1,40 @@
+# 事前の基準（生成が5%以上低下なら退ける）で退けた候補。Terminal-Bench の再計測では使わない。
+# ds1214_iq2xxs_code_np1_place27 と同じ配置で、入力を2048トークンずつ計算し、長い入力の読み込みを速くしたもの。
+defaults:
+  - /engine@engine: llamacpp_20261219
+id: ds1214-iq2xxs-code-np1-place27-ub2048
+name: DeepSeek-V4.1-Flash-1214 非検閲IQ2_XXS・コード向け1並列・文脈80K・27層RAM固定・ubatch2048
+status: rejected
+for_weights: [deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs]
+cuda_visible_devices: "0,1"
+args:
+  n-gpu-layers: 999
+  flash-attn: "on"
+  cache-reuse: 256
+  jinja: true
+  alias: local
+  fit: "off"
+  threads: 12
+  batch-size: 2048
+  ubatch-size: 2048
+  load-mode: dio
+  lazy-mode: "on"
+  parallel: 1
+  ctx-size: 81920
+  cache-type-k: q8_0
+  cache-type-v: q8_0
+  split-mode: layer
+  tensor-split: "26.5,14.5"
+  n-cpu-moe: 27
+  # GPU0 に ubatch 2048 の計算用メモリ（約3GiB）を置くため、place27 の 8192 から減らす
+  moe-cache-mib: 6144
+provenance:
+  decided_on: "2026-12-25"
+  report: null
+  summary: >-
+    実作業の会話を送り直した計測（12要求、1回だけ）で生成33.4 tok/s、入力455 tok/s。
+    ds1214-iq2xxs-code-np1-place27 は同じ計測で36.3と303。準備の会話を除いた8要求では32.9と475、place27 は35.8と309。
+    生成が約8%遅く、計測前に決めた「生成が5%以上低下したら退ける」に当たるので退けた。
+    前回の Terminal-Bench のトークン数（新しく計算した入力51.8万、生成35.5万）に当てはめると、推論時間は place27 とほぼ同じ（約2%長い）見込み。
+    読み込み後のGPU使用量は G0 13386 / G1 47982 MiB、終了時のログで G1 の空きは351 MiB。G1 を他のプロセスと共有できない。
+    メモリの最大RSSは 89809 MiB。計測した文脈は約2万トークンまで。

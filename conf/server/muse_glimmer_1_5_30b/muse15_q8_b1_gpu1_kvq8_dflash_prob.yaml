@@ -1,0 +1,33 @@
+# Glimmer Q8_0 を GPU1 だけで動かす構成。muse15_int4_b1_gpu1_kvq8_dflash_prob.yaml と、重みのほかは同じ。
+# INT4 よりツール引数の末尾の欠けが少なかったので、量子化版の候補として用意した（docs/code-servers.md）。
+defaults:
+- /engine@engine: llamacpp_20261224
+id: muse15-q8-b1-gpu1-kvq8-dflash-prob
+name: Muse Glimmer 1.5 Q8_0・GPU1(B1)・KV q8_0・DFlash2（確率的な下書き）
+status: candidate
+for_weights:
+- muse-glimmer-1.5-30b-q8
+cuda_visible_devices: '1'
+args:
+  n-gpu-layers: 999
+  flash-attn: 'on'
+  cache-reuse: 256
+  jinja: true
+  alias: local
+  fit: 'off'
+  parallel: 1
+  ctx-size: 81920
+  cache-type-k: q8_0
+  cache-type-v: q8_0
+  spec-type: draft-dflash
+  # 下書きモデルは INT4 と同じものを使う
+  model-draft: /mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+  spec-draft-n-max: 15
+  spec-draft-sampling: probabilistic
+  n-gpu-layers-draft: 999
+provenance:
+  decided_on: '2026-12-25'
+  report: null
+  summary: '実作業の会話12要求×3 seed（出力の上限8192、温度1.0）で生成 49.8〜53.3 tok/s、入力は約 825 tok/s。同じ要求の INT4 は
+    生成 67.9〜71.2、入力約 760。生成量を1要求500トークンにそろえた合計は 193〜200秒で、INT4 の 171〜175秒より約14%長い。
+    先読みの本数などは INT4 で決めた値のままで、Q8_0 では調べていない。VRAM は起動後で 30320 MiB。'
