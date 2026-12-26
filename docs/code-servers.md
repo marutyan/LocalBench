@@ -128,3 +128,34 @@ LocalOps での実測（2026-12-26、RTX 5080 単体）。速度の単位は tok
 
 別条件の `--max-running 2` では 2 並列合計 253.40 tok/s（+35.3%）。`token_embd` をホストに配置した場合は文脈長 194,560 で VRAM 13,298 MiB、速度低下は 1% 以内だった。
 - `speed` ベンチで `engine.kind: basalt` を使う場合は、`POST /detokenize` と `POST /v1/chat/completions`（`reasoning_effort="none"`）経由で計測する（`llama.cpp` の `/completion`・`ignore_eos: true` とはチャットテンプレート分と停止条件に差がある）。
+
+## DeepSeek-V4.1-Flash-1214 の Maya-S・他エンジン知見と emma 上限（参考・LocalBench 未計測）
+
+LocalOps での調査・実機計測（2026-12-26）の知見を参考情報として残す。`Maya-S` および Project Maya / Strata での LocalBench 計測は実施していない（`results/` の数値には含めない）。
+
+### LocalOps 実測の要点（`emma_current`: RTX 5080 + Quadro RTX 8000, RAM 124 GiB）
+
+| 構成 | ctx | `prefill_4k` (tok/s) | `coding` tg | `tool` / `py_ast` tg | VRAM G0 / G1 (MiB) | ピーク RSS / 最小空き RAM |
+| --- | ---: | ---: | ---: | --- | --- | --- |
+| **Project Maya v1.2.42 × `Maya-S`**（`IQ2_XXS` / `Q8_0` dense / `Q6_K` Engram, `dspark-xs2`） | 64K | 323.68 | **27.99** | **44.76 / 45.25** | 15,368 / 47,896 | 96,063 MiB / 23.91 GiB |
+| Project Maya v1.2.42 × `Maya-S`（128K 起動＋4K 入力検証） | 128K | 323.59 | 27.30 | 34.93 / 43.23 | 15,362 / 47,890 | 97,606 MiB / 23.62 GiB |
+| Project Maya v1.2.42 × 旧 `GSQ-RCO`（`Q3_K` Engram） | 64K | 339.37 | 25.20 | 27.92 / 27.65 | 15,352 / 47,890 | 91,501 MiB / 29.17 GiB |
+| Strata v0.2.44 × 旧 `GSQ-RCO`（split, DSpark off） | 8K | 184.27 | 24.33 | 23.76 / 28.25 | 15,258 / 47,822 | 81,354 MiB / 35.5 GiB |
+| `llama.cpp` opt × 旧 `GSQ-RCO`（`cpu-share=1.00`, no draft） | 80K | **398.51** | 15.23 | — | 14,730 / 34,212 | 110,716 MiB / 116.5 GiB |
+
+- **`Maya-S` の 3 階層配置**: 計 314.9 GB のうち、計算本体（約 154 GB）は VRAM 64 GB + DRAM 90〜95 GB に全量常駐し、NVMe SSD 上の `Q6_K` Engram（161.28 GB）のみトークンごとにハッシュで数行ずつ遅延読込する。KLD 0.112、対 API 5 テスト平均 98.5% kept。
+- **旧 `GSQ-RCO` 比で高速化した要因**: ドラフタ `dspark-xs2.bin`（4.13 GB）が旧 DSpark（8.37 GB）の半サイズになり、GPU0（RTX 5080）の trunk expert 常駐枠が ~456 から 748 へ拡大した。
+- **PCIe 帯域差**: Maya 起動プローブで CUDA0（RTX 5080）= 42.7〜48.6 GB/s、CUDA1（Quadro RTX 8000）= 3.2 GB/s と大差があるため、GPU1 はストリーミングを抑止して常駐領域として使う構成になる。
+
+### コミュニティ最速水準と emma の現実的上限
+
+| 環境帯 | 代表構成（公式リーダーボード / 公開ベンチ） | Prefill (tok/s) | Decode (tok/s) |
+| --- | --- | ---: | ---: |
+| マルチ GPU（4並列） | 4× RTX 4090 24GB + 2× Xeon 8380（Maya-S 1214, Engram RAM） | 6,168〜6,845 (128K–362K) | 130〜211（コード） |
+| サーバー級（4並列） | 2× H100 80GB + Xeon 8488C（Maya-M, `--tp 2`） | 3,852 (8K) | 179.2 |
+| 単体ハイエンド（1並列） | 1× RTX PRO 6000 Blackwell 96GB（Maya-S 1214, DSpark） | 5,053 (80K) | 100.7（短文）/ 88.4 (80K) |
+| Blackwell 単体系 | Basalt `STQ-1.750bpw-v2`（122.1 GiB resident） | 1,768 (16K) | 45〜47（文章）/ 104（JSON） |
+| コンシューマ近傍 | RTX 5090 + 2× RTX 8000 / 2× RTX 3090 + DDR5 2ch | 467〜712 (8K) | 33.3〜45.7 |
+
+- **emma の現実的天井（推測）**: DDR5 2ch 帯域・GPU1 PCIe 3.2 GB/s・合計 64 GB VRAM の制約から、未検証の `data/expert-profile-ds4.bin`（ホット Expert 優先配置）や `--prefill-chunk` 調整を入れても、通常 Decode **35〜45 tok/s**・長文 Prefill **500〜1,000+ tok/s** 程度が上限の見込み。
+- **運用判断（LocalBench 非計測理由）**: 2 GPU + DRAM 約 96 GiB を占有する割に速度が日常開発のメイン用途には見合わないため、追加チューニングと LocalBench 計測は見送り、主軸は **Muse Glimmer 1.5（Basalt STQ）** とする。
