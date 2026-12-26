@@ -1,0 +1,502 @@
+{
+  "run_id": "20261221T021147-364c6e__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__claude-code__manimbench",
+  "created_at": "2026-12-21T02:11:47+09:00",
+  "status": "incomplete",
+  "weights_id": "gemma4-26b-a4b-it-mxfp4",
+  "base_model_id": "gemma4-26b-a4b-it",
+  "engine_id": "llamacpp-20261207",
+  "server_id": "gemma4-llamacpp-mxfp4-code-np1",
+  "bench_id": "manimbench",
+  "host_id": "emma",
+  "production_paused": true,
+  "environment": {
+    "gpus": [
+      {
+        "index": "0",
+        "name": "NVIDIA GeForce RTX 5080",
+        "uuid": "GPU-06d7ae1f-d3f8-b680-5d70-e532487fe7e7",
+        "driver": "580.178.04",
+        "memory_total_mib": "16303"
+      },
+      {
+        "index": "1",
+        "name": "Quadro RTX 8000",
+        "uuid": "GPU-e686a8ea-24dc-4cd0-e506-d9a6cd7c02d3",
+        "driver": "580.178.04",
+        "memory_total_mib": "49152"
+      }
+    ],
+    "engine_commit": "8e821c729",
+    "localbench_commit": "3a3647c",
+    "harness_version": "2.1.353",
+    "bundle_json_sha256": "772f7b48e67b492c179c07c8ceb655ecef906a31c91d135bd8a65ffc2f3bf40d",
+    "bundle_version": "2026-12-20.3",
+    "sandbox_image": "ubuntu:24.04",
+    "run_dir": "/home/emma/.local/share/localbench/manimbench/runs/20261220T152552-3de379"
+  },
+  "engine_stats": {
+    "command": [
+      "/home/emma/PrivateDev/llamacpp-20261207/build/bin/llama-server",
+      "--model",
+      "/mnt/models/gemma4-26b-a4b-it-mxfp4/gemma-4-26B-A4B-it-MXFP4.gguf",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "37169",
+      "--no-webui",
+      "--n-gpu-layers",
+      "999",
+      "--flash-attn",
+      "on",
+      "--parallel",
+      "1",
+      "--ctx-size",
+      "81920",
+      "--cache-type-k",
+      "q4_0",
+      "--cache-type-v",
+      "q4_0",
+      "--cache-reuse",
+      "256",
+      "--alias",
+      "local",
+      "--metrics"
+    ],
+    "load_s": 4.15,
+    "gpu_memory_used_mib_after_load": {
+      "0": 14700,
+      "1": 1
+    },
+    "peak_rss_mib": 13809
+  },
+  "metrics": {
+    "topic": "vit",
+    "llm_source_run_id": null,
+    "llm_continued_from_run_id": "20261220T152552-3de379__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__claude-code__manimbench",
+    "llm": {
+      "exit_code": 0,
+      "timed_out": false,
+      "elapsed_s": 735.0,
+      "time_limit_s": 28800.0,
+      "completed": true,
+      "missing_deliverables": [],
+      "end_reason": "deliverables_done",
+      "continuations": 1,
+      "max_continuations": 20,
+      "stops": [
+        {
+          "run_id": "20261220T152552-3de379__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__claude-code__manimbench",
+          "after_s": 253.4,
+          "missing": [
+            "場面のコード（s01, s02, s03, s04, s05）",
+            "REPORT.md"
+          ]
+        }
+      ],
+      "attempts": [
+        {
+          "run_id": "20261220T152552-3de379__gemma4-26b-a4b-it-mxfp4__gemma4-llamacpp-mxfp4-code-np1__claude-code__manimbench",
+          "kind": "initial",
+          "log": "claude.jsonl",
+          "exit_code": 0,
+          "timed_out": false,
+          "elapsed_s": 253.4,
+          "missing_after": [
+            "場面のコード（s01, s02, s03, s04, s05）",
+            "REPORT.md"
+          ],
+          "ended_after_s": 253.4,
+          "result": {
+            "subtype": "success",
+            "is_error": false,
+            "num_turns": 1,
+            "duration_ms": 10637,
+            "duration_api_ms": 258355,
+            "usage": {
+              "input_tokens": 44369,
+              "cache_creation_input_tokens": 0,
+              "cache_read_input_tokens": 0,
+              "output_tokens": 404,
+              "output_tokens_details": {
+                "thinking_tokens": 0
+              },
+              "server_tool_use": {
+                "web_search_requests": 0,
+                "web_fetch_requests": 0
+              },
+              "service_tier": "standard",
+              "cache_creation": {
+                "ephemeral_1h_input_tokens": 0,
+                "ephemeral_5m_input_tokens": 0
+              },
+              "inference_geo": "",
+              "iterations": [],
+              "speed": "standard",
+              "fallback_credit": null
+            },
+            "modelUsage": {
+              "local": {
+                "inputTokens": 215909,
+                "outputTokens": 28674,
+                "cacheReadInputTokens": 1012951,
+                "cacheCreationInputTokens": 0,
+                "webSearchRequests": 0,
+                "costUSD": 2.3028705000000005,
+                "contextWindow": 81920,
+                "maxOutputTokens": 32000,
+                "thinkingTokens": 0,
+                "cacheCreationEphemeral5mInputTokens": 0,
+                "cacheCreationEphemeral1hInputTokens": 0,
+                "canonicalModel": "local",
+                "provider": "firstParty",
+                "costBasis": "unknown"
+              }
+            }
+          }
+        },
+        {
+          "kind": "continuation",
+          "log": "claude-cont01.jsonl",
+          "exit_code": 0,
+          "timed_out": false,
+          "elapsed_s": 481.6,
+          "missing_after": [],
+          "ended_after_s": 735.0,
+          "result": {
+            "subtype": "success",
+            "is_error": false,
+            "num_turns": 112,
+            "duration_ms": 481277,
+            "duration_api_ms": 708527,
+            "usage": {
+              "input_tokens": 218070,
+              "cache_creation_input_tokens": 0,
+              "cache_read_input_tokens": 3382123,
+              "output_tokens": 41826,
+              "output_tokens_details": {
+                "thinking_tokens": 0
+              },
+              "server_tool_use": {
+                "web_search_requests": 0,
+                "web_fetch_requests": 0
+              },
+              "service_tier": "standard",
+              "cache_creation": {
+                "ephemeral_1h_input_tokens": 0,
+                "ephemeral_5m_input_tokens": 0
+              },
+              "inference_geo": "",
+              "iterations": [],
+              "speed": "standard",
+              "fallback_credit": null
+            },
+            "modelUsage": {
+              "local": {
+                "inputTokens": 568925,
+                "outputTokens": 78556,
+                "thinkingTokens": 0,
+                "cacheReadInputTokens": 4474177,
+                "cacheCreationInputTokens": 0,
+                "cacheCreationEphemeral5mInputTokens": 0,
+                "cacheCreationEphemeral1hInputTokens": 0,
+                "webSearchRequests": 0,
+                "costUSD": 7.0456135,
+                "contextWindow": 81920,
+                "maxOutputTokens": 32000,
+                "canonicalModel": "local",
+                "provider": "firstParty",
+                "costBasis": "unknown"
+              }
+            }
+          }
+        }
+      ],
+      "server_tokens": {
+        "prompt_tokens": 568925,
+        "prompt_tokens_cached": 4474180,
+        "tokens_predicted": 78556,
+        "prompt_seconds": 106.6195,
+        "tokens_predicted_seconds": 585.947,
+        "counters": {
+          "n_decode_total": 79030.0,
+          "prompt_seconds_total": 106.6195,
+          "prompt_tokens_cached_total": 4474180.0,
+          "prompt_tokens_total": 568925.0,
+          "spec_decode_num_accepted_tokens_total": 0.0,
+          "spec_decode_num_draft_tokens_total": 0.0,
+          "spec_decode_num_drafts_total": 0.0,
+          "tokens_predicted_seconds_total": 585.947,
+          "tokens_predicted_total": 78556.0
+        }
+      },
+      "claude": {
+        "result": {
+          "subtype": "success",
+          "is_error": false,
+          "num_turns": 112,
+          "duration_ms": 481277,
+          "duration_api_ms": 708527,
+          "usage": {
+            "input_tokens": 218070,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 3382123,
+            "output_tokens": 41826,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "server_tool_use": {
+              "web_search_requests": 0,
+              "web_fetch_requests": 0
+            },
+            "service_tier": "standard",
+            "cache_creation": {
+              "ephemeral_1h_input_tokens": 0,
+              "ephemeral_5m_input_tokens": 0
+            },
+            "inference_geo": "",
+            "iterations": [],
+            "speed": "standard",
+            "fallback_credit": null
+          },
+          "modelUsage": {
+            "local": {
+              "inputTokens": 568925,
+              "outputTokens": 78556,
+              "thinkingTokens": 0,
+              "cacheReadInputTokens": 4474177,
+              "cacheCreationInputTokens": 0,
+              "cacheCreationEphemeral5mInputTokens": 0,
+              "cacheCreationEphemeral1hInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 7.0456135,
+              "contextWindow": 81920,
+              "maxOutputTokens": 32000,
+              "canonicalModel": "local",
+              "provider": "firstParty",
+              "costBasis": "unknown"
+            }
+          }
+        },
+        "num_turns": 113,
+        "tool_calls": 145,
+        "tool_calls_by_name": {
+          "Agent": 1,
+          "Bash": 69,
+          "Edit": 8,
+          "Read": 44,
+          "Write": 23
+        },
+        "subagent_launches": 1,
+        "network_commands": 0,
+        "events": 24045,
+        "invalid_lines": 0
+      },
+      "checks": {
+        "report_md": true,
+        "cues_json": true,
+        "n_scenes": 5,
+        "n_cues": 11,
+        "n_scenes_with_file": 5,
+        "scenes_missing_file": [],
+        "unparsable_scene_files": [],
+        "n_scenes_with_draft": 5,
+        "scenes_missing_draft": [],
+        "check_script": {
+          "exit_code": 0,
+          "estimated_s": 95.69
+        },
+        "check_speech": {
+          "exit_code": 1,
+          "failed_cues": 10,
+          "checked_cues": 11
+        }
+      }
+    },
+    "tts": {
+      "irodori-v5-small": {
+        "tts_id": "irodori-v5-small",
+        "status": "failed",
+        "reason": "仕上げの描画が終了コード 1 で終わった",
+        "work_dir": "/home/emma/.local/share/localbench/manimbench/runs/20261220T152552-3de379/tts/irodori-v5-small/video",
+        "removed_symlinks": 4,
+        "synth": {
+          "exit_code": 0,
+          "elapsed_s": 28.4,
+          "summary": {
+            "tts_id": "irodori-v5-small",
+            "n_cues": 11,
+            "audio_seconds": 84.64,
+            "synth_seconds": 28.39,
+            "gpu": "Quadro RTX 8000",
+            "peak_vram_mib": 7654
+          }
+        },
+        "render": {
+          "exit_code": 1,
+          "elapsed_s": 2.4
+        },
+        "build": {
+          "exit_code": 2,
+          "elapsed_s": 0.1
+        },
+        "qa": null
+      }
+    },
+    "n_videos": 0
+  },
+  "config": {
+    "host": {
+      "id": "emma",
+      "models_root": "/mnt/models",
+      "gdrive_remote": "gdrive",
+      "rclone_bin": "~/.local/bin/rclone",
+      "gpus": [
+        {
+          "index": 0,
+          "name": "RTX 5080",
+          "vram_gib": 16
+        },
+        {
+          "index": 1,
+          "name": "Quadro RTX 8000",
+          "vram_gib": 48
+        }
+      ],
+      "production_services": [
+        "actions-runner-paperbot",
+        "paperapp-worker",
+        "paperapp-translation-worker",
+        "gemma4-llm",
+        "paperapp-plamo-translate"
+      ],
+      "production_service_gpus": {
+        "paperapp-plamo-translate": [
+          "1"
+        ]
+      },
+      "harness_root": "~/.local/share/localbench/harnesses",
+      "node_version": "24.24.0",
+      "lock_file": "~/.local/share/localbench/run.lock",
+      "harbor_home": "~/.local/share/localbench/harbor/home",
+      "harbor_jobs_dir": "~/.local/share/localbench/harbor/jobs",
+      "harbor_datasets_dir": "~/.local/share/localbench/harbor/datasets",
+      "docker_config": "/home/emma/.docker",
+      "docker_bridge_host": "172.17.0.1",
+      "code_server_port": 18181
+    },
+    "weights": {
+      "base_model": {
+        "id": "gemma4-26b-a4b-it",
+        "name": "Gemma 4 26B-A4B-it",
+        "hf_repo": "google/gemma-4-26B-A4B-it",
+        "params_total_b": 25.2,
+        "params_active_b": 3.8,
+        "context_k": 256,
+        "license": "apache-2.0",
+        "published": {
+          "source": "https://huggingface.co/google/gemma-4-26B-A4B-it",
+          "checked_on": "2026-12-19",
+          "scores": {
+            "livecodebench_v6": 77.1,
+            "gpqa_diamond": 82.3,
+            "hle": 8.7,
+            "mmlu_pro": 82.6,
+            "aime_2026": 88.3,
+            "tau2": 68.2,
+            "codeforces_elo": 1718
+          },
+          "notes": {
+            "hle": "HLE no tools の値"
+          }
+        }
+      },
+      "id": "gemma4-26b-a4b-it-mxfp4",
+      "hf_repo": null,
+      "files": [
+        "gemma-4-26B-A4B-it-MXFP4.gguf"
+      ],
+      "quant": "MXFP4",
+      "size_gb": 14.0,
+      "sha256": "cdd9779e9d9dc5efaa238461b9b45459f225b5427e55226393370ec5fa0d8932",
+      "location": "local",
+      "tags": [],
+      "path": "/mnt/models/gemma4-26b-a4b-it-mxfp4/gemma-4-26B-A4B-it-MXFP4.gguf"
+    },
+    "server": {
+      "engine": {
+        "id": "llamacpp-20261207",
+        "kind": "llamacpp",
+        "binary": "/home/emma/PrivateDev/llamacpp-20261207/build/bin/llama-server",
+        "source_dir": "/home/emma/PrivateDev/llamacpp-20261207",
+        "env": {
+          "LD_LIBRARY_PATH": "/home/emma/PrivateDev/cuda-13.0/lib64"
+        },
+        "host": "127.0.0.1",
+        "port": 0,
+        "startup_timeout_s": 600
+      },
+      "id": "gemma4-llamacpp-mxfp4-code-np1",
+      "name": "llama.cpp MXFP4・コード向け1並列・文脈80K",
+      "status": "candidate",
+      "for_weights": [
+        "gemma4-26b-a4b-it-mxfp4"
+      ],
+      "cuda_visible_devices": "0",
+      "args": {
+        "n-gpu-layers": 999,
+        "flash-attn": "on",
+        "parallel": 1,
+        "ctx-size": 81920,
+        "cache-type-k": "q4_0",
+        "cache-type-v": "q4_0",
+        "cache-reuse": 256,
+        "alias": "local"
+      },
+      "provenance": {
+        "decided_on": "2026-12-19",
+        "report": null,
+        "summary": "ハーネスの接続確認のために置いた初期設定。最適化はしていない。"
+      }
+    },
+    "bench": {
+      "id": "manimbench",
+      "kind": "manim",
+      "topic": "vit",
+      "bundle_dir": "~/.local/share/localbench/manimbench",
+      "bundle_sha256": null,
+      "llm_time_limit_s": 28800,
+      "llm_max_continuations": 20,
+      "max_output_tokens": 16384,
+      "render_jobs": 8,
+      "tts_ids": [
+        "irodori-v5-small"
+      ],
+      "jp_font": "Noto Sans CJK JP",
+      "uv_bin": "~/.local/bin/uv",
+      "sandbox_image": "ubuntu:24.04",
+      "sandbox_ro_mounts": [
+        "/usr",
+        "/etc",
+        "/var/lib/texmf",
+        "/var/cache/fontconfig"
+      ],
+      "sandbox_tmpfs_mounts": [
+        "~"
+      ],
+      "drive_remote": "gdrive",
+      "drive_config": "~/.local/share/localbench/manimbench/drive.json"
+    },
+    "results_dir": "results",
+    "pause_production": true,
+    "tts": {
+      "irodori-v5-small": {
+        "id": "irodori-v5-small",
+        "name": "Irodori-TTS v5-Small（声 irodori-v3-clear）",
+        "hf_url": "https://huggingface.co/Aratako/Irodori-TTS-v5-Small",
+        "cuda_visible_devices": "1"
+      }
+    }
+  },
+  "error": null,
+  "harness_id": "claude-code"
+}

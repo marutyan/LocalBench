@@ -1,0 +1,607 @@
+{
+  "run_id": "20261224T055101-02d31e__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-code-np1__mini-swe-agent__code-own-tasks",
+  "created_at": "2026-12-24T14:01:53+09:00",
+  "status": "ok",
+  "weights_id": "deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs",
+  "base_model_id": "deepseek-v4.1-flash-1214",
+  "engine_id": "llamacpp-20261219",
+  "server_id": "ds1214-iq2xxs-code-np1",
+  "bench_id": "code-own-tasks",
+  "host_id": "emma",
+  "production_paused": true,
+  "environment": {
+    "engine_commit": "075e6c7",
+    "localbench_commit": "f1e4870",
+    "harbor_version": "0.30.0",
+    "dataset_ref": "~/.local/share/localbench/own-tasks",
+    "trial": false,
+    "limit": null,
+    "started_at": "2026-12-24T05:51:01+09:00"
+  },
+  "engine_stats": {},
+  "metrics": {
+    "pass_rate": 0.4,
+    "passed": 8,
+    "total": 20,
+    "invalid": 0,
+    "errors": 0,
+    "timeouts": 12,
+    "time_per_task_min": 23.977444385833333,
+    "time_missing": 0,
+    "tool_calls": 420,
+    "tool_errors": null,
+    "tool_results_missing": 0,
+    "tool_error_rate": null,
+    "tool_error_rule": "unsupported",
+    "tool_trajectory_missing": 0,
+    "input_tokens": {
+      "total": 9151503,
+      "per_task": 457575.15,
+      "missing": 0
+    },
+    "output_tokens": {
+      "total": 275739,
+      "per_task": 13786.95,
+      "missing": 0
+    },
+    "cache_tokens": {
+      "total": 8377923,
+      "per_task": 418896.15,
+      "missing": 0
+    },
+    "per_task": [
+      {
+        "task_name": "localbench/own-paperapp-01",
+        "trial_name": "own-paperapp-01__UZ3fiCM",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 483.216615,
+        "exception_type": null,
+        "tool_calls": 16,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-02",
+        "trial_name": "own-paperapp-02__kRQMjkQ",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 1800.012391,
+        "exception_type": "AgentTimeoutError",
+        "tool_calls": 29,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-03",
+        "trial_name": "own-paperapp-03__8f2gAbt",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 694.448395,
+        "exception_type": null,
+        "tool_calls": 21,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-04",
+        "trial_name": "own-paperapp-04__bL6o6mY",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 1800.023623,
+        "exception_type": "AgentTimeoutError",
+        "tool_calls": 18,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-05",
+        "trial_name": "own-paperapp-05__inyeyKN",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 1018.657755,
+        "exception_type": null,
+        "tool_calls": 13,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-06",
+        "trial_name": "own-paperapp-06__9Xui8TV",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 1800.021314,
+        "exception_type": "AgentTimeoutError",
+        "tool_calls": 29,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-07",
+        "trial_name": "own-paperapp-07__VkFuVHL",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 1800.02764,
+        "exception_type": "AgentTimeoutError",
+        "tool_calls": 30,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-08",
+        "trial_name": "own-paperapp-08__xPSW9FV",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 1800.008003,
+        "exception_type": "AgentTimeoutError",
+        "tool_calls": 25,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-09",
+        "trial_name": "own-paperapp-09__aopFATn",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 1361.325033,
+        "exception_type": null,
+        "tool_calls": 28,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperapp-10",
+        "trial_name": "own-paperapp-10__ZYPfy4d",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 510.133986,
+        "exception_type": null,
+        "tool_calls": 13,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-01",
+        "trial_name": "own-paperbot-01__G4akTQF",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 1800.00669,
+        "exception_type": "AgentTimeoutError",
+        "tool_calls": 14,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-02",
+        "trial_name": "own-paperbot-02__78duf8j",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 1800.006276,
+        "exception_type": "AgentTimeoutError",
+        "tool_calls": 14,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-03",
+        "trial_name": "own-paperbot-03__eZimbMv",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 1800.004492,
+        "exception_type": "AgentTimeoutError",
+        "tool_calls": 23,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-04",
+        "trial_name": "own-paperbot-04__N6AoSAj",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 1800.007861,
+        "exception_type": "AgentTimeoutError",
+        "tool_calls": 18,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-05",
+        "trial_name": "own-paperbot-05__EBGroeM",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 1275.46451,
+        "exception_type": null,
+        "tool_calls": 26,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-06",
+        "trial_name": "own-paperbot-06__x39BBSy",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 1800.016616,
+        "exception_type": "AgentTimeoutError",
+        "tool_calls": 25,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-07",
+        "trial_name": "own-paperbot-07__QQoVdAw",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 1800.00536,
+        "exception_type": "AgentTimeoutError",
+        "tool_calls": 24,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-08",
+        "trial_name": "own-paperbot-08__KhqtWCB",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 1445.636852,
+        "exception_type": null,
+        "tool_calls": 21,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-09",
+        "trial_name": "own-paperbot-09__gowP6SN",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 1800.006551,
+        "exception_type": "AgentTimeoutError",
+        "tool_calls": 23,
+        "tool_errors": null
+      },
+      {
+        "task_name": "localbench/own-paperbot-10",
+        "trial_name": "own-paperbot-10__UrBc8qw",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 383.9033,
+        "exception_type": null,
+        "tool_calls": 10,
+        "tool_errors": null
+      }
+    ],
+    "job_name": "20261224T055101-02d31e__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-code-np1__mini-swe-agent__code-own-tasks",
+    "harbor_version": "0.30.0",
+    "job_finished": true,
+    "job_task_limit": null
+  },
+  "config": {
+    "host": {
+      "id": "emma",
+      "models_root": "/mnt/models",
+      "gdrive_remote": "gdrive",
+      "rclone_bin": "~/.local/bin/rclone",
+      "gpus": [
+        {
+          "index": 0,
+          "name": "RTX 5080",
+          "vram_gib": 16
+        },
+        {
+          "index": 1,
+          "name": "Quadro RTX 8000",
+          "vram_gib": 48
+        }
+      ],
+      "production_services": [
+        "actions-runner-paperbot",
+        "paperapp-worker",
+        "paperapp-translation-worker",
+        "gemma4-llm",
+        "paperapp-plamo-translate"
+      ],
+      "production_service_gpus": {
+        "paperapp-plamo-translate": [
+          "1"
+        ]
+      },
+      "harness_root": "~/.local/share/localbench/harnesses",
+      "node_version": "24.24.0",
+      "lock_file": "~/.local/share/localbench/run.lock",
+      "harbor_home": "~/.local/share/localbench/harbor/home",
+      "harbor_jobs_dir": "~/.local/share/localbench/harbor/jobs",
+      "harbor_datasets_dir": "~/.local/share/localbench/harbor/datasets",
+      "docker_config": "/home/emma/.docker",
+      "docker_bridge_host": "172.17.0.1",
+      "code_server_port": 18181
+    },
+    "weights": {
+      "base_model": {
+        "id": "deepseek-v4.1-flash-1214",
+        "name": "DeepSeek-V4.1-Flash-1214",
+        "hf_repo": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+        "params_total_b": 763,
+        "params_active_b": 16,
+        "context_k": 1024,
+        "license": "mit",
+        "published": {
+          "source": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+          "checked_on": "2026-12-19",
+          "scores": {
+            "terminal_bench_4_1": 61.1,
+            "terminal_bench_science_0_1": 46.5,
+            "swe_sweep": 13.1
+          },
+          "notes": {
+            "params_total_b": "バックボーン 552B + 条件付きメモリ Engram 196B を含む",
+            "params_active_b": "decode 時は 16B（prefill 時は 8B）"
+          }
+        }
+      },
+      "id": "deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs",
+      "name": "DeepSeek-V4.1-Flash 非検閲",
+      "hf_repo": "AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF",
+      "files": [
+        "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00001-of-00007.gguf",
+        "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00002-of-00007.gguf",
+        "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00003-of-00007.gguf",
+        "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00004-of-00007.gguf",
+        "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00005-of-00007.gguf",
+        "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00006-of-00007.gguf",
+        "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00007-of-00007.gguf"
+      ],
+      "quant": "GSQ-RCO-IQ2_XXS-Engram-Q3_K",
+      "size_gb": 222.9,
+      "sha256": "6dc8ea53ac8d2a3db43aee954b80b13f6e43c3cc2ed6f33d0bdf8fad1c7f8fff",
+      "location": "local",
+      "tags": [
+        "非検閲"
+      ],
+      "path": "/mnt/models/deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00001-of-00007.gguf"
+    },
+    "server": {
+      "engine": {
+        "id": "llamacpp-20261219",
+        "kind": "llamacpp",
+        "binary": "/home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server",
+        "source_dir": "/home/emma/PrivateDev/llamacpp-20261219",
+        "env": {
+          "LD_LIBRARY_PATH": "/home/emma/PrivateDev/cuda-13.0/lib64"
+        },
+        "host": "127.0.0.1",
+        "port": 0,
+        "startup_timeout_s": 600
+      },
+      "id": "ds1214-iq2xxs-code-np1",
+      "name": "DeepSeek-V4.1-Flash-1214 非検閲IQ2_XXS・コード向け1並列・文脈80K",
+      "status": "candidate",
+      "for_weights": [
+        "deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs"
+      ],
+      "cuda_visible_devices": "0,1",
+      "args": {
+        "n-gpu-layers": 999,
+        "flash-attn": "on",
+        "cache-reuse": 256,
+        "jinja": true,
+        "alias": "local",
+        "fit": "off",
+        "threads": 12,
+        "batch-size": 2048,
+        "ubatch-size": 512,
+        "load-mode": "mmap",
+        "parallel": 1,
+        "ctx-size": 81920,
+        "cache-type-k": "q8_0",
+        "cache-type-v": "q8_0",
+        "split-mode": "layer",
+        "tensor-split": "16,44",
+        "moe-cache-fit": true
+      },
+      "provenance": {
+        "decided_on": "2026-12-20",
+        "report": null,
+        "summary": "未検証（GPU で起動と接続確認をしていない）。元設定 ds1214-iq2xxs-unified-moefit-np4（4k decode 32.4 tok/s、CC・CX 両合格、実測 VRAM G0 14772 / G1 34792 MiB）から parallel 4→1・kv-unified 削除（ctx-size 81920・KV q8_0・tensor-split 16,44・moe-cache-fit は維持）。見積VRAM = 実測 + ΔKV(共有81920→単一81920: 0 MiB) + Δスロット(4→1: −156〜−356 MiB 想定、ただし moe-cache-fit が空きVRAMへMoEキャッシュを再配分しうるため上限は実測と同等) ≤ G0 14772 MiB（上限 16303 MiB、余裕 ≥1531 MiB）・G1 34792 MiB（上限 49152 MiB、余裕 ≥14360 MiB）、計 ≤49564 MiB。接続確認時のピーク RSS が 116282 MiB / RAM 124 GiB のため長時間実行時の RAM 圧迫に注意。"
+      }
+    },
+    "bench": {
+      "id": "code-own-tasks",
+      "kind": "code",
+      "suite": "own-tasks",
+      "harbor_path": "~/.local/share/localbench/own-tasks",
+      "n_tasks": 20,
+      "task_ids": [
+        "own-paperapp-01",
+        "own-paperapp-02",
+        "own-paperapp-03",
+        "own-paperapp-04",
+        "own-paperapp-05",
+        "own-paperapp-06",
+        "own-paperapp-07",
+        "own-paperapp-08",
+        "own-paperapp-09",
+        "own-paperapp-10",
+        "own-paperbot-01",
+        "own-paperbot-02",
+        "own-paperbot-03",
+        "own-paperbot-04",
+        "own-paperbot-05",
+        "own-paperbot-06",
+        "own-paperbot-07",
+        "own-paperbot-08",
+        "own-paperbot-09",
+        "own-paperbot-10"
+      ],
+      "agent_timeout_multiplier": 1.0
+    },
+    "results_dir": "results",
+    "pause_production": true,
+    "job_dir": "/home/emma/.local/share/localbench/harbor/jobs/20261224T055101-02d31e__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-code-np1__mini-swe-agent__code-own-tasks",
+    "harbor_config": {
+      "schema_version": 2,
+      "job_name": "20261224T055101-02d31e__deepseek-v4.1-flash-1214-uncensored-gsq-rco-iq2-xxs__ds1214-iq2xxs-code-np1__mini-swe-agent__code-own-tasks",
+      "jobs_dir": "/home/emma/.local/share/localbench/harbor/jobs",
+      "n_samples": 1,
+      "install_only": false,
+      "skip_credential_checks": false,
+      "atif_versions": null,
+      "atif_allow_major_conversion": false,
+      "timeout_multiplier": 1.0,
+      "agent_timeout_multiplier": 1.0,
+      "verifier_timeout_multiplier": null,
+      "agent_setup_timeout_multiplier": null,
+      "environment_build_timeout_multiplier": null,
+      "debug": false,
+      "n_concurrent_trials": 1,
+      "quiet": false,
+      "retry": {
+        "max_retries": 0,
+        "include_exceptions": null,
+        "exclude_exceptions": [
+          "APIResponseValidationError",
+          "AgentAuthenticationError",
+          "AgentSafetyRefusalError",
+          "AgentTimeoutError",
+          "AgentVersionTooOldError",
+          "ApiProviderResourceNotFoundError",
+          "AuthenticationError",
+          "BadRequestError",
+          "BudgetExceededError",
+          "CancelledError",
+          "ContentPolicyViolationError",
+          "ContextLengthExceededError",
+          "ContextWindowExceededError",
+          "DspyImportError",
+          "MissingExtraError",
+          "ModelNotFoundError",
+          "NonZeroAgentExitCodeError",
+          "NotFoundError",
+          "OutputLengthExceededError",
+          "OutputTokenExceededError",
+          "PermissionDeniedError",
+          "RegradeError",
+          "RewardFileEmptyError",
+          "RewardFileNotFoundError",
+          "ServiceOperationsUnsupportedError",
+          "UnprocessableEntityError",
+          "UnsupportedModelParametersError",
+          "UnsupportedParamsError",
+          "VercelScopeError",
+          "VerifierOutputParseError",
+          "VerifierTimeoutError"
+        ],
+        "wait_multiplier": 1.0,
+        "min_wait_sec": 1.0,
+        "max_wait_sec": 60.0
+      },
+      "override_error_policy": {},
+      "environment": {
+        "type": "docker",
+        "import_path": null,
+        "force_build": false,
+        "delete": true,
+        "stream": false,
+        "record": false,
+        "cpu_enforcement_policy": "auto",
+        "memory_enforcement_policy": "auto",
+        "override_cpus": null,
+        "override_memory_mb": null,
+        "override_storage_mb": null,
+        "override_gpus": null,
+        "override_tpu": null,
+        "mounts": null,
+        "extra_docker_compose": [
+          "/home/emma/PrivateDev/LocalBench/conf/harbor/hostgw.yaml"
+        ],
+        "kwargs": {},
+        "extra_allowed_hosts": []
+      },
+      "verifier": {
+        "override_timeout_sec": null,
+        "max_timeout_sec": null,
+        "disable": false
+      },
+      "metrics": [],
+      "agents": [
+        {
+          "name": "mini-swe-agent",
+          "import_path": null,
+          "model_name": "openai/local",
+          "base_url": "http://host.docker.internal:18181/v1",
+          "model_api_key_name": "OPENAI_API_KEY",
+          "model_api_format": "openai_chat_completions",
+          "skip_model_parsing": false,
+          "n_concurrent": null,
+          "concurrency_group": null,
+          "skills": [],
+          "override_timeout_sec": null,
+          "override_setup_timeout_sec": null,
+          "max_timeout_sec": null,
+          "resume_trajectory": false,
+          "load_trajectory": null,
+          "extra_allowed_hosts": [],
+          "kwargs": {
+            "version": "3.1.0",
+            "max_tokens": 8192,
+            "config": {
+              "model": {
+                "context_window": 81920
+              }
+            }
+          },
+          "env": {
+            "OPENAI_API_KEY": "****",
+            "LITELLM_LOCAL_MODEL_COST_MAP": "True"
+          },
+          "mcp_servers": []
+        }
+      ],
+      "user_agent": null,
+      "datasets": [
+        {
+          "path": "/home/emma/.local/share/localbench/own-tasks",
+          "name": null,
+          "version": null,
+          "ref": null,
+          "registry_url": null,
+          "registry_path": null,
+          "repo": null,
+          "overwrite": false,
+          "download_dir": null,
+          "task_names": [
+            "own-paperapp-01",
+            "own-paperapp-02",
+            "own-paperapp-03",
+            "own-paperapp-04",
+            "own-paperapp-05",
+            "own-paperapp-06",
+            "own-paperapp-07",
+            "own-paperapp-08",
+            "own-paperapp-09",
+            "own-paperapp-10",
+            "own-paperbot-01",
+            "own-paperbot-02",
+            "own-paperbot-03",
+            "own-paperbot-04",
+            "own-paperbot-05",
+            "own-paperbot-06",
+            "own-paperbot-07",
+            "own-paperbot-08",
+            "own-paperbot-09",
+            "own-paperbot-10"
+          ],
+          "exclude_task_names": null,
+          "n_tasks": null
+        }
+      ],
+      "tasks": [],
+      "artifacts": [],
+      "extra_instruction_paths": [],
+      "extra_instructions": [],
+      "source_jobs": []
+    }
+  },
+  "error": null,
+  "harness_id": "mini-swe-agent"
+}

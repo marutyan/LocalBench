@@ -1,0 +1,425 @@
+{
+  "run_id": "20261222T105938-616f84__nemotron-cascade-3-30b-a3b-q4km__cascade3-30b-b2-kvq8__claude-code__manimbench",
+  "created_at": "2026-12-22T10:59:38+09:00",
+  "status": "incomplete",
+  "weights_id": "nemotron-cascade-3-30b-a3b-q4km",
+  "base_model_id": "nemotron-cascade-3-30b-a3b",
+  "engine_id": "llamacpp-20261219",
+  "server_id": "cascade3-30b-b2-kvq8",
+  "bench_id": "manimbench",
+  "host_id": "emma",
+  "production_paused": true,
+  "environment": {
+    "gpus": [
+      {
+        "index": "0",
+        "name": "NVIDIA GeForce RTX 5080",
+        "uuid": "GPU-06d7ae1f-d3f8-b680-5d70-e532487fe7e7",
+        "driver": "580.178.04",
+        "memory_total_mib": "16303"
+      },
+      {
+        "index": "1",
+        "name": "Quadro RTX 8000",
+        "uuid": "GPU-e686a8ea-24dc-4cd0-e506-d9a6cd7c02d3",
+        "driver": "580.178.04",
+        "memory_total_mib": "49152"
+      }
+    ],
+    "engine_commit": "075e6c7",
+    "localbench_commit": "3a3647c",
+    "harness_version": "2.1.353",
+    "bundle_json_sha256": "772f7b48e67b492c179c07c8ceb655ecef906a31c91d135bd8a65ffc2f3bf40d",
+    "bundle_version": "2026-12-20.3",
+    "sandbox_image": "ubuntu:24.04",
+    "run_dir": "/home/emma/.local/share/localbench/manimbench/runs/20261222T105938-616f84"
+  },
+  "engine_stats": {
+    "command": [
+      "/home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server",
+      "--model",
+      "/mnt/models/nemotron-cascade-3-30b-a3b-q4km/cascade-3-Q4_K_M.gguf",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "43637",
+      "--no-webui",
+      "--n-gpu-layers",
+      "999",
+      "--flash-attn",
+      "on",
+      "--cache-reuse",
+      "256",
+      "--jinja",
+      "--alias",
+      "local",
+      "--fit",
+      "off",
+      "--parallel",
+      "1",
+      "--ctx-size",
+      "81920",
+      "--cache-type-k",
+      "q8_0",
+      "--cache-type-v",
+      "q8_0",
+      "--split-mode",
+      "layer",
+      "--tensor-split",
+      "16,28",
+      "--metrics"
+    ],
+    "load_s": 7.09,
+    "gpu_memory_used_mib_after_load": {
+      "0": 8912,
+      "1": 15948
+    },
+    "peak_rss_mib": 23822
+  },
+  "metrics": {
+    "topic": "vit",
+    "llm_source_run_id": null,
+    "llm_continued_from_run_id": null,
+    "llm": {
+      "exit_code": 1,
+      "timed_out": false,
+      "elapsed_s": 48.9,
+      "time_limit_s": 28800.0,
+      "completed": false,
+      "missing_deliverables": [
+        "台本 script/cues.json",
+        "REPORT.md"
+      ],
+      "end_reason": "error",
+      "continuations": 0,
+      "max_continuations": 20,
+      "stops": [],
+      "attempts": [
+        {
+          "kind": "initial",
+          "log": "claude.jsonl",
+          "exit_code": 1,
+          "timed_out": false,
+          "elapsed_s": 48.9,
+          "missing_after": [
+            "台本 script/cues.json",
+            "REPORT.md"
+          ],
+          "ended_after_s": 48.9,
+          "result": {
+            "subtype": "success",
+            "is_error": true,
+            "num_turns": 14,
+            "duration_ms": 48516,
+            "duration_api_ms": 48177,
+            "usage": {
+              "input_tokens": 74762,
+              "cache_creation_input_tokens": 0,
+              "cache_read_input_tokens": 182318,
+              "output_tokens": 1386,
+              "output_tokens_details": {
+                "thinking_tokens": 0
+              },
+              "server_tool_use": {
+                "web_search_requests": 0,
+                "web_fetch_requests": 0
+              },
+              "service_tier": "standard",
+              "cache_creation": {
+                "ephemeral_1h_input_tokens": 0,
+                "ephemeral_5m_input_tokens": 0
+              },
+              "inference_geo": "",
+              "iterations": [],
+              "speed": "standard",
+              "fallback_credit": null
+            },
+            "modelUsage": {
+              "local": {
+                "inputTokens": 120329,
+                "outputTokens": 1931,
+                "cacheReadInputTokens": 293061,
+                "cacheCreationInputTokens": 0,
+                "webSearchRequests": 0,
+                "costUSD": 0.7964505,
+                "contextWindow": 81920,
+                "maxOutputTokens": 32000,
+                "thinkingTokens": 0,
+                "cacheCreationEphemeral5mInputTokens": 0,
+                "cacheCreationEphemeral1hInputTokens": 0,
+                "canonicalModel": "local",
+                "provider": "firstParty",
+                "costBasis": "unknown"
+              }
+            }
+          }
+        }
+      ],
+      "server_tokens": {
+        "prompt_tokens": 120329,
+        "prompt_tokens_cached": 293061,
+        "tokens_predicted": 1931,
+        "prompt_seconds": 33.2987,
+        "tokens_predicted_seconds": 14.2569,
+        "counters": {
+          "kv_preempted_tokens_total": 0.0,
+          "kv_preemptions_total": 0.0,
+          "n_decode_total": 2005.0,
+          "prompt_cache_disk_evictions_total": 0.0,
+          "prompt_cache_disk_load_bytes_total": 0.0,
+          "prompt_cache_disk_load_seconds_total": 0.0,
+          "prompt_cache_disk_loads_total": 0.0,
+          "prompt_cache_disk_save_bytes_total": 0.0,
+          "prompt_cache_disk_save_seconds_total": 0.0,
+          "prompt_cache_disk_saves_total": 0.0,
+          "prompt_seconds_total": 33.2987,
+          "prompt_tokens_cached_total": 293061.0,
+          "prompt_tokens_total": 120329.0,
+          "spec_decode_num_accepted_tokens_total": 0.0,
+          "spec_decode_num_draft_tokens_total": 0.0,
+          "spec_decode_num_drafts_total": 0.0,
+          "tokens_predicted_seconds_total": 14.2569,
+          "tokens_predicted_total": 1931.0
+        }
+      },
+      "claude": {
+        "result": {
+          "subtype": "success",
+          "is_error": true,
+          "num_turns": 14,
+          "duration_ms": 48516,
+          "duration_api_ms": 48177,
+          "usage": {
+            "input_tokens": 74762,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 182318,
+            "output_tokens": 1386,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "server_tool_use": {
+              "web_search_requests": 0,
+              "web_fetch_requests": 0
+            },
+            "service_tier": "standard",
+            "cache_creation": {
+              "ephemeral_1h_input_tokens": 0,
+              "ephemeral_5m_input_tokens": 0
+            },
+            "inference_geo": "",
+            "iterations": [],
+            "speed": "standard",
+            "fallback_credit": null
+          },
+          "modelUsage": {
+            "local": {
+              "inputTokens": 120329,
+              "outputTokens": 1931,
+              "cacheReadInputTokens": 293061,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.7964505,
+              "contextWindow": 81920,
+              "maxOutputTokens": 32000,
+              "thinkingTokens": 0,
+              "cacheCreationEphemeral5mInputTokens": 0,
+              "cacheCreationEphemeral1hInputTokens": 0,
+              "canonicalModel": "local",
+              "provider": "firstParty",
+              "costBasis": "unknown"
+            }
+          }
+        },
+        "num_turns": 14,
+        "tool_calls": 13,
+        "tool_calls_by_name": {
+          "Bash": 8,
+          "Read": 5
+        },
+        "subagent_launches": 0,
+        "network_commands": 0,
+        "events": 179,
+        "invalid_lines": 0
+      },
+      "checks": {
+        "report_md": false,
+        "cues_json": false,
+        "n_scenes": 0,
+        "n_cues": 0,
+        "n_scenes_with_file": 0,
+        "scenes_missing_file": [],
+        "unparsable_scene_files": [],
+        "n_scenes_with_draft": 0,
+        "scenes_missing_draft": [],
+        "check_script": {
+          "exit_code": 2,
+          "estimated_s": null
+        },
+        "check_speech": {
+          "exit_code": 2,
+          "failed_cues": null,
+          "checked_cues": null
+        }
+      }
+    },
+    "tts": {
+      "irodori-v5-small": {
+        "tts_id": "irodori-v5-small",
+        "status": "skipped",
+        "reason": "LLM の工程が完走しなかった（異常終了）"
+      }
+    },
+    "n_videos": 0
+  },
+  "config": {
+    "host": {
+      "id": "emma",
+      "models_root": "/mnt/models",
+      "gdrive_remote": "gdrive",
+      "rclone_bin": "~/.local/bin/rclone",
+      "gpus": [
+        {
+          "index": 0,
+          "name": "RTX 5080",
+          "vram_gib": 16
+        },
+        {
+          "index": 1,
+          "name": "Quadro RTX 8000",
+          "vram_gib": 48
+        }
+      ],
+      "production_services": [
+        "actions-runner-paperbot",
+        "paperapp-worker",
+        "paperapp-translation-worker",
+        "gemma4-llm",
+        "paperapp-plamo-translate"
+      ],
+      "production_service_gpus": {
+        "paperapp-plamo-translate": [
+          "1"
+        ]
+      },
+      "harness_root": "~/.local/share/localbench/harnesses",
+      "node_version": "24.24.0",
+      "lock_file": "~/.local/share/localbench/run.lock",
+      "harbor_home": "~/.local/share/localbench/harbor/home",
+      "harbor_jobs_dir": "~/.local/share/localbench/harbor/jobs",
+      "harbor_datasets_dir": "~/.local/share/localbench/harbor/datasets",
+      "docker_config": "/home/emma/.docker",
+      "docker_bridge_host": "172.17.0.1",
+      "code_server_port": 18181
+    },
+    "weights": {
+      "base_model": {
+        "id": "nemotron-cascade-3-30b-a3b",
+        "name": "Nemotron-Labs Cascade-3 30B-A3B",
+        "hf_repo": "nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
+        "params_total_b": 30,
+        "params_active_b": 3,
+        "context_k": 256,
+        "license": "open",
+        "published": {
+          "source": "https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
+          "checked_on": "2026-12-20",
+          "scores": {},
+          "notes": {
+            "scores": "モデルカードのベンチ比較は画像のみで未転記"
+          }
+        }
+      },
+      "id": "nemotron-cascade-3-30b-a3b-q4km",
+      "hf_repo": "Jpluethe/Nemotron-Labs-Cascade-3-30B-A3B-GGUF",
+      "files": [
+        "cascade-3-Q4_K_M.gguf"
+      ],
+      "quant": "Q4_K_M",
+      "size_gb": 24.5,
+      "sha256": "bfd84c35ff27b8e539d92d7bc4af7541cf7aa506c1df13bf4ba03d75b930f7ec",
+      "location": "local",
+      "tags": [],
+      "path": "/mnt/models/nemotron-cascade-3-30b-a3b-q4km/cascade-3-Q4_K_M.gguf"
+    },
+    "server": {
+      "engine": {
+        "id": "llamacpp-20261219",
+        "kind": "llamacpp",
+        "binary": "/home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server",
+        "source_dir": "/home/emma/PrivateDev/llamacpp-20261219",
+        "env": {
+          "LD_LIBRARY_PATH": "/home/emma/PrivateDev/cuda-13.0/lib64"
+        },
+        "host": "127.0.0.1",
+        "port": 0,
+        "startup_timeout_s": 600
+      },
+      "id": "cascade3-30b-b2-kvq8",
+      "name": "Cascade-3 30B Q4_K_M・2GPU(B2)・KV q8_0",
+      "status": "candidate",
+      "for_weights": [
+        "nemotron-cascade-3-30b-a3b-q4km"
+      ],
+      "cuda_visible_devices": "0,1",
+      "args": {
+        "n-gpu-layers": 999,
+        "flash-attn": "on",
+        "cache-reuse": 256,
+        "jinja": true,
+        "alias": "local",
+        "fit": "off",
+        "parallel": 1,
+        "ctx-size": 81920,
+        "cache-type-k": "q8_0",
+        "cache-type-v": "q8_0",
+        "split-mode": "layer",
+        "tensor-split": "16,28"
+      },
+      "provenance": {
+        "decided_on": "2026-12-20",
+        "report": null,
+        "summary": "スイープ nemotron_cascade_3_30b（role=coding_b2）で上位選定。プローブ実測 decode 166.84 tok/s / prefill 4570.4 tok/s / VRAM {'0': 8912, '1': 15948} MiB。"
+      }
+    },
+    "bench": {
+      "id": "manimbench",
+      "kind": "manim",
+      "topic": "vit",
+      "bundle_dir": "~/.local/share/localbench/manimbench",
+      "bundle_sha256": null,
+      "llm_time_limit_s": 28800,
+      "llm_max_continuations": 20,
+      "max_output_tokens": 16384,
+      "render_jobs": 8,
+      "tts_ids": [
+        "irodori-v5-small"
+      ],
+      "jp_font": "Noto Sans CJK JP",
+      "uv_bin": "~/.local/bin/uv",
+      "sandbox_image": "ubuntu:24.04",
+      "sandbox_ro_mounts": [
+        "/usr",
+        "/etc",
+        "/var/lib/texmf",
+        "/var/cache/fontconfig"
+      ],
+      "sandbox_tmpfs_mounts": [
+        "~"
+      ],
+      "drive_remote": "gdrive",
+      "drive_config": "~/.local/share/localbench/manimbench/drive.json"
+    },
+    "results_dir": "results",
+    "pause_production": true,
+    "tts": {
+      "irodori-v5-small": {
+        "id": "irodori-v5-small",
+        "name": "Irodori-TTS v5-Small（声 irodori-v3-clear）",
+        "hf_url": "https://huggingface.co/Aratako/Irodori-TTS-v5-Small",
+        "cuda_visible_devices": "1"
+      }
+    }
+  },
+  "error": null,
+  "harness_id": "claude-code"
+}

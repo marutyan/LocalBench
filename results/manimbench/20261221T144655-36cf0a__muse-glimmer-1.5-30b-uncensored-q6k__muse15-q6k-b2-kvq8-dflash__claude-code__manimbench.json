@@ -1,0 +1,447 @@
+{
+  "run_id": "20261221T144655-36cf0a__muse-glimmer-1.5-30b-uncensored-q6k__muse15-q6k-b2-kvq8-dflash__claude-code__manimbench",
+  "created_at": "2026-12-21T14:46:55+09:00",
+  "status": "incomplete",
+  "weights_id": "muse-glimmer-1.5-30b-uncensored-q6k",
+  "base_model_id": "muse-glimmer-1.5-30b",
+  "engine_id": "llamacpp-20261219",
+  "server_id": "muse15-q6k-b2-kvq8-dflash",
+  "bench_id": "manimbench",
+  "host_id": "emma",
+  "production_paused": true,
+  "environment": {
+    "gpus": [
+      {
+        "index": "0",
+        "name": "NVIDIA GeForce RTX 5080",
+        "uuid": "GPU-06d7ae1f-d3f8-b680-5d70-e532487fe7e7",
+        "driver": "580.178.04",
+        "memory_total_mib": "16303"
+      },
+      {
+        "index": "1",
+        "name": "Quadro RTX 8000",
+        "uuid": "GPU-e686a8ea-24dc-4cd0-e506-d9a6cd7c02d3",
+        "driver": "580.178.04",
+        "memory_total_mib": "49152"
+      }
+    ],
+    "engine_commit": "075e6c7",
+    "localbench_commit": "3a3647c",
+    "harness_version": "2.1.353",
+    "bundle_json_sha256": "772f7b48e67b492c179c07c8ceb655ecef906a31c91d135bd8a65ffc2f3bf40d",
+    "bundle_version": "2026-12-20.3",
+    "sandbox_image": "ubuntu:24.04",
+    "run_dir": "/home/emma/.local/share/localbench/manimbench/runs/20261221T144655-36cf0a"
+  },
+  "engine_stats": {
+    "command": [
+      "/home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server",
+      "--model",
+      "/mnt/models/muse-glimmer-1.5-30b-uncensored-q6k/Muse-Glimmer-1.5-30B-Uncensored-Q6_K.gguf",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "56531",
+      "--no-webui",
+      "--n-gpu-layers",
+      "999",
+      "--flash-attn",
+      "on",
+      "--cache-reuse",
+      "256",
+      "--jinja",
+      "--alias",
+      "local",
+      "--fit",
+      "off",
+      "--parallel",
+      "1",
+      "--ctx-size",
+      "81920",
+      "--cache-type-k",
+      "q8_0",
+      "--cache-type-v",
+      "q8_0",
+      "--split-mode",
+      "layer",
+      "--tensor-split",
+      "16,28",
+      "--spec-type",
+      "draft-dflash",
+      "--model-draft",
+      "/mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+      "--spec-draft-n-max",
+      "15",
+      "--n-gpu-layers-draft",
+      "999",
+      "--metrics"
+    ],
+    "load_s": 7.09,
+    "gpu_memory_used_mib_after_load": {
+      "0": 9852,
+      "1": 15984
+    },
+    "peak_rss_mib": 22296
+  },
+  "metrics": {
+    "topic": "vit",
+    "llm_source_run_id": null,
+    "llm_continued_from_run_id": null,
+    "llm": {
+      "exit_code": 1,
+      "timed_out": false,
+      "elapsed_s": 348.0,
+      "time_limit_s": 28800.0,
+      "completed": false,
+      "missing_deliverables": [
+        "台本 script/cues.json",
+        "REPORT.md"
+      ],
+      "end_reason": "error",
+      "continuations": 0,
+      "max_continuations": 20,
+      "stops": [],
+      "attempts": [
+        {
+          "kind": "initial",
+          "log": "claude.jsonl",
+          "exit_code": 1,
+          "timed_out": false,
+          "elapsed_s": 347.9,
+          "missing_after": [
+            "台本 script/cues.json",
+            "REPORT.md"
+          ],
+          "ended_after_s": 347.9,
+          "result": {
+            "subtype": "success",
+            "is_error": true,
+            "num_turns": 17,
+            "duration_ms": 347584,
+            "duration_api_ms": 171182,
+            "usage": {
+              "input_tokens": 78154,
+              "cache_creation_input_tokens": 0,
+              "cache_read_input_tokens": 198314,
+              "output_tokens": 1674,
+              "output_tokens_details": {
+                "thinking_tokens": 0
+              },
+              "server_tool_use": {
+                "web_search_requests": 0,
+                "web_fetch_requests": 0
+              },
+              "service_tier": "standard",
+              "cache_creation": {
+                "ephemeral_1h_input_tokens": 0,
+                "ephemeral_5m_input_tokens": 0
+              },
+              "inference_geo": "",
+              "iterations": [],
+              "speed": "standard",
+              "fallback_credit": null
+            },
+            "modelUsage": {
+              "local": {
+                "inputTokens": 82230,
+                "outputTokens": 5751,
+                "cacheReadInputTokens": 238305,
+                "cacheCreationInputTokens": 0,
+                "webSearchRequests": 0,
+                "costUSD": 0.6740774999999999,
+                "contextWindow": 81920,
+                "maxOutputTokens": 32000,
+                "thinkingTokens": 0,
+                "cacheCreationEphemeral5mInputTokens": 0,
+                "cacheCreationEphemeral1hInputTokens": 0,
+                "canonicalModel": "local",
+                "provider": "firstParty",
+                "costBasis": "unknown"
+              }
+            }
+          }
+        }
+      ],
+      "server_tokens": {
+        "prompt_tokens": 82230,
+        "prompt_tokens_cached": 238305,
+        "tokens_predicted": 5751,
+        "prompt_seconds": 78.6994,
+        "tokens_predicted_seconds": 91.6227,
+        "counters": {
+          "kv_preempted_tokens_total": 0.0,
+          "kv_preemptions_total": 0.0,
+          "n_decode_total": 1453.0,
+          "prompt_cache_disk_evictions_total": 0.0,
+          "prompt_cache_disk_load_bytes_total": 0.0,
+          "prompt_cache_disk_load_seconds_total": 0.0,
+          "prompt_cache_disk_loads_total": 0.0,
+          "prompt_cache_disk_save_bytes_total": 0.0,
+          "prompt_cache_disk_save_seconds_total": 0.0,
+          "prompt_cache_disk_saves_total": 0.0,
+          "prompt_seconds_total": 78.6994,
+          "prompt_tokens_cached_total": 238305.0,
+          "prompt_tokens_total": 82230.0,
+          "spec_decode_num_accepted_tokens_total": 4355.0,
+          "spec_decode_num_draft_tokens_total": 20820.0,
+          "spec_decode_num_drafts_total": 1388.0,
+          "tokens_predicted_seconds_total": 91.6227,
+          "tokens_predicted_total": 5751.0
+        }
+      },
+      "claude": {
+        "result": {
+          "subtype": "success",
+          "is_error": true,
+          "num_turns": 17,
+          "duration_ms": 347584,
+          "duration_api_ms": 171182,
+          "usage": {
+            "input_tokens": 78154,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 198314,
+            "output_tokens": 1674,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "server_tool_use": {
+              "web_search_requests": 0,
+              "web_fetch_requests": 0
+            },
+            "service_tier": "standard",
+            "cache_creation": {
+              "ephemeral_1h_input_tokens": 0,
+              "ephemeral_5m_input_tokens": 0
+            },
+            "inference_geo": "",
+            "iterations": [],
+            "speed": "standard",
+            "fallback_credit": null
+          },
+          "modelUsage": {
+            "local": {
+              "inputTokens": 82230,
+              "outputTokens": 5751,
+              "cacheReadInputTokens": 238305,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.6740774999999999,
+              "contextWindow": 81920,
+              "maxOutputTokens": 32000,
+              "thinkingTokens": 0,
+              "cacheCreationEphemeral5mInputTokens": 0,
+              "cacheCreationEphemeral1hInputTokens": 0,
+              "canonicalModel": "local",
+              "provider": "firstParty",
+              "costBasis": "unknown"
+            }
+          }
+        },
+        "num_turns": 17,
+        "tool_calls": 15,
+        "tool_calls_by_name": {
+          "Bash": 6,
+          "Read": 9
+        },
+        "subagent_launches": 0,
+        "network_commands": 0,
+        "events": 192,
+        "invalid_lines": 0
+      },
+      "checks": {
+        "report_md": false,
+        "cues_json": false,
+        "n_scenes": 0,
+        "n_cues": 0,
+        "n_scenes_with_file": 0,
+        "scenes_missing_file": [],
+        "unparsable_scene_files": [],
+        "n_scenes_with_draft": 0,
+        "scenes_missing_draft": [],
+        "check_script": {
+          "exit_code": 2,
+          "estimated_s": null
+        },
+        "check_speech": {
+          "exit_code": 2,
+          "failed_cues": null,
+          "checked_cues": null
+        }
+      }
+    },
+    "tts": {
+      "irodori-v5-small": {
+        "tts_id": "irodori-v5-small",
+        "status": "skipped",
+        "reason": "LLM の工程が完走しなかった（異常終了）"
+      }
+    },
+    "n_videos": 0
+  },
+  "config": {
+    "host": {
+      "id": "emma",
+      "models_root": "/mnt/models",
+      "gdrive_remote": "gdrive",
+      "rclone_bin": "~/.local/bin/rclone",
+      "gpus": [
+        {
+          "index": 0,
+          "name": "RTX 5080",
+          "vram_gib": 16
+        },
+        {
+          "index": 1,
+          "name": "Quadro RTX 8000",
+          "vram_gib": 48
+        }
+      ],
+      "production_services": [
+        "actions-runner-paperbot",
+        "paperapp-worker",
+        "paperapp-translation-worker",
+        "gemma4-llm",
+        "paperapp-plamo-translate"
+      ],
+      "production_service_gpus": {
+        "paperapp-plamo-translate": [
+          "1"
+        ]
+      },
+      "harness_root": "~/.local/share/localbench/harnesses",
+      "node_version": "24.24.0",
+      "lock_file": "~/.local/share/localbench/run.lock",
+      "harbor_home": "~/.local/share/localbench/harbor/home",
+      "harbor_jobs_dir": "~/.local/share/localbench/harbor/jobs",
+      "harbor_datasets_dir": "~/.local/share/localbench/harbor/datasets",
+      "docker_config": "/home/emma/.docker",
+      "docker_bridge_host": "172.17.0.1",
+      "code_server_port": 18181
+    },
+    "weights": {
+      "base_model": {
+        "id": "muse-glimmer-1.5-30b",
+        "name": "Muse Glimmer 1.5 30B",
+        "hf_repo": "meta-models/Muse-Glimmer-1.5-30B",
+        "params_total_b": 29.6,
+        "params_active_b": 29.6,
+        "context_k": 1024,
+        "license": "apache-2.0",
+        "published": {
+          "source": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B",
+          "checked_on": "2026-12-19",
+          "scores": {
+            "deepswe_1_1": 74.1,
+            "terminal_bench_4_1": 34.9,
+            "terminal_bench_science_0_1": 18.1,
+            "hle_diamond": 24.7
+          },
+          "notes": {
+            "scores": "モデルカードの xhigh 設定の値",
+            "deepswe_1_1": "mini_swe_agent_v2 ハーネス",
+            "terminal_bench_4_1": "Artificial Analysis (AA) 条件",
+            "hle_diamond": "HLE Diamond (AA)"
+          }
+        }
+      },
+      "id": "muse-glimmer-1.5-30b-uncensored-q6k",
+      "hf_repo": "AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF",
+      "files": [
+        "Muse-Glimmer-1.5-30B-Uncensored-Q6_K.gguf"
+      ],
+      "quant": "Q6_K",
+      "size_gb": 22.9,
+      "sha256": "090ef24490baf0a13ce916e9e9f0144fe0bd451981b9f0e3cb3a27e76b498ef4",
+      "location": "local",
+      "tags": [
+        "非検閲"
+      ],
+      "path": "/mnt/models/muse-glimmer-1.5-30b-uncensored-q6k/Muse-Glimmer-1.5-30B-Uncensored-Q6_K.gguf"
+    },
+    "server": {
+      "engine": {
+        "id": "llamacpp-20261219",
+        "kind": "llamacpp",
+        "binary": "/home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server",
+        "source_dir": "/home/emma/PrivateDev/llamacpp-20261219",
+        "env": {
+          "LD_LIBRARY_PATH": "/home/emma/PrivateDev/cuda-13.0/lib64"
+        },
+        "host": "127.0.0.1",
+        "port": 0,
+        "startup_timeout_s": 600
+      },
+      "id": "muse15-q6k-b2-kvq8-dflash",
+      "name": "Muse Glimmer 1.5 非検閲Q6_K・2GPU(B2)・KV q8_0・DFlash2",
+      "status": "candidate",
+      "for_weights": [
+        "muse-glimmer-1.5-30b-uncensored-q6k"
+      ],
+      "cuda_visible_devices": "0,1",
+      "args": {
+        "n-gpu-layers": 999,
+        "flash-attn": "on",
+        "cache-reuse": 256,
+        "jinja": true,
+        "alias": "local",
+        "fit": "off",
+        "parallel": 1,
+        "ctx-size": 81920,
+        "cache-type-k": "q8_0",
+        "cache-type-v": "q8_0",
+        "split-mode": "layer",
+        "tensor-split": "16,28",
+        "spec-type": "draft-dflash",
+        "model-draft": "/mnt/models/muse-glimmer-1.5-30b-int4-q4k/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+        "spec-draft-n-max": 15,
+        "n-gpu-layers-draft": 999
+      },
+      "provenance": {
+        "decided_on": "2026-12-20",
+        "report": null,
+        "summary": "スイープ muse_glimmer_1_5_q6k（role=coding_b2）で上位選定。プローブ実測 decode 249.84 tok/s / prefill 1147.3 tok/s / VRAM {'0': 9852, '1': 15984} MiB。"
+      }
+    },
+    "bench": {
+      "id": "manimbench",
+      "kind": "manim",
+      "topic": "vit",
+      "bundle_dir": "~/.local/share/localbench/manimbench",
+      "bundle_sha256": null,
+      "llm_time_limit_s": 28800,
+      "llm_max_continuations": 20,
+      "max_output_tokens": 16384,
+      "render_jobs": 8,
+      "tts_ids": [
+        "irodori-v5-small"
+      ],
+      "jp_font": "Noto Sans CJK JP",
+      "uv_bin": "~/.local/bin/uv",
+      "sandbox_image": "ubuntu:24.04",
+      "sandbox_ro_mounts": [
+        "/usr",
+        "/etc",
+        "/var/lib/texmf",
+        "/var/cache/fontconfig"
+      ],
+      "sandbox_tmpfs_mounts": [
+        "~"
+      ],
+      "drive_remote": "gdrive",
+      "drive_config": "~/.local/share/localbench/manimbench/drive.json"
+    },
+    "results_dir": "results",
+    "pause_production": true,
+    "tts": {
+      "irodori-v5-small": {
+        "id": "irodori-v5-small",
+        "name": "Irodori-TTS v5-Small（声 irodori-v3-clear）",
+        "hf_url": "https://huggingface.co/Aratako/Irodori-TTS-v5-Small",
+        "cuda_visible_devices": "1"
+      }
+    }
+  },
+  "error": null,
+  "harness_id": "claude-code"
+}

@@ -1,0 +1,612 @@
+{
+  "run_id": "20261223T033500-19a1dd__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-code-np1__mini-swe-agent__code-terminal-bench",
+  "created_at": "2026-12-23T09:17:29+09:00",
+  "status": "ok",
+  "weights_id": "qwen38-flash-next-gsq-rco-abliterated-iq3s",
+  "base_model_id": "qwen38-flash-next",
+  "engine_id": "llamacpp-20261219",
+  "server_id": "qwen38fn-iq3s-code-np1",
+  "bench_id": "code-terminal-bench",
+  "host_id": "emma",
+  "production_paused": true,
+  "environment": {
+    "engine_commit": "075e6c7",
+    "localbench_commit": "3a3647c",
+    "harbor_version": "0.30.0",
+    "dataset_ref": "terminal-bench/terminal-bench-2@sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e99d078b",
+    "trial": false,
+    "limit": null,
+    "started_at": "2026-12-23T03:35:00+09:00"
+  },
+  "engine_stats": {},
+  "metrics": {
+    "pass_rate": 0.5,
+    "passed": 10,
+    "total": 20,
+    "invalid": 1,
+    "errors": 2,
+    "timeouts": 6,
+    "time_per_task_min": 16.24017597017544,
+    "time_missing": 1,
+    "tool_calls": 1054,
+    "tool_errors": null,
+    "tool_results_missing": 0,
+    "tool_error_rate": null,
+    "tool_error_rule": "unsupported",
+    "tool_trajectory_missing": 1,
+    "input_tokens": {
+      "total": 24407447,
+      "per_task": 1284602.4736842106,
+      "missing": 1
+    },
+    "output_tokens": {
+      "total": 882474,
+      "per_task": 46446.0,
+      "missing": 1
+    },
+    "cache_tokens": {
+      "total": 23665128,
+      "per_task": 1245533.0526315789,
+      "missing": 1
+    },
+    "per_task": [
+      {
+        "task_name": "terminal-bench/bn-fit-modify",
+        "trial_name": "bn-fit-modify__wEFY2d8",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 1047.385144,
+        "exception_type": null,
+        "tool_calls": 70,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/build-cython-ext",
+        "trial_name": "build-cython-ext__nQVgqXH",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 900.005031,
+        "exception_type": "AgentTimeoutError",
+        "tool_calls": 110,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/code-from-image",
+        "trial_name": "code-from-image__LwzqNiZ",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 173.625829,
+        "exception_type": null,
+        "tool_calls": 25,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/compile-compcert",
+        "trial_name": "compile-compcert__4C7XsJE",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 2046.941407,
+        "exception_type": null,
+        "tool_calls": 136,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/dna-assembly",
+        "trial_name": "dna-assembly__2UuY7ti",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 639.70112,
+        "exception_type": null,
+        "tool_calls": 7,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/extract-elf",
+        "trial_name": "extract-elf__cDAihbe",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 570.60947,
+        "exception_type": null,
+        "tool_calls": 28,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/fix-code-vulnerability",
+        "trial_name": "fix-code-vulnerability__AoaQSvP",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 268.343437,
+        "exception_type": null,
+        "tool_calls": 40,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/fix-ocaml-gc",
+        "trial_name": "fix-ocaml-gc__LctuPKp",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 1148.536944,
+        "exception_type": null,
+        "tool_calls": 91,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/git-leak-recovery",
+        "trial_name": "git-leak-recovery__9dCfYMw",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 226.734764,
+        "exception_type": null,
+        "tool_calls": 25,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/install-windows-3-11",
+        "trial_name": "install-windows-3-11__dhnqDPg",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 3600.002066,
+        "exception_type": "AgentTimeoutError",
+        "tool_calls": 231,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/large-scale-text-editing",
+        "trial_name": "large-scale-text-editing__NTJWyas",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 1200.004926,
+        "exception_type": "AgentTimeoutError",
+        "tool_calls": 26,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/make-mips-interpreter",
+        "trial_name": "make-mips-interpreter__HmsEmc6",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 673.77319,
+        "exception_type": "NonZeroAgentExitCodeError",
+        "tool_calls": 53,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/modernize-scientific-stack",
+        "trial_name": "modernize-scientific-stack__aTgtL8J",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 493.018283,
+        "exception_type": null,
+        "tool_calls": 31,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/polyglot-rust-c",
+        "trial_name": "polyglot-rust-c__7eaT5yr",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 381.188767,
+        "exception_type": null,
+        "tool_calls": 6,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/qemu-startup",
+        "trial_name": "qemu-startup__vw3rFSd",
+        "reward": null,
+        "reward_valid": false,
+        "passed": false,
+        "duration_s": null,
+        "exception_type": "NonZeroAgentExitCodeError",
+        "tool_calls": null,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/query-optimize",
+        "trial_name": "query-optimize__ec8GXE5",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 900.005406,
+        "exception_type": "AgentTimeoutError",
+        "tool_calls": 57,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/raman-fitting",
+        "trial_name": "raman-fitting__adMSCeg",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 900.005352,
+        "exception_type": "AgentTimeoutError",
+        "tool_calls": 23,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/regex-chess",
+        "trial_name": "regex-chess__kNnvddm",
+        "reward": 0.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 412.127769,
+        "exception_type": null,
+        "tool_calls": 2,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/regex-log",
+        "trial_name": "regex-log__v6KdEhM",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": true,
+        "duration_s": 531.787959,
+        "exception_type": null,
+        "tool_calls": 22,
+        "tool_errors": null
+      },
+      {
+        "task_name": "terminal-bench/schemelike-metacircular-eval",
+        "trial_name": "schemelike-metacircular-eval__oM7YzBZ",
+        "reward": 1.0,
+        "reward_valid": true,
+        "passed": false,
+        "duration_s": 2400.003742,
+        "exception_type": "AgentTimeoutError",
+        "tool_calls": 71,
+        "tool_errors": null
+      }
+    ],
+    "job_name": "20261223T033500-19a1dd__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-code-np1__mini-swe-agent__code-terminal-bench",
+    "harbor_version": "0.30.0",
+    "job_finished": true,
+    "job_task_limit": null
+  },
+  "config": {
+    "host": {
+      "id": "emma",
+      "models_root": "/mnt/models",
+      "gdrive_remote": "gdrive",
+      "rclone_bin": "~/.local/bin/rclone",
+      "gpus": [
+        {
+          "index": 0,
+          "name": "RTX 5080",
+          "vram_gib": 16
+        },
+        {
+          "index": 1,
+          "name": "Quadro RTX 8000",
+          "vram_gib": 48
+        }
+      ],
+      "production_services": [
+        "actions-runner-paperbot",
+        "paperapp-worker",
+        "paperapp-translation-worker",
+        "gemma4-llm",
+        "paperapp-plamo-translate"
+      ],
+      "production_service_gpus": {
+        "paperapp-plamo-translate": [
+          "1"
+        ]
+      },
+      "harness_root": "~/.local/share/localbench/harnesses",
+      "node_version": "24.24.0",
+      "lock_file": "~/.local/share/localbench/run.lock",
+      "harbor_home": "~/.local/share/localbench/harbor/home",
+      "harbor_jobs_dir": "~/.local/share/localbench/harbor/jobs",
+      "harbor_datasets_dir": "~/.local/share/localbench/harbor/datasets",
+      "docker_config": "/home/emma/.docker",
+      "docker_bridge_host": "172.17.0.1",
+      "code_server_port": 18181
+    },
+    "weights": {
+      "base_model": {
+        "id": "qwen38-flash-next",
+        "name": "Qwen3.8-Flash-Next",
+        "hf_repo": "Qwen/Qwen3.8-Flash-Next",
+        "params_total_b": 125,
+        "params_active_b": 6,
+        "context_k": 256,
+        "license": "qwen-community-1.0",
+        "published": {
+          "source": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next",
+          "checked_on": "2026-12-19",
+          "scores": {
+            "livecodebench_v6": 91.9,
+            "gpqa_diamond": 91.7,
+            "hle": 35.9,
+            "swe_bench_pro": 62.5,
+            "swe_bench_multilingual": 81.0,
+            "deepswe_1_1": 58.7,
+            "ifbench": 81.3,
+            "toolathlon_verified": 73.5
+          },
+          "notes": {
+            "hle": "GPT-4o で採点。ツールの有無はカードに記載なし",
+            "swe_bench_pro": "Claude Code ハーネス",
+            "swe_bench_multilingual": "mini-SWE-agent ハーネス",
+            "deepswe_1_1": "Claude Code と mini-SWE-agent の高い方"
+          }
+        }
+      },
+      "id": "qwen38-flash-next-gsq-rco-abliterated-iq3s",
+      "hf_repo": "SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF",
+      "files": [
+        "Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-00001-of-00002.gguf",
+        "Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-00002-of-00002.gguf"
+      ],
+      "quant": "GSQ-RCO-IQ3_S",
+      "size_gb": 83.9,
+      "sha256": "40f369eca301ec6ea318dbb671b3132c26a2f0b89aa5458a7051b33215ee296c",
+      "location": "local",
+      "tags": [
+        "非検閲"
+      ],
+      "path": "/mnt/models/qwen38-flash-next-gsq-rco-abliterated-iq3s/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-00001-of-00002.gguf"
+    },
+    "server": {
+      "engine": {
+        "id": "llamacpp-20261219",
+        "kind": "llamacpp",
+        "binary": "/home/emma/PrivateDev/llamacpp-20261219/build/bin/llama-server",
+        "source_dir": "/home/emma/PrivateDev/llamacpp-20261219",
+        "env": {
+          "LD_LIBRARY_PATH": "/home/emma/PrivateDev/cuda-13.0/lib64"
+        },
+        "host": "127.0.0.1",
+        "port": 0,
+        "startup_timeout_s": 600
+      },
+      "id": "qwen38fn-iq3s-code-np1",
+      "name": "Qwen3.8FN 非検閲IQ3_S・コード向け1並列・文脈80K",
+      "status": "candidate",
+      "for_weights": [
+        "qwen38-flash-next-gsq-rco-abliterated-iq3s"
+      ],
+      "cuda_visible_devices": "0,1",
+      "args": {
+        "n-gpu-layers": 999,
+        "flash-attn": "on",
+        "cache-reuse": 256,
+        "jinja": true,
+        "alias": "local",
+        "fit": "off",
+        "threads": 12,
+        "batch-size": 2048,
+        "ubatch-size": 1024,
+        "parallel": 1,
+        "ctx-size": 81920,
+        "cache-type-k": "q8_0",
+        "cache-type-v": "q8_0",
+        "split-mode": "layer",
+        "tensor-split": "20,44",
+        "n-cpu-moe": 10,
+        "moe-cache-mib": 6144,
+        "spec-type": "draft-mtp",
+        "model-draft": "/mnt/models/qwen38-flash-next-gsq-rco-abliterated-iq3s/mtp-Qwen3.8-Flash-Next-Q8_0.gguf",
+        "spec-draft-n-max": 2,
+        "n-gpu-layers-draft": 999
+      },
+      "provenance": {
+        "decided_on": "2026-12-20",
+        "report": null,
+        "summary": "未検証（GPU で起動と接続確認をしていない）。元設定 qwen38fn-iq3s-u-nc10-c6g-ts2044（4k decode 91.4 tok/s、CX 合格・CC 不合格、実測 VRAM G0 14656 / G1 42468 MiB）から parallel 4→1・kv-unified 削除（ctx-size 81920・KV q8_0・n-cpu-moe 10・moe-cache-mib 6144・tensor-split 20,44 は維持）。見積VRAM = 実測 + ΔKV(共有81920→単一81920: 0 MiB) + Δスロット(4→1: 30B〜35B実測傾向 −156〜−356 MiB、20:44配分で G0≈−49〜−111 / G1≈−107〜−245 MiB) ≈ G0 14545〜14656 MiB（上限 16303 MiB、余裕 ≥1647 MiB）・G1 42223〜42468 MiB（上限 49152 MiB、余裕 ≥6684 MiB）、計 56768〜57124 MiB。元設定では CC が不合格のため CC・ManimBench 利用前に再検証が必要。"
+      }
+    },
+    "bench": {
+      "id": "code-terminal-bench",
+      "kind": "code",
+      "suite": "terminal-bench",
+      "harbor_dataset": "terminal-bench/terminal-bench-2@sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e99d078b",
+      "n_tasks": 20,
+      "task_ids": [
+        "terminal-bench/bn-fit-modify",
+        "terminal-bench/build-cython-ext",
+        "terminal-bench/code-from-image",
+        "terminal-bench/compile-compcert",
+        "terminal-bench/dna-assembly",
+        "terminal-bench/extract-elf",
+        "terminal-bench/fix-code-vulnerability",
+        "terminal-bench/fix-ocaml-gc",
+        "terminal-bench/git-leak-recovery",
+        "terminal-bench/install-windows-3-11",
+        "terminal-bench/large-scale-text-editing",
+        "terminal-bench/make-mips-interpreter",
+        "terminal-bench/modernize-scientific-stack",
+        "terminal-bench/polyglot-rust-c",
+        "terminal-bench/qemu-startup",
+        "terminal-bench/query-optimize",
+        "terminal-bench/raman-fitting",
+        "terminal-bench/regex-chess",
+        "terminal-bench/regex-log",
+        "terminal-bench/schemelike-metacircular-eval"
+      ],
+      "agent_timeout_multiplier": 1.0
+    },
+    "results_dir": "results",
+    "pause_production": true,
+    "job_dir": "/home/emma/.local/share/localbench/harbor/jobs/20261223T033500-19a1dd__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-code-np1__mini-swe-agent__code-terminal-bench",
+    "harbor_config": {
+      "schema_version": 2,
+      "job_name": "20261223T033500-19a1dd__qwen38-flash-next-gsq-rco-abliterated-iq3s__qwen38fn-iq3s-code-np1__mini-swe-agent__code-terminal-bench",
+      "jobs_dir": "/home/emma/.local/share/localbench/harbor/jobs",
+      "n_samples": 1,
+      "install_only": false,
+      "skip_credential_checks": false,
+      "atif_versions": null,
+      "atif_allow_major_conversion": false,
+      "timeout_multiplier": 1.0,
+      "agent_timeout_multiplier": 1.0,
+      "verifier_timeout_multiplier": null,
+      "agent_setup_timeout_multiplier": null,
+      "environment_build_timeout_multiplier": null,
+      "debug": false,
+      "n_concurrent_trials": 1,
+      "quiet": false,
+      "retry": {
+        "max_retries": 0,
+        "include_exceptions": null,
+        "exclude_exceptions": [
+          "APIResponseValidationError",
+          "AgentAuthenticationError",
+          "AgentSafetyRefusalError",
+          "AgentTimeoutError",
+          "AgentVersionTooOldError",
+          "ApiProviderResourceNotFoundError",
+          "AuthenticationError",
+          "BadRequestError",
+          "BudgetExceededError",
+          "CancelledError",
+          "ContentPolicyViolationError",
+          "ContextLengthExceededError",
+          "ContextWindowExceededError",
+          "DspyImportError",
+          "MissingExtraError",
+          "ModelNotFoundError",
+          "NonZeroAgentExitCodeError",
+          "NotFoundError",
+          "OutputLengthExceededError",
+          "OutputTokenExceededError",
+          "PermissionDeniedError",
+          "RegradeError",
+          "RewardFileEmptyError",
+          "RewardFileNotFoundError",
+          "ServiceOperationsUnsupportedError",
+          "UnprocessableEntityError",
+          "UnsupportedModelParametersError",
+          "UnsupportedParamsError",
+          "VercelScopeError",
+          "VerifierOutputParseError",
+          "VerifierTimeoutError"
+        ],
+        "wait_multiplier": 1.0,
+        "min_wait_sec": 1.0,
+        "max_wait_sec": 60.0
+      },
+      "override_error_policy": {},
+      "environment": {
+        "type": "docker",
+        "import_path": null,
+        "force_build": false,
+        "delete": true,
+        "stream": false,
+        "record": false,
+        "cpu_enforcement_policy": "auto",
+        "memory_enforcement_policy": "auto",
+        "override_cpus": null,
+        "override_memory_mb": null,
+        "override_storage_mb": null,
+        "override_gpus": null,
+        "override_tpu": null,
+        "mounts": null,
+        "extra_docker_compose": [
+          "/home/emma/PrivateDev/LocalBench/conf/harbor/hostgw.yaml"
+        ],
+        "kwargs": {},
+        "extra_allowed_hosts": []
+      },
+      "verifier": {
+        "override_timeout_sec": null,
+        "max_timeout_sec": null,
+        "disable": false
+      },
+      "metrics": [],
+      "agents": [
+        {
+          "name": "mini-swe-agent",
+          "import_path": null,
+          "model_name": "openai/local",
+          "base_url": "http://host.docker.internal:18181/v1",
+          "model_api_key_name": "OPENAI_API_KEY",
+          "model_api_format": "openai_chat_completions",
+          "skip_model_parsing": false,
+          "n_concurrent": null,
+          "concurrency_group": null,
+          "skills": [],
+          "override_timeout_sec": null,
+          "override_setup_timeout_sec": null,
+          "max_timeout_sec": null,
+          "resume_trajectory": false,
+          "load_trajectory": null,
+          "extra_allowed_hosts": [],
+          "kwargs": {
+            "version": "3.1.0",
+            "max_tokens": 8192,
+            "config": {
+              "model": {
+                "context_window": 81920
+              }
+            }
+          },
+          "env": {
+            "OPENAI_API_KEY": "****",
+            "LITELLM_LOCAL_MODEL_COST_MAP": "True"
+          },
+          "mcp_servers": []
+        }
+      ],
+      "user_agent": null,
+      "datasets": [
+        {
+          "path": null,
+          "name": "terminal-bench/terminal-bench-2",
+          "version": null,
+          "ref": "sha256:c6fc2e2382c1dbae99b2d5ecd2f4f4a60c3c01e0d84642d69b4afd92e99d078b",
+          "registry_url": null,
+          "registry_path": null,
+          "repo": null,
+          "overwrite": false,
+          "download_dir": null,
+          "task_names": [
+            "terminal-bench/bn-fit-modify",
+            "terminal-bench/build-cython-ext",
+            "terminal-bench/code-from-image",
+            "terminal-bench/compile-compcert",
+            "terminal-bench/dna-assembly",
+            "terminal-bench/extract-elf",
+            "terminal-bench/fix-code-vulnerability",
+            "terminal-bench/fix-ocaml-gc",
+            "terminal-bench/git-leak-recovery",
+            "terminal-bench/install-windows-3-11",
+            "terminal-bench/large-scale-text-editing",
+            "terminal-bench/make-mips-interpreter",
+            "terminal-bench/modernize-scientific-stack",
+            "terminal-bench/polyglot-rust-c",
+            "terminal-bench/qemu-startup",
+            "terminal-bench/query-optimize",
+            "terminal-bench/raman-fitting",
+            "terminal-bench/regex-chess",
+            "terminal-bench/regex-log",
+            "terminal-bench/schemelike-metacircular-eval"
+          ],
+          "exclude_task_names": null,
+          "n_tasks": null
+        }
+      ],
+      "tasks": [],
+      "artifacts": [],
+      "extra_instruction_paths": [],
+      "extra_instructions": [],
+      "source_jobs": []
+    }
+  },
+  "error": null,
+  "harness_id": "mini-swe-agent"
+}
